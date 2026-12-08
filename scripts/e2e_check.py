@@ -1114,7 +1114,8 @@ with sync_playwright() as p:
 
     # --- v0.7.8: What's new, once after an update, and on request
     notes_save = dict(saved_v2)
-    notes_save.update({"producers": {"apprentice": 10}, "totalProduced": 5000, "ingots": 100, "lastSavedAt": int(time.time() * 1000)})
+    notes_save.update({"producers": {"apprentice": 10}, "totalProduced": 5000, "ingots": 100, "lastSavedAt": int(time.time() * 1000),
+                       "gameVersion": "0.7.7"})
     cn = raw_context(viewport={"width": 1280, "height": 860})
     cn.add_init_script("""if (!sessionStorage.getItem('n')) { sessionStorage.setItem('n','1');
       localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(notes_save)))
@@ -1122,7 +1123,10 @@ with sync_playwright() as p:
     pn.goto(URL)
     pn.wait_for_timeout(800)
     shown = pn.locator("[data-testid=patch-notes]")
-    check("What's new opens once for a forge that played before", shown.count() == 1 and "The crystal sings" in shown.inner_text())
+    shown_titles = pn.locator(".patch-note__title").all_inner_texts()
+    check("What's new opens once, with the releases since the version played (0.7.7 included)",
+          shown.count() == 1 and shown_titles[:1] == ["What's new"] and "The crystal sings" in shown_titles and "Better on phones" not in shown_titles,
+          str(shown_titles))
     pn.screenshot(path=OUT + "/patch_notes.png")
     pn.locator("[data-testid=close-notes]").click()
     pn.reload()

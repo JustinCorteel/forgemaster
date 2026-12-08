@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PATCH_NOTES } from '../src/data/patchNotes'
-import { GAME_VERSION, createMemoryStorage } from '../src/systems/saveSystem'
+import { GAME_VERSION, SAVE_KEY, createInitialState, createMemoryStorage, loadGame, serializeState } from '../src/systems/saveSystem'
 import { compareVersions, markNotesSeen, NOTES_KEY, notesToShow, readNotesSeen } from '../src/systems/patchNotes'
 
 const notes = [
@@ -18,16 +18,20 @@ describe('patch notes (v0.7.8)', () => {
   })
 
   it('a brand-new forge has nothing to catch up on', () => {
-    expect(notesToShow(null, false, notes)).toEqual([])
+    expect(notesToShow(null, false, null, notes)).toEqual([])
   })
 
-  it('a forge from before the notes sees the latest release once', () => {
-    expect(notesToShow(null, true, notes).map((n) => n.version)).toEqual(['0.7.10'])
+  it('a forge from before the notes sees the releases since the version it played, that one included (v0.7.9)', () => {
+    expect(notesToShow(null, true, '0.7.9', notes).map((n) => n.version)).toEqual(['0.7.10', '0.7.9'])
+    expect(notesToShow(null, true, '0.7.8', notes).map((n) => n.version)).toEqual(['0.7.10', '0.7.9'])
+    // A save that does not say its version, or is newer than every note: the latest one.
+    expect(notesToShow(null, true, null, notes).map((n) => n.version)).toEqual(['0.7.10'])
+    expect(notesToShow(null, true, '0.8.0', notes).map((n) => n.version)).toEqual(['0.7.10'])
   })
 
   it('after an update, every release not read yet, newest first', () => {
-    expect(notesToShow('0.7.7', true, notes).map((n) => n.version)).toEqual(['0.7.10', '0.7.9'])
-    expect(notesToShow('0.7.10', true, notes)).toEqual([])
+    expect(notesToShow('0.7.7', true, '0.7.7', notes).map((n) => n.version)).toEqual(['0.7.10', '0.7.9'])
+    expect(notesToShow('0.7.10', true, '0.7.10', notes)).toEqual([])
   })
 
   it('remembers the newest note read', () => {
@@ -47,5 +51,12 @@ describe('patch notes (v0.7.8)', () => {
       expect(n.changes.length).toBeGreaterThan(0)
       expect(compareVersions(n.version, GAME_VERSION)).toBeLessThanOrEqual(0)
     }
+  })
+
+  it('a save tells which version wrote it', () => {
+    const storage = createMemoryStorage()
+    const json = serializeState(createInitialState(0), 0)!
+    storage.setItem(SAVE_KEY, json.replace(`"gameVersion":"${GAME_VERSION}"`, '"gameVersion":"0.7.7"'))
+    expect(loadGame(storage).gameVersion).toBe('0.7.7')
   })
 })

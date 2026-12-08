@@ -133,11 +133,11 @@ export function useHapticsSetting(): { supported: boolean; blocked: boolean; ena
  * and how to mark them read. A brand-new forge starts with everything read.
  */
 export function usePatchNotes(hasProgress: boolean): { unread: PatchNote[]; markRead: () => void } {
-  getEngine()
+  const e = getEngine()
   const [unread, setUnread] = useState<PatchNote[]>(() => {
     const last = readNotesSeen(storageRef)
     if (last === null && !hasProgress) markNotesSeen(storageRef)
-    return notesToShow(last, hasProgress)
+    return notesToShow(last, hasProgress, e.loadResult.gameVersion ?? null)
   })
   const markRead = useCallback(() => {
     markNotesSeen(storageRef)

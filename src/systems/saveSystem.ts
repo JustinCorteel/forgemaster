@@ -18,7 +18,7 @@ import { createLegacy } from './legacy'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
-export const GAME_VERSION = '0.7.8'
+export const GAME_VERSION = '0.7.9'
 /** Most orders that can wait on the armory board (kept in sync with BALANCE.armory.capacity). */
 const MAX_SAVED_ORDERS = 10
 
@@ -371,6 +371,18 @@ export interface LoadResult {
   state: GameState | null
   source: 'primary' | 'backup' | 'none'
   issues: string[]
+  /** v0.7.9: the game version that wrote the save (for What's new), when it says. */
+  gameVersion?: string
+}
+
+/** The "gameVersion" a save was written by, without validating anything else. */
+function savedGameVersion(json: string): string | undefined {
+  try {
+    const raw = JSON.parse(json) as { gameVersion?: unknown }
+    return typeof raw.gameVersion === 'string' && /^\d+(\.\d+)*$/.test(raw.gameVersion) ? raw.gameVersion : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function safeGet(storage: StorageLike, key: string): string | null {
@@ -386,7 +398,7 @@ export function loadGame(storage: StorageLike): LoadResult {
   const primary = safeGet(storage, SAVE_KEY)
   if (primary !== null) {
     const parsed = parseSave(primary)
-    if (parsed.state) return { state: parsed.state, source: 'primary', issues }
+    if (parsed.state) return { state: parsed.state, source: 'primary', issues, gameVersion: savedGameVersion(primary) }
     issues.push(`Main save unreadable (${parsed.error}).`)
     // Keep the unreadable save aside instead of losing it.
     try {
@@ -398,7 +410,7 @@ export function loadGame(storage: StorageLike): LoadResult {
   const backup = safeGet(storage, BACKUP_KEY)
   if (backup !== null) {
     const parsed = parseSave(backup)
-    if (parsed.state) return { state: parsed.state, source: 'backup', issues }
+    if (parsed.state) return { state: parsed.state, source: 'backup', issues, gameVersion: savedGameVersion(backup) }
     issues.push(`Backup save unreadable (${parsed.error}).`)
   }
   return { state: null, source: 'none', issues }

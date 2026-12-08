@@ -1,6 +1,12 @@
-# FORGEMASTER — Prototype 0.7.8
+# FORGEMASTER — Prototype 0.7.9
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.7.9 — passage en stable avec What's new
+
+- Note de version 0.7.9 : la fenêtre What's new elle-même.
+- Une forge qui n'a encore lu aucune note voit les notes depuis la version qui a écrit sa sauvegarde, celle-ci comprise, puisque aucune fenêtre ne la lui a montrée. Une partie de 0.7.7 voit donc les notes 0.7.9 et 0.7.7, une partie de 0.7.2 voit en plus la 0.7.2. Le jeu lit pour ça le champ `gameVersion` de la sauvegarde (`loadGame`).
+- **L'artifact suit la stable** : il est republié à chaque passage en stable, avec la même version, et plus à chaque version de test.
 
 ## 0.7.8 — What's new dans le jeu
 

@@ -14,6 +14,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.7.9',
+    date: '2026-12-08',
+    title: "What's new",
+    changes: [
+      'This window: after each update it shows what changed, once. Read it again any time from the version under the game title, or from Save & load on a phone.',
+    ],
+  },
+  {
     version: '0.7.7',
     date: '2026-12-08',
     title: 'The crystal sings',
