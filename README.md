@@ -1,6 +1,11 @@
-# FORGEMASTER — Prototype 0.7.2
+# FORGEMASTER — Prototype 0.7.3
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.7.3 — la colonne des matériaux ne bouge plus
+
+- Chaque quantité est sur la ligne de son nom. La description en dessous prend toute la largeur et ne repasse plus à la ligne quand le nombre grandit (99.95K → 100.0K, 9,990 → 10.00K) : les panneaux du dessous (reliques, succès) ne sautent plus. La liste est aussi plus courte, avec moins de descriptions sur deux lignes.
+- Les quantités gardent leurs zéros (`formatSteadyCompact`), comme les compteurs de l'en-tête.
 
 ## 0.7.2 — retours de la première partie sur téléphone
 

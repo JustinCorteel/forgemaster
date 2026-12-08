@@ -74,6 +74,18 @@ export function formatSteadyRate(value: number): string {
   return scaled(v, 'long', true)
 }
 
+/**
+ * Like formatCompact, keeping the trailing zeros ("10.00K", "100.0K", "5.00M") for amounts that keep
+ * growing (v0.7.2, the materials column): six characters at most below a quadrillion.
+ */
+export function formatSteadyCompact(value: number): string {
+  if (!Number.isFinite(value)) return '∞'
+  const v = Math.max(0, value)
+  if (v < 10_000) return grouping.format(Math.floor(v + EPSILON))
+  if (v < 1e6) return `${truncate(v / 1000, v < 1e5 ? 2 : 1, true)}K`
+  return scaled(v, 'short', true)
+}
+
 /** Short form for tight spots: 12,345 → "12.34K", 3.2e9 → "3.2B". */
 export function formatCompact(value: number): string {
   if (!Number.isFinite(value)) return '∞'

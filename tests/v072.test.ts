@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EDGE, FLIGHT, GAP, placeFloat } from '../src/components/floatPlacement'
 import { EMPTY_COMBO, getComboMultiplier, getComboView, registerComboClick } from '../src/systems/combo'
+import { formatSteadyCompact } from '../src/utils/format'
 
 const PHONE_STAGE = { w: 377, h: 232 }
 
@@ -60,5 +61,21 @@ describe('floating texts stay inside the forge (v0.7.2)', () => {
     const tier = placeFloat({ x: 190, y: 60 }, { w: 170, h: 38 }, FLIGHT.tier, PHONE_STAGE)
     const number = placeFloat({ x: 190, y: 80 }, { w: 60, h: 24 }, FLIGHT.normal, PHONE_STAGE, [tier])
     expect(number.y).toBe(80)
+  })
+})
+
+describe('materials keep their width as they grow (v0.7.2)', () => {
+  it('keeps the trailing zeros across each threshold', () => {
+    expect(formatSteadyCompact(9_999)).toBe('9,999')
+    expect(formatSteadyCompact(10_000)).toBe('10.00K')
+    expect(formatSteadyCompact(99_950)).toBe('99.95K')
+    expect(formatSteadyCompact(100_000)).toBe('100.0K')
+    expect(formatSteadyCompact(1_000_000)).toBe('1.00M')
+    expect(formatSteadyCompact(12_000_000)).toBe('12.00M')
+  })
+
+  it('never rounds up what you own', () => {
+    expect(formatSteadyCompact(47_689)).toBe('47.68K')
+    expect(formatSteadyCompact(999_999)).toBe('999.9K')
   })
 })

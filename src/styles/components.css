@@ -294,9 +294,29 @@
   line-height: 1.25;
 }
 
+/* Name and amount on one line (v0.7.2): the note below gets the whole width and never re-wraps
+   when the amount grows. */
+.material__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.material__head .material__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .material__amount {
+  flex: none;
+  white-space: nowrap;
   font-weight: 700;
   font-size: 17px;
+  line-height: 1.2;
   color: var(--color-iron);
 }
 

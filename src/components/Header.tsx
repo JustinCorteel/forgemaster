@@ -48,7 +48,7 @@ export function Header({
       <div className="brand">
         <h1 className="brand__title">FORGEMASTER</h1>
         <span className="brand__version">
-          Prototype 0.7.2{snapshot.legacy.generation > 1 && `, generation ${snapshot.legacy.generation}`}
+          Prototype 0.7.3{snapshot.legacy.generation > 1 && `, generation ${snapshot.legacy.generation}`}
         </span>
       </div>
 

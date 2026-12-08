@@ -1,17 +1,20 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { MILESTONES } from '../data/milestones'
 import { isArmoryUnlocked } from '../systems/armory'
 import { producerPlural } from '../data/producers'
 import { BALANCE } from '../data/balance'
 import { MATERIAL_SOURCES } from '../systems/materials'
 import { isMilestoneReached } from '../systems/milestones'
-import type { GameState } from '../types/game'
-import { formatCompact, formatNumber, formatRate } from '../utils/format'
+import type { GameState, IconId } from '../types/game'
+import { formatNumber, formatRate, formatSteadyCompact } from '../utils/format'
 import { Icon } from './Icon'
 
 /**
  * Resources column. Iron is the only spendable resource in 0.1;
  * the other materials are progression milestones unlocked by total production.
+ *
+ * v0.7.2: the amount sits on the name line and the note gets the whole width below, so a growing
+ * number never re-wraps the note and the panels under this one stay put.
  */
 export function ResourcePanel({
   state,
@@ -37,28 +40,21 @@ export function ResourcePanel({
           if (m.functional) {
             return (
               <Fragment key={m.id}>
-              <li className="material material--active">
-                <span className="slot slot--small">
-                  <Icon id={m.icon} size={34} />
-                </span>
-                <div className="material__body">
-                  <span className="material__name">{m.resource} ingots</span>
-                  <span className="material__note">Spend them in the workshop</span>
-                </div>
-                <span className="material__amount">{formatCompact(state.ingots)}</span>
-              </li>
-              {(isArmoryUnlocked(state.totalProduced) || state.goldCoins > 0) && (
-                <li className="material material--active material--coins">
-                  <span className="slot slot--small">
-                    <Icon id="goldCoin" size={34} />
-                  </span>
-                  <div className="material__body">
-                    <span className="material__name">Gold Coins</span>
-                    <span className="material__note">Earned at the armory, spent on tools</span>
-                  </div>
-                  <span className="material__amount">{formatCompact(state.goldCoins)}</span>
-                </li>
-              )}
+                <StockRow
+                  icon={m.icon}
+                  name={`${m.resource} ingots`}
+                  note="Spend them in the workshop"
+                  amount={state.ingots}
+                />
+                {(isArmoryUnlocked(state.totalProduced) || state.goldCoins > 0) && (
+                  <StockRow
+                    className="material--coins"
+                    icon="goldCoin"
+                    name="Gold Coins"
+                    note="Earned at the armory, spent on tools"
+                    amount={state.goldCoins}
+                  />
+                )}
               </Fragment>
             )
           }
@@ -67,19 +63,20 @@ export function ResourcePanel({
             const rate = materialRates[m.id] ?? 0
             const names = sources.map(producerPlural).join(' and ')
             return (
-              <li key={m.id} className="material material--active material--stock" data-testid={`material-${m.id}`}>
-                <span className="slot slot--small">
-                  <Icon id={m.icon} size={34} />
-                </span>
-                <div className="material__body">
-                  <span className="material__name">{m.resource}</span>
-                  <span className="material__note">
+              <StockRow
+                key={m.id}
+                className="material--stock"
+                testId={`material-${m.id}`}
+                icon={m.icon}
+                name={m.resource}
+                note={
+                  <>
                     {rate > 0 ? `+${formatRate(rate)}/s from ${names}` : `Made by ${names}`}
                     {m.id === BALANCE.mint.material && ', minted in Tools'}
-                  </span>
-                </div>
-                <span className="material__amount">{formatCompact(Math.floor((state.materials[m.id] ?? 0) + 1e-9))}</span>
-              </li>
+                  </>
+                }
+                amount={Math.floor((state.materials[m.id] ?? 0) + 1e-9)}
+              />
             )
           }
           if (reached) {
@@ -120,5 +117,37 @@ export function ResourcePanel({
         )}
       </ul>
     </section>
+  )
+}
+
+/** A material you hold: name and amount on one line, what it is for underneath. */
+function StockRow({
+  icon,
+  name,
+  note,
+  amount,
+  className,
+  testId,
+}: {
+  icon: IconId
+  name: string
+  note: ReactNode
+  amount: number
+  className?: string
+  testId?: string
+}) {
+  return (
+    <li className={`material material--active${className ? ` ${className}` : ''}`} data-testid={testId}>
+      <span className="slot slot--small">
+        <Icon id={icon} size={34} />
+      </span>
+      <div className="material__body">
+        <span className="material__head">
+          <span className="material__name">{name}</span>
+          <span className="material__amount">{formatSteadyCompact(amount)}</span>
+        </span>
+        <span className="material__note">{note}</span>
+      </div>
+    </li>
   )
 }

@@ -1034,6 +1034,29 @@ with sync_playwright() as p:
     check("desktop: no bottom bar, no vibration switch", not page.locator(".phone-nav").is_visible()
           and page.locator("[data-testid=toggle-haptics]").count() == 0)
 
+    # --- v0.7.2: the materials column keeps its height while the amounts grow past 10K, 100K…
+    mt = dict(saved_v2)
+    mt.update({"producers": {"apprentice": 56, "striker": 76, "improved_furnace": 50, "blacksmith": 52, "forge_golem": 16,
+                             "industrial_workshop": 25, "master_blacksmith": 26, "mechanical_hammer": 30},
+               "purchasedUpgrades": [], "totalProduced": 1.8e8, "ingots": 9.99e6, "goldCoins": 9990, "totalGoldCoins": 9990,
+               "materials": {"copper": 99950, "steel": 9990, "gold": 9995, "magical_crystals": 9999},
+               "lastSavedAt": int(time.time() * 1000)})
+    cmt = b.new_context(viewport={"width": 1100, "height": 900})
+    cmt.add_init_script("""if (!sessionStorage.getItem('mt')) { sessionStorage.setItem('mt','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(mt)))
+    pmt = cmt.new_page()
+    pmt.goto(URL)
+    pmt.wait_for_timeout(800)
+    first = pmt.locator(".material__amount").all_inner_texts()
+    heights = set()
+    for _ in range(40):
+        heights.add(round(pmt.locator(".materials").bounding_box()["height"], 1))
+        pmt.wait_for_timeout(100)
+    last = pmt.locator(".material__amount").all_inner_texts()
+    check("materials: the column keeps its height as amounts grow", len(heights) == 1 and first != last,
+          f"{sorted(heights)} {first} -> {last}")
+    cmt.close()
+
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)
     print(f"\n{passed}/{len(results)} checks passed")
