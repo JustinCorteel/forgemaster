@@ -14,6 +14,18 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.8.4',
+    date: '2026-12-08',
+    title: 'Every Ember counts',
+    changes: [
+      'Embers work differently: every Ember your line has earned adds 3% to production and to your blow, for good, whether you spend it or not. Learning from the Old Masters never weakens your forge any more.',
+      'Embers you keep in hand add nothing more than spent ones, so spend them on the Old Masters. The Legacy tab shows the Embers you have earned and how many are left to spend.',
+      'Each anvil form has its own look: copper bands, brushed steel, gilded scrolls, glowing crystal veins, elven engraving on mithril, adamantite seams that never cool, and starmetal full of stars.',
+      'Your hammer changes with each level of the Hammer tool, from iron bands to a dragonbone handle. The Tools tab shows the hammer you have, and the Anvil tab shows each form as a small anvil.',
+      'Legendary orders are named pieces with a story, like The Tower Unbowed or Curfew. Their name shows on the order, when the customer arrives, and when the piece leaves your forge.',
+    ],
+  },
+  {
     version: '0.8.1',
     date: '2026-12-08',
     title: 'A forge that comes alive',
