@@ -3,6 +3,7 @@ import { sound } from '../audio/sound'
 import { CLOUD_NO_ACCESS } from '../systems/cloudSave'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { getTotalOwned } from '../systems/production'
+import { GAME_VERSION } from '../systems/saveSystem'
 import type { GameState } from '../types/game'
 import { getClaudeRuntime, getDownloads, type DownloadsNs } from '../utils/claudeRuntime'
 import { formatAgo, formatNumber } from '../utils/format'
@@ -13,6 +14,8 @@ interface Props {
   engine: GameEngine
   onClose: () => void
   onRequestReset: () => void
+  /** v0.7.8: What's new, reachable here on phones (the header hides the version there). */
+  onOpenNotes: () => void
 }
 
 /** The phone's share sheet (v0.7.5): to send the code to yourself, by mail, message or nearby share. */
@@ -25,7 +28,7 @@ function fileDate(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props) {
+export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNotes }: Props) {
   const inArtifact = getClaudeRuntime() !== null
   const [exported, setExported] = useState(() => engine.exportSave())
   const [downloads, setDownloads] = useState<DownloadsNs | null>(null)
@@ -203,6 +206,9 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props)
         <div className="save-row">
           <button type="button" className="button button--primary" onClick={saveNow} data-testid="save-now">
             Save now
+          </button>
+          <button type="button" className="button button--parchment" onClick={onOpenNotes} data-testid="open-notes-saves">
+            What's new in {GAME_VERSION}
           </button>
           {notice?.where === 'status' && (
             <span className="save-notice" role="status">

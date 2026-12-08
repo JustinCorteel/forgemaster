@@ -1,4 +1,5 @@
 import type { GameSnapshot } from '../systems/engine'
+import { GAME_VERSION } from '../systems/saveSystem'
 import { useSyncExternalStore } from 'react'
 import { formatAgo, formatRate, formatSteadyNumber, formatSteadyRate, formatSteadyShort } from '../utils/format'
 import { Icon, UiGlyph } from './Icon'
@@ -14,6 +15,8 @@ interface Props {
   /** Tapped the vibration switch where vibration is blocked: say why. */
   onHapticsBlocked: () => void
   onOpenSaves: () => void
+  /** v0.7.8: the version opens the patch notes. */
+  onOpenNotes: () => void
 }
 
 /** The compact phone header (see phone.css): long numbers there use the short form ("5.00M"). */
@@ -38,6 +41,7 @@ export function Header({
   haptics,
   onHapticsBlocked,
   onOpenSaves,
+  onOpenNotes,
 }: Props) {
   const { state, effectiveProduction, strikeValue } = snapshot
   const compact = useCompactHeader()
@@ -47,9 +51,10 @@ export function Header({
     <header className="panel header">
       <div className="brand">
         <h1 className="brand__title">FORGEMASTER</h1>
-        <span className="brand__version">
-          Prototype 0.7.7{snapshot.legacy.generation > 1 && `, generation ${snapshot.legacy.generation}`}
-        </span>
+        <button type="button" className="brand__version" onClick={onOpenNotes} title="What's new" data-testid="open-notes">
+          Prototype {GAME_VERSION}
+          {snapshot.legacy.generation > 1 && `, generation ${snapshot.legacy.generation}`}
+        </button>
       </div>
 
       <div className="balance">

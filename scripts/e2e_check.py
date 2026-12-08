@@ -34,6 +34,19 @@ def num(text):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or None)
+    # v0.7.8: every test forge has progress, so What's new would open over each of them. Mark the
+    # notes read after every init script (some clear localStorage); the notes check uses raw_context.
+    NOTES_READ = ";try { localStorage.setItem('forgemaster.notes', '999.0.0') } catch (e) {}"
+    raw_context = b.new_context
+
+    def new_context(*args, **kwargs):
+        c = raw_context(*args, **kwargs)
+        add = c.add_init_script
+        c.add_init_script = lambda script=None, **kw: add((script or "") + "\n" + NOTES_READ, **kw)
+        add(NOTES_READ)
+        return c
+
+    b.new_context = new_context
     ctx = b.new_context(viewport={"width": 1600, "height": 920})
     page = ctx.new_page()
     errors = []
@@ -1098,6 +1111,37 @@ with sync_playwright() as p:
     clicks = pb.evaluate("JSON.parse(localStorage.getItem('forgemaster.save')).totalClicks")
     check("transfer: the other device gets the same forge", clicks == 12, str(clicks))
     ctx_b.close()
+
+    # --- v0.7.8: What's new, once after an update, and on request
+    notes_save = dict(saved_v2)
+    notes_save.update({"producers": {"apprentice": 10}, "totalProduced": 5000, "ingots": 100, "lastSavedAt": int(time.time() * 1000)})
+    cn = raw_context(viewport={"width": 1280, "height": 860})
+    cn.add_init_script("""if (!sessionStorage.getItem('n')) { sessionStorage.setItem('n','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(notes_save)))
+    pn = cn.new_page()
+    pn.goto(URL)
+    pn.wait_for_timeout(800)
+    shown = pn.locator("[data-testid=patch-notes]")
+    check("What's new opens once for a forge that played before", shown.count() == 1 and "The crystal sings" in shown.inner_text())
+    pn.screenshot(path=OUT + "/patch_notes.png")
+    pn.locator("[data-testid=close-notes]").click()
+    pn.reload()
+    pn.wait_for_timeout(800)
+    check("…and not again once read", pn.locator("[data-testid=patch-notes]").count() == 0)
+    pn.locator("[data-testid=open-notes]").click()
+    check("the version in the header opens every release", pn.locator(".patch-note").count() >= 3)
+    pn.locator("[data-testid=close-notes]").click()
+    cn.close()
+    fresh = raw_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    pf = fresh.new_page()
+    pf.goto(URL)
+    pf.wait_for_timeout(800)
+    check("a brand-new forge starts without What's new", pf.locator("[data-testid=patch-notes]").count() == 0)
+    pf.locator("[data-testid=open-saves]").tap()
+    pf.locator("[data-testid=open-notes-saves]").tap()
+    check("on a phone, What's new is in Save & load", pf.locator("[data-testid=patch-notes]").count() == 1)
+    pf.screenshot(path=OUT + "/patch_notes_phone.png")
+    fresh.close()
 
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)

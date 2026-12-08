@@ -7,6 +7,7 @@ import { ForgeClicker } from './components/ForgeClicker'
 import { Header } from './components/Header'
 import { IconDefs } from './components/Icon'
 import { OfflineRewardModal } from './components/OfflineRewardModal'
+import { PatchNotesDialog } from './components/PatchNotesDialog'
 import { PhoneNav } from './components/PhoneNav'
 import { getSideTabs, shownSideTab, viewOf, type PhoneNavId, type PhoneView, type SideTab } from './components/sections'
 import { SidePanel } from './components/SidePanel'
@@ -17,14 +18,16 @@ import { TabLockOverlay } from './components/TabLockOverlay'
 import { Toasts } from './components/Toasts'
 import { UpdateBanner } from './components/UpdateBanner'
 import { UpgradePanel } from './components/UpgradePanel'
-import { useGame, useHapticsSetting, useMusicSetting, useSoundSetting } from './hooks/useGame'
+import { PATCH_NOTES } from './data/patchNotes'
+import { useGame, useHapticsSetting, useMusicSetting, usePatchNotes, useSoundSetting } from './hooks/useGame'
 
 export default function App() {
   const { snapshot, engine, takeOver } = useGame()
   const [soundOn, toggleSound] = useSoundSetting()
   const [musicOn, toggleMusic] = useMusicSetting()
   const hapticsSetting = useHapticsSetting()
-  const [dialog, setDialog] = useState<'none' | 'saves' | 'reset'>('none')
+  const [dialog, setDialog] = useState<'none' | 'saves' | 'reset' | 'notes'>('none')
+  const notes = usePatchNotes(snapshot.state.totalProduced > 0)
   // The right column's tab, shared with the phone's bottom bar, and what a phone shows under the forge.
   const [sideTab, setSideTab] = useState<SideTab>('workers')
   const [phoneView, setPhoneView] = useState<PhoneView>('side')
@@ -72,6 +75,7 @@ export default function App() {
             )
           }
           onOpenSaves={() => setDialog('saves')}
+          onOpenNotes={() => setDialog('notes')}
         />
         <main className="columns">
           <div className="column column--left" data-view="stock">
@@ -108,6 +112,23 @@ export default function App() {
           engine={engine}
           onClose={() => setDialog('none')}
           onRequestReset={() => setDialog('reset')}
+          onOpenNotes={() => setDialog('notes')}
+        />
+      )}
+
+      {/* What's new: once after an update, after the offline report (v0.7.8)… */}
+      {snapshot.active && dialog === 'none' && !snapshot.offlineReport && notes.unread.length > 0 && (
+        <PatchNotesDialog notes={notes.unread} onClose={notes.markRead} />
+      )}
+
+      {/* …and every release, from the version in the header or from Save & load. */}
+      {dialog === 'notes' && (
+        <PatchNotesDialog
+          notes={PATCH_NOTES}
+          onClose={() => {
+            notes.markRead()
+            setDialog('none')
+          }}
         />
       )}
 

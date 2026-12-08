@@ -123,8 +123,22 @@
 }
 
 .brand__version {
+  /* A button since v0.7.8: it opens What's new */
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 12.5px;
   color: var(--color-text-faint);
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted rgba(240, 204, 140, 0.35);
+  text-underline-offset: 3px;
+}
+
+.brand__version:hover {
+  color: var(--color-gold);
 }
 
 .balance {
@@ -3680,4 +3694,44 @@
 /* v0.7.5: a notice under the buttons that caused it */
 p.save-notice {
   margin: 8px 0 0;
+}
+
+/* ================================================================ What's new (v0.7.8) */
+.patch-notes {
+  display: grid;
+  gap: 18px;
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.patch-note + .patch-note {
+  padding-top: 16px;
+  border-top: 1px solid rgba(120, 80, 40, 0.25);
+}
+
+.patch-note__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: #5a3414;
+}
+
+.patch-note__meta {
+  margin: 2px 0 8px;
+  font-size: 13.5px;
+  color: #8a6a48;
+}
+
+.patch-note__changes {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  line-height: 1.45;
+  list-style: disc;
+}
+
+.patch-note__changes li::marker {
+  color: #b5793a;
 }

@@ -1,6 +1,13 @@
-# FORGEMASTER — Prototype 0.7.7
+# FORGEMASTER — Prototype 0.7.8
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.7.8 — What's new dans le jeu
+
+- **Une fenêtre « What's new »** liste, en anglais et pour les joueurs, ce qu'apporte chaque version stable. Elle s'ouvre toute seule une fois après une mise à jour (après le rapport d'absence s'il y en a un), avec les versions pas encore lues. On la rouvre en touchant la version dans l'en-tête (« Prototype 0.7.8 ») ou, sur téléphone, avec **What's new** dans Save & load. Une forge toute neuve ne la voit pas au démarrage. Une forge qui jouait avant cette version voit une fois la dernière note.
+- **Les notes** sont dans `src/data/patchNotes.ts`. Ce qui a été lu est gardé dans le navigateur, à part de la sauvegarde (`forgemaster.notes`).
+- **Pour passer en stable :** ajouter en tête de `PATCH_NOTES` une entrée avec `version` égale à `GAME_VERSION`, la date et ce qui a changé depuis la stable précédente, en mots de joueur. Ensuite seulement, `git push origin main:stable`. Un test vérifie que les notes vont de la plus récente à la plus ancienne et ne dépassent jamais la version du jeu.
+- Les vérifications en navigateur marquent les notes comme lues dans leurs parties de test (`raw_context` reste disponible pour tester la fenêtre elle-même).
 
 ## 0.7.7 — les parchemins montrent ce qu'ils apportent
 

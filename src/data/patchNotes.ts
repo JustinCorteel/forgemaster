@@ -1,0 +1,50 @@
+/**
+ * What's new in each stable release (v0.7.8), newest first, written for players. A stable release
+ * gathers every test version since the previous one: add its entry, with `version` equal to
+ * GAME_VERSION, just before passing the test version to stable. The game shows the entries a player
+ * has not read yet once, after the update, and all of them on request.
+ */
+export interface PatchNote {
+  version: string
+  /** ISO date of the stable release. */
+  date: string
+  title: string
+  changes: string[]
+}
+
+export const PATCH_NOTES: PatchNote[] = [
+  {
+    version: '0.7.7',
+    date: '2026-12-08',
+    title: 'The crystal sings',
+    changes: [
+      'The Crystal-Veined Anvil has a new power: 40 strikes fill the crystal, then it sings for 10 seconds and your workers produce twice as much. A small crystal next to your strike value fills up, then glows while it sings.',
+      'Guild Workers, the rare scroll, now sends enough of your newest workers to raise your production by about 8%, and its card shows which workers and how much they add.',
+      'Mother Lode, the epic scroll, now pays 20 minutes of production instead of 15.',
+      'Material Cart shows the material it brings.',
+      'Play on another device: in Save & load, Send to another device shares your save, and Paste loads it on the other one.',
+      'The Materials column no longer jumps around as your stocks grow.',
+    ],
+  },
+  {
+    version: '0.7.2',
+    date: '2026-12-08',
+    title: 'Better on phones',
+    changes: [
+      'Strike texts stay inside the forge, and big messages no longer cover each other.',
+      'The whole forge strikes: a tap beside the anvil counts.',
+      'On phones the forge is bigger and the ×1 / ×10 / Max bar slimmer.',
+      'The combo meter shows the bonuses you really get, Bellows included.',
+    ],
+  },
+  {
+    version: '0.7.1',
+    date: '2026-12-08',
+    title: 'FORGEMASTER on your phone',
+    changes: [
+      'Install the game as an app: it opens instantly, works offline and updates itself.',
+      'Vibrations work in the app.',
+      'Also in this first release: the Guild Hall, twelve relics to find, a power for each anvil form, and customer orders from Common to Legendary.',
+    ],
+  },
+]

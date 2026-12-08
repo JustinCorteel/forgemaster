@@ -2,7 +2,9 @@ import { STORAGE_PREFIX } from '../config'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
+import type { PatchNote } from '../data/patchNotes'
 import { GameEngine, type GameSnapshot } from '../systems/engine'
+import { markNotesSeen, notesToShow, readNotesSeen } from '../systems/patchNotes'
 import { SETTINGS_KEY, getBrowserStorage, type StorageLike } from '../systems/saveSystem'
 import { connectCloudStore } from '../utils/claudeRuntime'
 import { createTabLock, type TabLock } from '../utils/tabLock'
@@ -124,4 +126,22 @@ export function useHapticsSetting(): { supported: boolean; blocked: boolean; ena
   }, [enabled])
   const toggle = useCallback(() => setEnabled((v) => !v), [])
   return { supported: haptics.supported, blocked, enabled, toggle }
+}
+
+/**
+ * What's new (v0.7.8): the patch notes this player has not read yet, shown once after an update,
+ * and how to mark them read. A brand-new forge starts with everything read.
+ */
+export function usePatchNotes(hasProgress: boolean): { unread: PatchNote[]; markRead: () => void } {
+  getEngine()
+  const [unread, setUnread] = useState<PatchNote[]>(() => {
+    const last = readNotesSeen(storageRef)
+    if (last === null && !hasProgress) markNotesSeen(storageRef)
+    return notesToShow(last, hasProgress)
+  })
+  const markRead = useCallback(() => {
+    markNotesSeen(storageRef)
+    setUnread([])
+  }, [])
+  return { unread, markRead }
 }
