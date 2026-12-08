@@ -3735,3 +3735,80 @@ p.save-notice {
 .patch-note__changes li::marker {
   color: #b5793a;
 }
+
+/* ================================================================ The workshop fills up (v0.8) */
+.fb-props {
+  /* Same mapping as the wall (cover, centre bottom), drawn over it */
+  z-index: 0;
+}
+
+.fb-fire--hot .fb-flames {
+  /* Improved Furnaces: a bigger fire */
+  transform: scale(1.12, 1.22);
+  transform-origin: 50% 100%;
+  transform-box: fill-box;
+}
+
+.fb-fire--hot .fb-fire__glow {
+  opacity: 1;
+  filter: brightness(1.25);
+}
+
+.fb-gears {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.fb-cog {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: fb-cog-turn 14s linear infinite;
+}
+
+.fb-cog--small {
+  /* 8 teeth against 12: turns the other way, 1.5 times faster */
+  animation-duration: 9.33s;
+  animation-direction: reverse;
+}
+
+@keyframes fb-cog-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fb-arrival {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 200, 110, 0.55), rgba(255, 170, 70, 0.18) 60%, transparent);
+  mix-blend-mode: screen;
+  animation: fb-arrival 1.8s ease-out forwards;
+}
+
+@keyframes fb-arrival {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-cog,
+  .fb-arrival {
+    animation: none;
+  }
+  .fb-arrival {
+    display: none;
+  }
+}

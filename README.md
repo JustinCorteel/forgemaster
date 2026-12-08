@@ -1,6 +1,23 @@
-# FORGEMASTER — Prototype 0.7.9
+# FORGEMASTER — Prototype 0.8.0
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.8.0 — la forge se remplit (première passe)
+
+La scène derrière l'enclume évolue avec tes ouvriers. Chaque type d'ouvrier apporte un objet avec son premier exemplaire, dans le style de la scène, un ton plus sombre que l'enclume pour rester en arrière-plan (`src/components/workshopProps.ts`) :
+
+| Ouvrier | Ce qui apparaît | Où |
+|---|---|---|
+| Striker | une grosse masse appuyée contre le foyer | à gauche du foyer |
+| Apprentice | le soufflet (celui de l'icône), posé au sol, embout vers le feu | au sol, devant le foyer |
+| Blacksmith | une seconde enclume sur sa souche, une barre qui refroidit dessus | au sol, à droite |
+| Improved Furnace | une hotte en tôle au-dessus du foyer, et un feu plus grand | au-dessus de l'arche |
+| Mechanical Hammer | deux engrenages qui tournent | en haut du mur, à droite |
+
+- Quand un nouvel objet arrive en cours de partie, une lueur dorée l'accueille pendant un instant.
+- Pour garder la fluidité, les objets fixes forment une seule image, refaite seulement quand l'un d'eux arrive. Ce qui bouge (les engrenages) a son propre petit calque.
+- Les places ont été choisies sur une grille de la scène, pour rester visibles sur ordinateur (le haut est un peu rogné) comme sur téléphone (l'enclume y couvre le centre).
+- Test « the music hears the combo » rendu fiable : il frappe directement l'enclume au lieu d'attendre qu'elle s'immobilise entre deux coups.
 
 ## 0.7.9 — passage en stable avec What's new
 

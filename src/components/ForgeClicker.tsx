@@ -10,6 +10,7 @@ import { Anvil } from './Anvil'
 import { IMPACT_POINT } from './anvilGeometry'
 import { EmberField } from './EmberField'
 import { ForgeBackdrop, type BackdropHandle } from './ForgeBackdrop'
+import { workshopFor } from './workshopProps'
 import { prefersReducedMotion } from './forgeScene'
 import { FloatingNumber, type FloatItem } from './FloatingNumber'
 import { Icon } from './Icon'
@@ -45,6 +46,8 @@ function currentAngle(el: Element | null): number {
 }
 
 export function ForgeClicker({ snapshot, engine }: Props) {
+  // What the workers brought into the forge (v0.8), as a string so the backdrop re-renders only when it changes.
+  const workshop = workshopFor(snapshot.state).join(',')
   const stageRef = useRef<HTMLDivElement>(null)
   const fxRef = useRef<HTMLDivElement>(null)
   const artRef = useRef<HTMLButtonElement>(null)
@@ -415,7 +418,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
       <BuffBar effects={snapshot.effects} now={snapshot.now} />
 
       <div className="forge__stage" ref={stageRef}>
-        <ForgeBackdrop ref={backdropRef} />
+        <ForgeBackdrop ref={backdropRef} workshop={workshop} />
         <EmberField production={snapshot.effectiveProduction} heat={heat} getHotBar={impactPoint} />
 
         <button

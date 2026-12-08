@@ -1,6 +1,7 @@
-import { memo, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { BACKDROP_IMAGE } from './backdropArt'
 import { HEARTH, prefersReducedMotion, sceneToPixels } from './forgeScene'
+import { cog, GEARS, workshopBox, workshopImage } from './workshopProps'
 
 /** The swing started by the last strike on each hanging tool (restarted, never stacked). */
 const toolSwings = new WeakMap<Element, Animation>()
@@ -81,9 +82,30 @@ const TOOLS: { x: number; draw: ReactNode }[] = [
 
 type Box = { x0: number; y0: number; x1: number; y1: number }
 
-/** The workshop behind the anvil: brick wall, a hearth with live fire, hanging tools. */
-export const ForgeBackdrop = memo(function ForgeBackdrop({ ref }: { ref?: Ref<BackdropHandle> }) {
+/**
+ * The workshop behind the anvil: brick wall, a hearth with live fire, hanging tools, and (v0.8)
+ * what your workers bring into it. `workshop` lists those props' ids, comma-separated, so the
+ * backdrop only re-renders when one arrives.
+ */
+export const ForgeBackdrop = memo(function ForgeBackdrop({ ref, workshop = '' }: { ref?: Ref<BackdropHandle>; workshop?: string }) {
   const wrapRef = useRef<HTMLDivElement>(null)
+  const ids = useMemo(() => (workshop ? workshop.split(',') : []), [workshop])
+  const propsImage = useMemo(() => workshopImage(ids), [ids])
+  // A prop that arrives while you play is greeted by a short glow (not the ones already there).
+  const known = useRef<Set<string> | null>(null)
+  const [arrivals, setArrivals] = useState<string[]>([])
+  useEffect(() => {
+    if (!known.current) {
+      known.current = new Set(ids)
+      return
+    }
+    const fresh = ids.filter((id) => !known.current!.has(id))
+    for (const id of fresh) known.current.add(id)
+    if (!fresh.length) return
+    setArrivals((a) => [...a, ...fresh])
+    const timer = setTimeout(() => setArrivals((a) => a.filter((id) => !fresh.includes(id))), 1800)
+    return () => clearTimeout(timer)
+  }, [ids])
   const toolsRef = useRef<SVGGElement>(null)
   const flareRef = useRef<HTMLDivElement>(null)
   const flip = useRef(1)
@@ -144,11 +166,13 @@ export const ForgeBackdrop = memo(function ForgeBackdrop({ ref }: { ref?: Ref<Ba
     <div className="forge-backdrop" ref={wrapRef} style={lightPosition} aria-hidden="true">
       {/* Static scene: an image, rasterised once per size */}
       <div className="fb-static" style={{ backgroundImage: BACKDROP_IMAGE }} />
+      {/* What the workers brought (v0.8): one more image, rebuilt only when something arrives */}
+      {propsImage && <div className="fb-static fb-props" style={{ backgroundImage: propsImage }} data-testid="workshop-props" data-props={workshop} />}
 
       {ready && (
         <>
           {/* Fire: a small layer of its own, so only it repaints */}
-          <div className="fb-fire" style={place(FIRE_BOX)}>
+          <div className={`fb-fire${ids.includes('hood') ? ' fb-fire--hot' : ''}`} style={place(FIRE_BOX)}>
             <div className="fb-fire__glow" />
             <svg viewBox={viewBox(FIRE_BOX)} preserveAspectRatio="none" focusable="false">
               <defs>
@@ -203,6 +227,23 @@ export const ForgeBackdrop = memo(function ForgeBackdrop({ ref }: { ref?: Ref<Ba
               ))}
             </g>
           </svg>
+
+          {ids.includes('gears') && (
+            // Mechanical Hammers: two cogs turning on the wall, a layer of their own.
+            <svg className="fb-gears" style={place(GEARS.box)} viewBox={viewBox(GEARS.box)} preserveAspectRatio="none" focusable="false">
+              <g transform={`translate(${GEARS.small.x} ${GEARS.small.y})`}>
+                <g className="fb-cog fb-cog--small" dangerouslySetInnerHTML={{ __html: cog(GEARS.small.r, GEARS.small.teeth) }} />
+              </g>
+              <g transform={`translate(${GEARS.big.x} ${GEARS.big.y})`}>
+                <g className="fb-cog fb-cog--big" dangerouslySetInnerHTML={{ __html: cog(GEARS.big.r, GEARS.big.teeth) }} />
+              </g>
+            </svg>
+          )}
+
+          {arrivals.map((id) => {
+            const box = workshopBox(id)
+            return box ? <div key={id} className="fb-arrival" style={place(box)} /> : null
+          })}
         </>
       )}
 

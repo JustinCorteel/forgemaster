@@ -948,8 +948,12 @@ with sync_playwright() as p:
         pp.evaluate("for (let i = 0; i < 3; i++) document.querySelector('[data-testid=buy-apprentice]').click()")
         check("quick purchases climb in pitch", pp.evaluate("window.__forgemasterSound.buyRun") == 2,
               str(pp.evaluate("window.__forgemasterSound.buyRun")))
+        # Taps straight at the anvil: locator.tap() waits for the shaking stage to settle each time,
+        # and on a busy machine the combo drained between taps (an unreliable check before v0.8).
+        anvil_box = pp.locator(".anvil-button").bounding_box()
         for _ in range(40):
-            pp.locator(".anvil-button").tap()
+            pp.touchscreen.tap(anvil_box["x"] + anvil_box["width"] / 2, anvil_box["y"] + anvil_box["height"] * 0.45)
+            pp.wait_for_timeout(30)
         pp.wait_for_timeout(150)
         heat = pp.evaluate("window.__forgemasterSound.heat")
         check("the music hears the combo", heat > 0.3, str(heat))
@@ -1146,6 +1150,29 @@ with sync_playwright() as p:
     check("on a phone, What's new is in Save & load", pf.locator("[data-testid=patch-notes]").count() == 1)
     pf.screenshot(path=OUT + "/patch_notes_phone.png")
     fresh.close()
+
+    # --- v0.8: the workshop fills up as you hire
+    ws = dict(saved_v2)
+    ws.update({"producers": {"striker": 2, "apprentice": 3, "blacksmith": 1}, "totalProduced": 5e4, "ingots": 5e4,
+               "lastSavedAt": int(time.time() * 1000)})
+    cws = b.new_context(viewport={"width": 1280, "height": 800})
+    cws.add_init_script("""if (!sessionStorage.getItem('ws')) { sessionStorage.setItem('ws','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(ws)))
+    pws = cws.new_page()
+    ws_errors = []
+    pws.on("pageerror", lambda e: ws_errors.append(str(e)))
+    pws.goto(URL)
+    pws.wait_for_timeout(800)
+    props = pws.locator("[data-testid=workshop-props]").get_attribute("data-props") or ""
+    check("workshop: what the workers brought stands in the forge", props == "sledge,bellows,second_anvil", props)
+    pws.locator("[data-testid=buy-improved_furnace]").click()
+    pws.wait_for_timeout(250)
+    props = pws.locator("[data-testid=workshop-props]").get_attribute("data-props") or ""
+    check("workshop: a new kind of worker brings its piece, greeted by a glow",
+          "hood" in props and pws.locator(".fb-arrival").count() == 1 and pws.locator(".fb-fire--hot").count() == 1, props)
+    pws.locator(".forge__stage").screenshot(path=OUT + "/workshop.png")
+    check("workshop: no errors", not ws_errors, "; ".join(ws_errors)[:200])
+    cws.close()
 
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)
