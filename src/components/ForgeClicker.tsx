@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
-import { BALANCE } from '../data/balance'
 import { EVENTS } from '../data/events'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import type { ActiveEffect, ComboView, SpawnedEvent } from '../types/game'
@@ -86,10 +85,13 @@ export function ForgeClicker({ snapshot, engine }: Props) {
     const stage = stageRef.current?.getBoundingClientRect()
     const art = artRef.current?.querySelector('svg')?.getBoundingClientRect()
     if (!stage || !art) return
+    // The drawing is the square the SVG box fits around its centre (xMidYMid meet), even if the
+    // box itself is not quite square.
+    const side = Math.min(art.width, art.height)
     geometry.current = {
       impact: {
-        x: art.left - stage.left + art.width * IMPACT_POINT.x,
-        y: art.top - stage.top + art.height * IMPACT_POINT.y,
+        x: art.left - stage.left + (art.width - side) / 2 + side * IMPACT_POINT.x,
+        y: art.top - stage.top + (art.height - side) / 2 + side * IMPACT_POINT.y,
       },
       left: stage.left,
       top: stage.top,
@@ -328,6 +330,21 @@ export function ForgeClicker({ snapshot, engine }: Props) {
     const jitterY = (Math.random() - 0.5) * 16
     const x = (clientX !== undefined ? clientX - left : impact.x) + jitterX
     const y = (clientY !== undefined ? clientY - top - 24 : impact.y - 40) + jitterY
+
+    // Reaching a combo tier: a banner over the anvil, the meter flares, the stage jolts. It is
+    // placed first, so the other banners of the same strike (Rings true! on the 50th) make room.
+    const tier = engine.getSnapshot().combo.tierName
+    const tierReached = tier !== null && tier !== lastTier.current
+    lastTier.current = tier
+    if (tierReached) {
+      addFloat(impact.x, impact.y - 120, `${tier}!`, 'tier')
+      flash(stageRef.current?.parentElement?.querySelector('.combo__track'), 'rgba(255, 150, 60, 0.8)')
+      shake(stageRef.current, 4)
+      if (!result.jackpot) haptics.play('tier')
+    } else if (hotness > 0.95 && result.comboMultiplier > 1.4) {
+      shake(stageRef.current, 1.5)
+    }
+
     if (result.isCritical) {
       // A perfect strike (anvil perk): big gold number, a burst of sparks, a jolt.
       addFloat(x, y - 10, `Critical! +${formatRate(result.gain)}`, 'crit', 1 + hotness * 0.2)
@@ -372,18 +389,6 @@ export function ForgeClicker({ snapshot, engine }: Props) {
       if (!result.jackpot) haptics.play('coin')
       pop(byTestId('gold-coins'), 1.6)
     }
-
-    // Reaching a combo tier: a banner over the anvil, the meter flares, the stage jolts.
-    const tier = engine.getSnapshot().combo.tierName
-    if (tier && tier !== lastTier.current) {
-      addFloat(impact.x, impact.y - 120, `${tier}!`, 'tier')
-      flash(stageRef.current?.parentElement?.querySelector('.combo__track'), 'rgba(255, 150, 60, 0.8)')
-      shake(stageRef.current, 4)
-      if (!result.jackpot) haptics.play('tier')
-    } else if (hotness > 0.95 && result.comboMultiplier > 1.4) {
-      shake(stageRef.current, 1.5)
-    }
-    lastTier.current = tier
   }
 
   const collect = (event: SpawnedEvent) => {
@@ -511,12 +516,15 @@ export function ForgeClicker({ snapshot, engine }: Props) {
   )
 }
 
+const percent = (bonus: number) => `+${Math.round(bonus * 100)}%`
+
 function ComboMeter({ combo }: { combo: ComboView }) {
-  const tiers = BALANCE.combo.tiers
+  // The tiers as they pay now: the bellows add to every tier (v0.7.2).
+  const tiers = combo.tiers
   const top = tiers[tiers.length - 1].threshold
   const hint = combo.tierName
-    ? `${combo.tierName}: strikes +${Math.round((combo.multiplier - 1) * 100)}%`
-    : `Keep striking: ${tiers[0].threshold} in a row gives +${tiers[0].bonus * 100}%`
+    ? `${combo.tierName}: strikes ${percent(combo.multiplier - 1)}`
+    : `Keep striking: ${tiers[0].threshold} in a row gives ${percent(tiers[0].bonus)}`
   return (
     <div className={`combo${combo.draining ? ' combo--draining' : ''}${combo.tierName ? ' combo--active' : ''}`}>
       <div className="combo__labels">
@@ -541,7 +549,10 @@ function ComboMeter({ combo }: { combo: ComboView }) {
             style={{ left: `${(t.threshold / top) * 100}%` }}
             title={combo.floor === t.threshold ? 'Adamantite anvil: once reached, the combo never falls below this' : undefined}
           >
-            <span className="combo__notch-label">+{t.bonus * 100}%{combo.floor === t.threshold && ' held'}</span>
+            <span className="combo__notch-label">
+              {percent(t.bonus)}
+              {combo.floor === t.threshold && ' held'}
+            </span>
           </span>
         ))}
       </div>

@@ -1,6 +1,13 @@
-# FORGEMASTER — Prototype 0.7.1
+# FORGEMASTER — Prototype 0.7.2
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.7.2 — retours de la première partie sur téléphone
+
+- **Les textes restent dans la forge.** « Rings true! », les paliers de combo, les jackpots et les nombres de chaque frappe se replacent d'eux-mêmes s'ils dépasseraient un bord. Les grandes bannières se décalent l'une sous l'autre au lieu de se superposer, par exemple au 50e coup, où « White heat! » et « Rings true! » tombent ensemble (`src/components/floatPlacement.ts`). Sur téléphone, les bannières sont un cran plus petites.
+- **Toute la scène frappe.** Un doigt qui tombe à côté de l'enclume compte quand même. Les boutons posés sur la scène (un événement, le marchand, la relique) gardent leur propre effet.
+- **La forge prend plus de place sur téléphone** : la barre ×1 / ×10 / Max est plus compacte (45 px au lieu de 61) et la forge prend 51 % de la hauteur au lieu de 47 %.
+- **La jauge de combo affiche les vrais bonus.** Les crans et la phrase d'aide comptent le soufflet (par exemple +65 % et +90 % au lieu de +25 % et +50 %), comme le paie déjà la frappe.
 
 ## L'app pour téléphone (0.7.1)
 

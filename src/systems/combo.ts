@@ -47,5 +47,6 @@ export function getComboView(combo: ComboState, now: number, mods: ComboModifier
     ratio: Math.min(1, count / top),
     draining: count > 0 && now - combo.lastClickAt > graceMs + mods.graceMs,
     floor: mods.floor ?? 0,
+    tiers: tiers.map((t) => ({ threshold: t.threshold, bonus: t.bonus + mods.bonus, name: t.name })),
   }
 }

@@ -446,15 +446,24 @@
   padding: 8px 16px 0;
 }
 
+/* The whole stage strikes (v0.7.2): a thumb that lands a little beside the anvil still counts.
+   The art keeps its square in the middle; buttons over the stage (an event, the merchant) sit
+   above it and keep their own taps. */
 .anvil-button {
-  height: 100%;
-  max-height: 470px;
-  aspect-ratio: 1;
-  max-width: 100%;
+  align-self: stretch;
+  justify-self: stretch;
+  /* Out to the stage's edges, over its padding */
+  margin: -8px -16px 0;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  /* One definite cell, so the art's height: 100% is the stage's height. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
   padding: 0;
   border: 0;
   background: none;
-  border-radius: 50%;
+  border-radius: 12px;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -462,13 +471,16 @@
 }
 
 .anvil-button:focus-visible {
-  outline-offset: -10px;
+  outline-offset: -4px;
 }
 
 .anvil-art {
   display: block;
-  width: 100%;
+  width: auto;
   height: 100%;
+  max-height: 470px;
+  max-width: 100%;
+  aspect-ratio: 1;
   overflow: visible;
   filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
 }
@@ -742,6 +754,13 @@
   font-size: 11.5px;
   color: var(--color-text-faint);
   white-space: nowrap;
+}
+
+/* The last tier sits at the end of the track: its label ends there too, however long it gets. */
+.combo__notch:last-child .combo__notch-label {
+  left: auto;
+  right: 0;
+  translate: 0 0;
 }
 
 /* Active effects */

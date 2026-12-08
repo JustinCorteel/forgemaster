@@ -786,6 +786,11 @@ with sync_playwright() as p:
         burst = burst or pgv.locator(".floating-number--resonance").count() > 0
     check("Anvil powers: the tenth strike rings true", rang)
     check("Anvil powers: forty strikes burst the crystal", burst)
+    # v0.7.2: the combo meter reads what the tiers pay with the bellows, not the bare +25% / +50%.
+    notches = pgv.locator(".combo__notch-label").all_inner_texts()
+    hint = pgv.locator(".combo__hint").inner_text()
+    check("Combo meter: the tiers show the bellows bonus", notches[-1].strip() != "+50%" and any(hint.endswith(n.strip()) for n in notches),
+          f"{notches} / {hint}")
     pgv.locator(".forge").screenshot(path=OUT + "/anvil_powers.png")
     if DEV:
         pgv.evaluate("window.__forgemaster.random = () => 1e-6")
@@ -925,6 +930,30 @@ with sync_playwright() as p:
         pp.wait_for_timeout(150)
         heat = pp.evaluate("window.__forgemasterSound.heat")
         check("the music hears the combo", heat > 0.3, str(heat))
+
+    # --- v0.7.2: the whole stage strikes, the forge gets the bigger share, texts stay inside
+    stage_box = pp.locator(".forge__stage").bounding_box()
+    hit_box = pp.locator(".anvil-button").bounding_box()
+    check("phone: the whole forge stage strikes", abs(hit_box["width"] - stage_box["width"]) < 1
+          and abs(hit_box["height"] - stage_box["height"]) < 1, f"{hit_box} / {stage_box}")
+    section_box = pp.locator(".side-panel").bounding_box()
+    check("phone: the forge has the bigger share of the screen", pp.locator(".forge").bounding_box()["height"] > section_box["height"],
+          f"{pp.locator('.forge').bounding_box()['height']} vs {section_box['height']}")
+    check("phone: the ×1 / ×10 / Max bar is compact", pp.locator(".side-panel__toolbar").bounding_box()["height"] <= 46,
+          str(pp.locator(".side-panel__toolbar").bounding_box()))
+    pp.wait_for_timeout(6500)  # let the combo drain
+    escaped, tier_seen = [], False
+    for _ in range(30):
+        pp.touchscreen.tap(stage_box["x"] + 5, stage_box["y"] + stage_box["height"] * 0.3)
+        pp.wait_for_timeout(40)
+        escaped += pp.evaluate("""(st) => [...document.querySelectorAll('.forge__floats .floating-number')]
+            .map(f => [f.dataset.variant, f.getBoundingClientRect()])
+            .filter(([v, r]) => r.left < st.x - 1 || r.right > st.x + st.width + 1).map(([v]) => v)""", stage_box)
+        tier_seen = tier_seen or pp.locator(".floating-number--tier").count() > 0
+    check("phone: a tap at the very edge of the forge strikes", pp.locator(".combo__count strong").inner_text() == "30",
+          pp.locator(".combo__count strong").inner_text())
+    check("phone: strike numbers and banners stay inside the forge", tier_seen and not escaped, f"tier {tier_seen}, out: {escaped[:5]}")
+    pp.locator(".forge").screenshot(path=OUT + "/phone_edge_strikes.png")
     check("no errors on the phone", not ph_errors, "; ".join(ph_errors)[:200])
     cph.close()
 

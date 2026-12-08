@@ -375,6 +375,14 @@ export interface ComboView {
   draining: boolean;
   /** Adamantite anvil (v0.7): the count it never falls below once reached (0 = none). */
   floor: number;
+  /** The tiers as they pay right now: their bonus includes the bellows (0.65 = strikes +65%). */
+  tiers: ComboTierView[];
+}
+
+export interface ComboTierView {
+  threshold: number;
+  bonus: number;
+  name: string;
 }
 
 export type EffectKind =
