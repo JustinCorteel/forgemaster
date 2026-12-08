@@ -85,7 +85,7 @@ import {
   type AnvilEffects,
 } from './anvil'
 import { getJackpotGain, getRecordStep, isMajorRecord, rollJackpot } from './luck'
-import { describeScroll, drawOffer, scrollCoins, scrollIngots, scrollMaterial, scrollWorkers } from './merchant'
+import { describeScroll, drawOffer, scrollCoins, scrollIcon, scrollIngots, scrollMaterial, scrollWorkers } from './merchant'
 import { producerPlural } from '../data/producers'
 import {
   ARMORY_CAPACITY,
@@ -1357,7 +1357,7 @@ export class GameEngine {
               id,
               name: def.name,
               rarity: def.rarity,
-              icon: def.icon,
+              icon: scrollIcon(def, this.state, this.materialRates),
               text: describeScroll(def, this.state, this.materialRates),
             }
           }) ?? null,

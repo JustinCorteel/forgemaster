@@ -1,6 +1,11 @@
-# FORGEMASTER — Prototype 0.7.6
+# FORGEMASTER — Prototype 0.7.7
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.7.7 — les parchemins montrent ce qu'ils apportent
+
+- **Guild Workers** montrait des tenailles, qui se lisent comme un outil. La carte montre maintenant l'ouvrier envoyé (par exemple la Dwarven Foundry).
+- **Material Cart** montrait toujours du cuivre. Elle montre maintenant le matériau qu'elle apporte vraiment.
 
 ## 0.7.6 — le parchemin Guild Workers vaut enfin un rare
 

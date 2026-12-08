@@ -10,6 +10,7 @@ import {
   isScrollAvailable,
   scrollIngots,
   scrollMaterial,
+  scrollIcon,
   scrollWorkers,
 } from '../src/systems/merchant'
 import { getBlessingMultiplier } from '../src/systems/production'
@@ -148,6 +149,15 @@ describe('the wandering merchant', () => {
     expect(w.count).toBeGreaterThan(1) // it used to be a single foundry here
     // As close to +8% as whole foundries allow: within half a foundry.
     expect(Math.abs(w.gain - 0.08)).toBeLessThanOrEqual(w.gain / w.count / 2 + 1e-9)
+  })
+
+  it("a scroll's card shows what it really brings (v0.7.6)", () => {
+    const state = { ...createInitialState(0), productionPerSecond: 1e5, producers: { blacksmith: 50, dwarven_foundry: 1 }, totalProduced: 2e9 }
+    expect(scrollIcon(SCROLL_MAP.guild_workers, state, {})).toBe('dwarvenFoundry')
+    const cart = scrollMaterial(state, { gold: 5 }, 10)
+    expect(cart?.id).toBe('gold')
+    expect(scrollIcon(SCROLL_MAP.material_cart, state, { gold: 5 })).toBe('gold')
+    expect(scrollIcon(SCROLL_MAP.forge_frenzy, state, {})).toBe('flame')
   })
 
   it('comes with the first new material, and leaves after one scroll', () => {

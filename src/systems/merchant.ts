@@ -2,7 +2,7 @@ import { ANVIL_MAX_LEVEL } from '../data/anvil'
 import { MERCHANT, SCROLLS } from '../data/merchant'
 import { MILESTONES } from '../data/milestones'
 import { PRODUCERS } from '../data/producers'
-import type { GameState, ProducerDef, ScrollDef, ScrollRarity } from '../types/game'
+import type { GameState, IconId, ProducerDef, ScrollDef, ScrollRarity } from '../types/game'
 import { formatCompact, formatDuration, formatNumber } from '../utils/format'
 import { getAnvilLevelCost } from './anvil'
 import type { RandomFn } from './events'
@@ -67,6 +67,23 @@ export function scrollWorkers(
   if (!(production > 0) || !(unit > 0)) return null
   const count = Math.min(1000, Math.max(1, Math.round((gain * production) / unit)))
   return { def: owned, count, gain: (count * unit) / production }
+}
+
+/**
+ * The picture on a scroll's card (v0.7.6): what it really brings when that depends on your forge,
+ * the worker Guild Workers sends or the material a cart carries, rather than a generic picture.
+ */
+export function scrollIcon(def: ScrollDef, state: MerchantView, rates: Readonly<Record<string, number>>): IconId {
+  switch (def.effect.type) {
+    case 'workers':
+      return scrollWorkers(state, def.effect.gain)?.def.icon ?? def.icon
+    case 'material': {
+      const m = scrollMaterial(state, rates, def.effect.minutes)
+      return (m && MILESTONES.find((x) => x.id === m.id)?.icon) ?? def.icon
+    }
+    default:
+      return def.icon
+  }
 }
 
 /** Whether a scroll makes sense right now (no cart without materials, no coins before the armory…). */
