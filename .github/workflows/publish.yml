@@ -2,6 +2,9 @@
 #   https://<user>.github.io/<repo>/       stable: the `stable` branch (or `main` until it exists)
 #   https://<user>.github.io/<repo>/test/  test:   the `main` branch, every change
 # The two apps keep separate saves on the phone (see src/config.ts).
+#
+# GitHub Pages only accepts deployments started from main. A push to stable therefore asks main to
+# publish again; that run builds both versions, the stable one from the stable branch.
 name: Publish the app
 
 on:
@@ -15,11 +18,23 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref == 'refs/heads/stable' && 'relay' || 'publish' }}
   cancel-in-progress: true
 
 jobs:
+  relay:
+    if: github.ref == 'refs/heads/stable'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Publish again from main, with the new stable branch
+        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
+    if: github.ref != 'refs/heads/stable'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

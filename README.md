@@ -36,7 +36,7 @@ Le jeu est publié comme une **application web installable** sur GitHub Pages, e
 
 **Publier :**
 - Envoyer sur `main` publie la version test, après les tests unitaires (`.github/workflows/publish.yml`).
-- Pour passer la version test en stable : `git push origin main:stable`.
+- Pour passer la version test en stable : `git push origin main:stable`. GitHub Pages n'accepte que les publications lancées depuis `main` : l'envoi sur `stable` relance donc la publication depuis `main`, qui construit les deux versions.
 
 **Comment c'est construit :** `npm run build:pages` (avec `VITE_CHANNEL` et `PAGES_BASE`). Le plugin `build/pwa-plugin.ts` ajoute :
 - le manifeste ;
