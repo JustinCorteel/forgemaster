@@ -14,7 +14,7 @@ Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScrip
   - Mithril : argent bleuté, gravure elfique en rinceau de feuilles, gemme, reflet qui glisse sur le métal ;
   - Adamantite : plaques à facettes et joints incandescents (« never cools ») ;
   - Starmetal : fer météorique avec le motif de Widmanstätten, nébuleuse et étoiles qui scintillent.
-- **Le marteau suit l'outil Hammer** : simple, puis cerclé de fer (Reinforced), couleurs de revenu bleu-violet-paille (Tempered), poli avec virole en laiton et poignée en cuir (Master's), lueur violette (Enchanted), runes qui brûlent (Rune-Etched), et manche en os avec une corne de dragon (Dragonbone).
+- **Le marteau suit l'outil Hammer** : simple, puis cerclé de fer (Reinforced), couleurs de revenu bleu-violet-paille (Tempered), poli avec virole en laiton et poignée en cuir (Master's), lueur violette (Enchanted), runes qui brûlent (Rune-Etched), et manche en os de dragon avec une tête sombre écaillée (Dragonbone ; la corne de dragon sur la tête a été retirée).
 - Le pivot du marteau est maintenant donné en unités du dessin (`transform-box: view-box`, 420 px 49 px). Avant, c'était une part de la boîte du marteau, et elle bougeait dès qu'on ajoutait quelque chose au marteau, comme le halo de la 0.8.1.
 - **Onglets** : l'onglet Anvil montre chaque forme en petite enclume, et non plus le lingot de son matériau. Dans Tools, l'icône du marteau est ton marteau actuel.
 

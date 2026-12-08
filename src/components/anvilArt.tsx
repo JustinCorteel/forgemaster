@@ -618,7 +618,7 @@ export function HammerDefs({ p, level }: { p: string; level: number }) {
 /**
  * The hammer, head at (212–252, 22–88), handle to the hand at (420, 49). Each level of the Hammer
  * tool shows: iron bands, temper colours, a master's polish with a brass collar and a leather
- * grip, a violet enchantment, burning runes, and at last a dragon's bone and horn.
+ * grip, a violet enchantment, burning runes, and at last a handle of dragon's bone.
  */
 export function HammerArt({ p, level, outline = 3, reach = 436 }: { p: string; level: number; outline?: number; reach?: number }) {
   const look = HAMMER_LOOKS[Math.max(0, Math.min(6, level))]
@@ -630,10 +630,6 @@ export function HammerArt({ p, level, outline = 3, reach = 436 }: { p: string; l
   const grip = reach - 64
   return (
     <g stroke={OUT} strokeWidth={outline} strokeLinejoin="round">
-      {bone && (
-        // A dragon's horn swept back off the head
-        <path d="M213 38 C194 34 180 26 174 12 C190 19 206 19 226 22 Z" fill={`url(#${p}bone)`} />
-      )}
       <rect x="246" y="42" width={reach - 246} height="15" rx="7" fill={`url(#${p}handle)`} />
       {!bone && !small && (
         <path d="M268 47 C300 46 330 48 360 47 M280 52.5 C310 53.5 340 52 372 53" stroke="#2e1a0c" strokeOpacity="0.45" strokeWidth="1.2" fill="none" />
@@ -723,8 +719,8 @@ export function HammerIcon({ level, size = 44 }: { level: number; size?: number 
   return (
     <svg
       className="hammer-mini"
-      // Tight round the head and the handle; the dragon's horn needs a little more room
-      viewBox={level >= 6 ? '182 -22 156 156' : '189 10 137 137'}
+      // Tight round the head and the handle
+      viewBox="189 10 137 137"
       width={size}
       height={size}
       aria-hidden="true"
