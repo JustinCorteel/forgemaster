@@ -1064,6 +1064,38 @@ with sync_playwright() as p:
           f"{sorted(heights)} {first} -> {last}")
     cmt.close()
 
+    # --- v0.7.5: send the save from one device, paste it on another
+    ctx_a = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    ctx_a.add_init_script("navigator.share = async (data) => { window.__shared = data.text }")
+    pa = ctx_a.new_page()
+    pa.goto(URL)
+    pa.wait_for_timeout(600)
+    for _ in range(12):
+        pa.locator(".anvil-button").tap()
+    pa.locator("[data-testid=open-saves]").tap()
+    pa.locator("[data-testid=send-code]").tap()
+    pa.wait_for_timeout(200)
+    shared = pa.evaluate("window.__shared") or ""
+    check("transfer: the save goes to the share sheet with how to load it", "Paste" in shared and "FORGEMASTER-1:" in shared)
+    ctx_a.close()
+    ctx_b = b.new_context(viewport={"width": 1280, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
+    pb = ctx_b.new_page()
+    pb.goto(URL)
+    pb.wait_for_timeout(600)
+    pb.evaluate("(t) => navigator.clipboard.writeText(t)", shared + "\nSent from my phone")
+    pb.locator("[data-testid=open-saves]").click()
+    pb.locator("[data-testid=paste-code]").click()
+    try:
+        pb.locator("[data-testid=import-preview]").wait_for(timeout=4000)
+    except Exception:
+        pass
+    check("transfer: Paste reads the whole message and previews the save", pb.locator("[data-testid=import-preview]").count() == 1)
+    pb.locator("[data-testid=confirm-import]").click()
+    pb.wait_for_timeout(300)
+    clicks = pb.evaluate("JSON.parse(localStorage.getItem('forgemaster.save')).totalClicks")
+    check("transfer: the other device gets the same forge", clicks == 12, str(clicks))
+    ctx_b.close()
+
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)
     print(f"\n{passed}/{len(results)} checks passed")

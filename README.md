@@ -1,6 +1,13 @@
-# FORGEMASTER — Prototype 0.7.4
+# FORGEMASTER — Prototype 0.7.5
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.7.5 — passer d'un appareil à l'autre
+
+- **Send to another device** (dans Save & load, là où le navigateur sait partager, comme Chrome sur Android) ouvre le menu de partage du téléphone avec la sauvegarde. Tu peux te l'envoyer par mail, par message ou en partage à proximité. Le message explique comment la charger.
+- **Paste** lit le presse-papiers et montre aussitôt l'aperçu de la sauvegarde, prête à charger. Coller directement dans la case fait la même chose. Le code est retrouvé même au milieu d'un message entier, avec ses retours à la ligne et du texte autour.
+- Là où le partage ou le presse-papiers est bloqué (dans l'artifact sur Claude, par exemple), le jeu copie le code ou explique quoi faire.
+- Les messages de confirmation s'affichent sous le bouton qui les a provoqués, et non plus en haut de la fenêtre, hors de l'écran sur un téléphone.
 
 ## 0.7.4 — le cristal fait chanter l'atelier
 

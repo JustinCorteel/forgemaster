@@ -15,6 +15,10 @@ interface Props {
   onRequestReset: () => void
 }
 
+/** The phone's share sheet (v0.7.5): to send the code to yourself, by mail, message or nearby share. */
+const canShare = () => typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+const canReadClipboard = () => typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function'
+
 function fileDate(): string {
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -25,17 +29,19 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props)
   const inArtifact = getClaudeRuntime() !== null
   const [exported, setExported] = useState(() => engine.exportSave())
   const [downloads, setDownloads] = useState<DownloadsNs | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  // Shown next to the buttons that caused it, so it is on screen on a phone too.
+  const [notice, setNotice] = useState<{ text: string; where: 'status' | 'code' | 'load' } | null>(null)
   const [importText, setImportText] = useState('')
   const [preview, setPreview] = useState<{ state: GameState } | { error: string } | null>(null)
   const codeRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const importRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     if (inArtifact) void getDownloads().then(setDownloads)
   }, [inArtifact])
 
-  const say = (text: string) => setNotice(text)
+  const say = (text: string, where: 'status' | 'code' | 'load' = 'status') => setNotice({ text, where })
 
   const saveNow = () => {
     const ok = engine.saveNow()
@@ -48,10 +54,47 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props)
     if (!exported) return
     try {
       await navigator.clipboard.writeText(exported.code)
-      say('Save code copied.')
+      say('Save code copied.', 'code')
     } catch {
       codeRef.current?.select()
-      say('Copying was blocked here. The code is selected: press Ctrl+C (Cmd+C on Mac).')
+      say('Copying was blocked here. The code is selected: press Ctrl+C (Cmd+C on Mac).', 'code')
+    }
+  }
+
+  /** Sends the code to your other device through the share sheet; copies it where there is none. */
+  const sendCode = async () => {
+    const fresh = engine.exportSave()
+    if (!fresh) return
+    setExported(fresh)
+    const text = `My FORGEMASTER save (${new Date().toLocaleString()}). On your other device: Save & load, then Paste.\n\n${fresh.code}`
+    try {
+      await navigator.share({ title: 'My FORGEMASTER save', text })
+      say('Sent. On your other device, open Save & load and tap Paste.', 'code')
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      try {
+        await navigator.clipboard.writeText(text)
+        say('Sharing is not available here, so the code was copied: send it to yourself, then Paste it on the other device.', 'code')
+      } catch {
+        codeRef.current?.select()
+        say('Sharing is not available here. The code is selected: copy it and send it to yourself.', 'code')
+      }
+    }
+  }
+
+  /** Reads a code from the clipboard and shows what it holds, ready to load. */
+  const pasteCode = async () => {
+    try {
+      const text = await navigator.clipboard.readText()
+      if (!text.trim()) {
+        setPreview({ error: 'The clipboard is empty. Copy the save code on your other device first.' })
+        return
+      }
+      setImportText(text.length > 20_000 ? `${text.slice(0, 200)}…` : text)
+      checkImport(text)
+    } catch {
+      importRef.current?.focus()
+      say('Pasting was blocked here: paste the code into the box (Ctrl+V, or a long press on a phone).', 'load')
     }
   }
 
@@ -62,15 +105,15 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props)
     const filename = `forgemaster-save-${fileDate()}.json`
     if (inArtifact) {
       if (!downloads) {
-        say('Downloads are not available here. Copy the save code instead.')
+        say('Downloads are not available here. Copy the save code instead.', 'code')
         return
       }
       try {
         await downloads.save({ filename, data: fresh.json })
-        say('Save file downloaded.')
+        say('Save file downloaded.', 'code')
       } catch (e) {
         const code = typeof e === 'object' && e && 'code' in e ? String((e as { code: unknown }).code) : ''
-        say(code === 'declined' ? 'Download cancelled.' : 'The download did not go through. Copy the save code instead.')
+        say(code === 'declined' ? 'Download cancelled.' : 'The download did not go through. Copy the save code instead.', 'code')
       }
       return
     }
@@ -82,7 +125,7 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props)
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
-    say('Save file downloaded.')
+    say('Save file downloaded.', 'code')
   }
 
   const checkImport = (text: string) => {
@@ -161,9 +204,9 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props)
           <button type="button" className="button button--primary" onClick={saveNow} data-testid="save-now">
             Save now
           </button>
-          {notice && (
+          {notice?.where === 'status' && (
             <span className="save-notice" role="status">
-              {notice}
+              {notice.text}
             </span>
           )}
         </div>
@@ -171,7 +214,10 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props)
 
       <section className="save-section">
         <h3 className="save-section__title">Save code</h3>
-        <p className="save-section__hint">Keep it to move your forge to another browser or restore it later.</p>
+        <p className="save-section__hint">
+          To play on another device, send this code to yourself, then paste it there. You can also keep it to restore your
+          forge later.
+        </p>
         <textarea
           ref={codeRef}
           className="save-code"
@@ -182,6 +228,11 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props)
           onFocus={(e) => e.currentTarget.select()}
         />
         <div className="save-row">
+          {canShare() && (
+            <button type="button" className="button button--primary" onClick={() => void sendCode()} data-testid="send-code">
+              Send to another device
+            </button>
+          )}
           <button type="button" className="button button--parchment" onClick={() => void copyCode()} data-testid="copy-code">
             Copy code
           </button>
@@ -191,22 +242,41 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props)
             </button>
           )}
         </div>
+        {notice?.where === 'code' && (
+          <p className="save-notice" role="status" data-testid="code-notice">
+            {notice.text}
+          </p>
+        )}
       </section>
 
       <section className="save-section">
         <h3 className="save-section__title">Load a save</h3>
         <textarea
+          ref={importRef}
           className="save-code save-code--input"
           value={importText}
-          placeholder="Paste a save code"
+          placeholder="Paste a save code, or the whole message it came in"
           aria-label="Save code to load"
           data-testid="import-code"
           onChange={(e) => {
             setImportText(e.target.value)
             setPreview(null)
           }}
+          onPaste={(e) => {
+            // A pasted code is checked at once (v0.7.5): one step less before loading it.
+            const text = e.clipboardData.getData('text')
+            if (!text.trim()) return
+            e.preventDefault()
+            setImportText(text.length > 20_000 ? `${text.slice(0, 200)}…` : text)
+            checkImport(text)
+          }}
         />
         <div className="save-row">
+          {canReadClipboard() && (
+            <button type="button" className="button button--primary" onClick={() => void pasteCode()} data-testid="paste-code">
+              Paste
+            </button>
+          )}
           <button
             type="button"
             className="button button--parchment"
@@ -228,6 +298,11 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset }: Props)
             onChange={(e) => void openFile(e.target.files?.[0])}
           />
         </div>
+        {notice?.where === 'load' && (
+          <p className="save-notice" role="status">
+            {notice.text}
+          </p>
+        )}
         {preview && 'error' in preview && (
           <p className="save-error" role="alert">
             {preview.error}

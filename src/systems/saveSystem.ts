@@ -18,7 +18,7 @@ import { createLegacy } from './legacy'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
-export const GAME_VERSION = '0.7.4'
+export const GAME_VERSION = '0.7.5'
 /** Most orders that can wait on the armory board (kept in sync with BALANCE.armory.capacity). */
 const MAX_SAVED_ORDERS = 10
 
@@ -472,15 +472,27 @@ export function encodeSaveCode(json: string): string {
 /**
  * Reads what a player pasted or loaded from a file: a save code, with or without
  * its prefix and line breaks, or the raw save JSON.
+ *
+ * v0.7.5: also a whole message holding a code, as it arrives when you send it to yourself from
+ * another device. The code is what follows its prefix; words after it are left out.
  */
 export function decodeSaveText(text: string): { state: GameState | null; error?: string } {
   const trimmed = text.trim()
   if (!trimmed) return { state: null, error: 'empty' }
   if (trimmed.startsWith('{')) return parseSave(trimmed)
-  const body = (trimmed.startsWith(SAVE_CODE_PREFIX) ? trimmed.slice(SAVE_CODE_PREFIX.length) : trimmed).replace(
-    /\s+/g,
-    '',
-  )
+  const at = trimmed.indexOf(SAVE_CODE_PREFIX)
+  if (at < 0) return decodeCodeBody(trimmed.replace(/\s+/g, ''))
+  // Pieces of code split by line breaks; try them all, then fewer, in case a sentence follows.
+  const pieces = trimmed.slice(at + SAVE_CODE_PREFIX.length).match(/^[A-Za-z0-9+/=_-]+(?:\s+[A-Za-z0-9+/=_-]+)*/)?.[0].split(/\s+/) ?? []
+  let last: { state: GameState | null; error?: string } = { state: null, error: 'not a save code' }
+  for (let count = pieces.length; count >= 1; count--) {
+    last = decodeCodeBody(pieces.slice(0, count).join(''))
+    if (last.state) return last
+  }
+  return last
+}
+
+function decodeCodeBody(body: string): { state: GameState | null; error?: string } {
   let json: string
   try {
     json = fromBase64(body)

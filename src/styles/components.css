@@ -3676,3 +3676,8 @@
   font-size: 15px;
   font-weight: 700;
 }
+
+/* v0.7.5: a notice under the buttons that caused it */
+p.save-notice {
+  margin: 8px 0 0;
+}

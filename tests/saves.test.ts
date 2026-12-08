@@ -65,6 +65,16 @@ describe('save codes', () => {
     expect(decodeSaveText(json).state?.ingots).toBe(5)
   })
 
+  it('finds the code inside a message sent from another device (v0.7.5)', () => {
+    const code = encodeSaveCode(json)
+    const message = `My FORGEMASTER save (Dec 8). On your other device: Save & load, then Paste.\n\n${code}`
+    expect(decodeSaveText(message).state?.ingots).toBe(5)
+    // A messaging app's line breaks inside the code, and words after it.
+    const wrapped = code.replace(/(.{40})/g, '$1\n')
+    expect(decodeSaveText(`Here it is:\n${wrapped}\nSent from my phone`).state?.ingots).toBe(5)
+    expect(decodeSaveText(`${code} thanks`).state?.ingots).toBe(5)
+  })
+
   it('rejects garbage and tampered saves', () => {
     expect(decodeSaveText('').state).toBeNull()
     expect(decodeSaveText('hello there').state).toBeNull()
