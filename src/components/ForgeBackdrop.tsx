@@ -15,7 +15,7 @@ export interface BackdropHandle {
 // (fire, tool rack, light overlays). The wall is a background image (see backdropArt.ts).
 
 /** Fire layer bounds and tool rack bounds, in scene units (viewBox 0 0 1000 600). */
-const FIRE_BOX = { x0: 146, y0: 262, x1: 374, y1: 470 }
+const FIRE_BOX = { x0: 146, y0: 180, x1: 374, y1: 470 }
 const RACK_BOX = { x0: 700, y0: 160, x1: 976, y1: 340 }
 
 // Flames: x offset from the hearth centre, height, half-width, duration (s), delay (s).
@@ -87,7 +87,19 @@ type Box = { x0: number; y0: number; x1: number; y1: number }
  * what your workers bring into it. `workshop` lists those props' ids, comma-separated, so the
  * backdrop only re-renders when one arrives.
  */
-export const ForgeBackdrop = memo(function ForgeBackdrop({ ref, workshop = '' }: { ref?: Ref<BackdropHandle>; workshop?: string }) {
+export const ForgeBackdrop = memo(function ForgeBackdrop({
+  ref,
+  workshop = '',
+  roar = false,
+  song = false,
+}: {
+  ref?: Ref<BackdropHandle>
+  workshop?: string
+  /** v0.8.1: a production bonus runs: the fire roars. */
+  roar?: boolean
+  /** v0.8.1: the crystal sings: the fire turns crystal blue. */
+  song?: boolean
+}) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const ids = useMemo(() => (workshop ? workshop.split(',') : []), [workshop])
   const propsImage = useMemo(() => workshopImage(ids), [ids])
@@ -163,7 +175,15 @@ export const ForgeBackdrop = memo(function ForgeBackdrop({ ref, workshop = '' }:
     ? ({ '--hearth-x': `${(hearth.x / size.w) * 100}%`, '--hearth-y': `${(hearth.y / size.h) * 100}%` } as CSSProperties)
     : undefined
   return (
-    <div className="forge-backdrop" ref={wrapRef} style={lightPosition} aria-hidden="true">
+    <div
+      className="forge-backdrop"
+      ref={wrapRef}
+      style={lightPosition}
+      aria-hidden="true"
+      data-roar={roar || undefined}
+      data-song={song || undefined}
+      data-testid="forge-backdrop"
+    >
       {/* Static scene: an image, rasterised once per size */}
       <div className="fb-static" style={{ backgroundImage: BACKDROP_IMAGE }} />
       {/* What the workers brought (v0.8): one more image, rebuilt only when something arrives */}
@@ -201,7 +221,7 @@ export const ForgeBackdrop = memo(function ForgeBackdrop({ ref, workshop = '' }:
                       d={flamePath(f.h, f.w)}
                       fill={f.core ? 'url(#fb-core)' : 'url(#fb-flame)'}
                       opacity={f.core ? 0.8 : 0.85}
-                      style={{ animationDuration: `${f.d}s`, animationDelay: `${f.delay}s` }}
+                      style={{ '--d': `${f.d}s`, animationDelay: `${f.delay}s` } as CSSProperties}
                     />
                   </g>
                 ))}
@@ -249,6 +269,8 @@ export const ForgeBackdrop = memo(function ForgeBackdrop({ ref, workshop = '' }:
 
       {/* Light overlays: opacity-only animations, handled by the compositor */}
       <div className="fb-firelight" />
+      {/* v0.8.1: the roaring fire's light, only seen during a production bonus */}
+      <div className="fb-roarlight" />
       <div className="fb-vignette" />
     </div>
   )

@@ -1164,13 +1164,29 @@ with sync_playwright() as p:
     pws.goto(URL)
     pws.wait_for_timeout(800)
     props = pws.locator("[data-testid=workshop-props]").get_attribute("data-props") or ""
-    check("workshop: what the workers brought stands in the forge", props == "sledge,bellows,second_anvil", props)
+    check("workshop: what the workers brought stands in the forge", props == "sledge,bellows,quench_tub", props)
     pws.locator("[data-testid=buy-improved_furnace]").click()
     pws.wait_for_timeout(250)
     props = pws.locator("[data-testid=workshop-props]").get_attribute("data-props") or ""
     check("workshop: a new kind of worker brings its piece, greeted by a glow",
           "hood" in props and pws.locator(".fb-arrival").count() == 1 and pws.locator(".fb-fire--hot").count() == 1, props)
     pws.locator(".forge__stage").screenshot(path=OUT + "/workshop.png")
+    if DEV:
+        # v0.8.1: bonuses you can see.
+        def run_effects(spec):
+            pws.evaluate("""(spec) => { const e = window.__forgemaster; const now = Date.now();
+              e.effects = spec.map(([kind, name]) => ({ kind, name, multiplier: 3, startedAt: now, endsAt: now + 30000, icon: 'flame' })); }""", spec)
+            pws.wait_for_timeout(400)
+        run_effects([["clickFrenzy", "Rune Chalk"]])
+        check("bonus: a strike bonus makes the hammer epic", pws.locator(".anvil-art").get_attribute("data-bonus") == "fire")
+        run_effects([["productionFrenzy", "Forge Frenzy"]])
+        backdrop = pws.locator("[data-testid=forge-backdrop]")
+        check("bonus: a production bonus makes the fire roar", backdrop.get_attribute("data-roar") == "true"
+              and pws.locator(".anvil-art").get_attribute("data-bonus") is None)
+        run_effects([["productionFrenzy", "Crystal Song"]])
+        check("bonus: the crystal's song turns the fire blue", backdrop.get_attribute("data-song") == "true")
+        run_effects([])
+        check("bonus: all back to normal after", backdrop.get_attribute("data-roar") is None and pws.locator(".anvil-art").get_attribute("data-bonus") is None)
     check("workshop: no errors", not ws_errors, "; ".join(ws_errors)[:200])
     cws.close()
 

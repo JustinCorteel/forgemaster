@@ -1799,9 +1799,14 @@
 }
 
 .fb-flames {
+  --flame-size: calc(0.92 + var(--heat) * 0.3);
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  transform: scale(calc(0.92 + var(--heat) * 0.3));
+  /* The combo's heat, times the Improved Furnaces' bigger fire, times a production bonus's roar */
+  transform: scale(
+    calc(var(--flame-size) * var(--fire-w, 1) * var(--roar-w, 1)),
+    calc(var(--flame-size) * var(--fire-h, 1) * var(--roar-h, 1))
+  );
   transition: transform 500ms ease;
 }
 
@@ -1809,6 +1814,8 @@
   transform-box: fill-box;
   transform-origin: 50% 100%;
   animation: fb-flicker 1.1s ease-in-out infinite alternate;
+  /* Each flame's own pace (--d, inline), quicker while the fire roars */
+  animation-duration: calc(var(--d, 1.1s) * var(--flicker, 1));
 }
 
 @keyframes fb-flicker {
@@ -3742,11 +3749,10 @@ p.save-notice {
   z-index: 0;
 }
 
-.fb-fire--hot .fb-flames {
+.fb-fire--hot {
   /* Improved Furnaces: a bigger fire */
-  transform: scale(1.12, 1.22);
-  transform-origin: 50% 100%;
-  transform-box: fill-box;
+  --fire-w: 1.12;
+  --fire-h: 1.22;
 }
 
 .fb-fire--hot .fb-fire__glow {
@@ -3810,5 +3816,197 @@ p.save-notice {
   }
   .fb-arrival {
     display: none;
+  }
+}
+
+/* ================================================================ Bonuses you can see (v0.8.1) */
+/* A strike bonus: the hammer burns gold (Hammer of Destiny, Rune Chalk), glints green (Lucky
+   Horseshoe) or glows steel blue (Steady Rhythm), with runes on its head and a streak on each swing. */
+.anvil-art {
+  --bonus-glow: #ffc24a;
+  --bonus-core: #fff1c2;
+}
+
+.anvil-art[data-bonus='luck'] {
+  --bonus-glow: #7dffa8;
+  --bonus-core: #e6ffe9;
+}
+
+.anvil-art[data-bonus='steady'] {
+  --bonus-glow: #8fd0ff;
+  --bonus-core: #e8f6ff;
+}
+
+.anvil-hammer__epic {
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+
+.anvil-art[data-bonus] .anvil-hammer__epic {
+  opacity: 1;
+}
+
+.anvil-hammer__runes {
+  stroke: var(--bonus-core);
+  filter: drop-shadow(0 0 3px var(--bonus-glow));
+}
+
+.anvil-art[data-bonus] .anvil-hammer__halo {
+  animation: hammer-halo 900ms ease-in-out infinite alternate;
+}
+
+.anvil-art[data-bonus] .anvil-hammer__runes {
+  animation: hammer-runes 650ms ease-in-out infinite alternate;
+}
+
+@keyframes hammer-halo {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hammer-runes {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.anvil-hammer-trail {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anvil-art[data-bonus] .anvil-hammer__halo,
+  .anvil-art[data-bonus] .anvil-hammer__runes {
+    animation: none;
+  }
+}
+
+/* A production bonus: the fire roars, bigger, quicker, brighter, lighting up the whole wall;
+   crystal blue while the crystal sings. */
+.forge-backdrop[data-roar] {
+  --roar-w: 1.2;
+  --roar-h: 1.5;
+  --flicker: 0.55;
+}
+
+.forge-backdrop[data-roar] .fb-fire__glow {
+  animation-duration: 0.9s;
+}
+
+.fb-roarlight {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 75% 90% at var(--hearth-x, 26%) var(--hearth-y, 78%),
+    rgba(255, 150, 60, 0.48),
+    rgba(255, 110, 40, 0.16) 45%,
+    transparent 75%
+  );
+  opacity: 0;
+  transition: opacity 700ms ease;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.forge-backdrop[data-roar] .fb-roarlight {
+  opacity: 1;
+  animation: fb-roarlight 0.62s ease-in-out infinite alternate;
+}
+
+@keyframes fb-roarlight {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.forge-backdrop[data-song] .fb-fire {
+  filter: hue-rotate(165deg) saturate(1.25) brightness(1.1);
+}
+
+.forge-backdrop[data-song] .fb-roarlight {
+  background: radial-gradient(
+    ellipse 75% 90% at var(--hearth-x, 26%) var(--hearth-y, 78%),
+    rgba(110, 225, 235, 0.32),
+    rgba(80, 190, 210, 0.1) 45%,
+    transparent 75%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forge-backdrop[data-roar] .fb-roarlight {
+    animation: none;
+  }
+}
+
+/* v0.8.1 epic hammer: flames for the strike frenzies, glints for luck */
+.anvil-hammer__flames,
+.anvil-hammer__glints {
+  display: none;
+}
+
+.anvil-art[data-bonus='fire'] .anvil-hammer__flames,
+.anvil-art[data-bonus='luck'] .anvil-hammer__glints {
+  display: inline;
+}
+
+.hammer-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: fb-flicker 0.42s ease-in-out infinite alternate;
+}
+
+.hammer-flame:nth-child(2) {
+  animation-duration: 0.55s;
+  animation-delay: -0.2s;
+}
+
+.hammer-flame:nth-child(3) {
+  animation-duration: 0.36s;
+  animation-delay: -0.1s;
+}
+
+.hammer-glint {
+  fill: var(--bonus-core);
+  filter: drop-shadow(0 0 3px var(--bonus-glow));
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hammer-glint 1.1s ease-in-out infinite;
+}
+
+.hammer-glint:nth-child(2) {
+  animation-delay: -0.4s;
+}
+
+.hammer-glint:nth-child(3) {
+  animation-delay: -0.75s;
+}
+
+@keyframes hammer-glint {
+  0%,
+  100% {
+    transform: scale(0.3) rotate(0deg);
+    opacity: 0.2;
+  }
+  50% {
+    transform: scale(1.15) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hammer-flame,
+  .hammer-glint {
+    animation: none;
   }
 }

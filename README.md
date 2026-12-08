@@ -1,6 +1,17 @@
-# FORGEMASTER — Prototype 0.8.0
+# FORGEMASTER — Prototype 0.8.1
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.8.1 — les bonus se voient
+
+- **Bonus de frappe** : le marteau devient épique, avec un halo, des runes allumées et un bord lumineux sur la tête, et une gerbe d'étincelles deux fois plus fournie.
+  - Hammer of Destiny et Rune Chalk : halo doré, flammes qui s'échappent de l'arrière de la tête, et un arc lumineux à chaque coup, comme une image rémanente qui s'allume à l'impact et s'éteint en un dixième de seconde.
+  - Lucky Horseshoe : halo vert et éclats qui scintillent autour de la tête.
+  - Steady Rhythm : halo bleu acier.
+- **Bonus de production** (Overheated Furnace, Forge Frenzy, le pari gagné, le chant du cristal) : le feu du fond rugit. Les flammes sont plus grandes et plus rapides, une lumière plus forte pulse sur les murs et les braises sont beaucoup plus nombreuses. Pendant le chant du cristal, le feu devient bleu-cyan.
+- Le cadre du feu monte jusqu'au haut de l'arche, pour que les grandes flammes ne soient plus coupées net. La taille des flammes combine désormais la chaleur du combo, les Improved Furnaces et le bonus, au lieu que l'un écrase l'autre.
+- Sur téléphone, les étiquettes de bonus restent dans la moitié gauche de la forge pour laisser voir le marteau levé. Leurs textes sont plus courts : « Golden Sparks ×5 », « Combo held ».
+- **Atelier** : la petite enclume du Blacksmith, qui doublait la grande, est remplacée par un bac de trempe (de l'eau, des tenailles dedans, un peu de vapeur). La masse du Striker tient maintenant debout, tête à plat et manche droit : elle ne paraît plus cassée à la jonction.
 
 ## 0.8.0 — la forge se remplit (première passe)
 
@@ -8,9 +19,9 @@ La scène derrière l'enclume évolue avec tes ouvriers. Chaque type d'ouvrier a
 
 | Ouvrier | Ce qui apparaît | Où |
 |---|---|---|
-| Striker | une grosse masse appuyée contre le foyer | à gauche du foyer |
+| Striker | une grosse masse debout, tête au sol (0.8.1) | à gauche du foyer |
 | Apprentice | le soufflet (celui de l'icône), posé au sol, embout vers le feu | au sol, devant le foyer |
-| Blacksmith | une seconde enclume sur sa souche, une barre qui refroidit dessus | au sol, à droite |
+| Blacksmith | un bac de trempe, des tenailles dedans, un peu de vapeur (0.8.1 ; d'abord une seconde enclume) | au sol, à droite |
 | Improved Furnace | une hotte en tôle au-dessus du foyer, et un feu plus grand | au-dessus de l'arche |
 | Mechanical Hammer | deux engrenages qui tournent | en haut du mur, à droite |
 

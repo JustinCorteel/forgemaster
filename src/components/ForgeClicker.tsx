@@ -5,7 +5,7 @@ import { EVENTS } from '../data/events'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import type { ActiveEffect, ComboView, SpawnedEvent } from '../types/game'
 import { formatDuration, formatNumber, formatRate } from '../utils/format'
-import { getAnvilForm } from '../systems/anvil'
+import { CRYSTAL_SONG, getAnvilForm } from '../systems/anvil'
 import { Anvil } from './Anvil'
 import { IMPACT_POINT } from './anvilGeometry'
 import { EmberField } from './EmberField'
@@ -48,6 +48,21 @@ function currentAngle(el: Element | null): number {
 export function ForgeClicker({ snapshot, engine }: Props) {
   // What the workers brought into the forge (v0.8), as a string so the backdrop re-renders only when it changes.
   const workshop = workshopFor(snapshot.state).join(',')
+  // Bonuses you can see (v0.8.1): a strike bonus makes the hammer epic, a production bonus makes
+  // the fire roar (crystal blue while the crystal sings).
+  const running = snapshot.effects.filter((e) => e.endsAt > snapshot.now)
+  const strikeBonus = running.some((e) => e.kind === 'clickFrenzy')
+    ? 'fire'
+    : running.some((e) => e.kind === 'luck')
+      ? 'luck'
+      : running.some((e) => e.kind === 'comboLock')
+        ? 'steady'
+        : null
+  const roar = running.some((e) => e.kind === 'productionFrenzy')
+  const song = running.some((e) => e.name === CRYSTAL_SONG)
+  const strikeBonusRef = useRef(strikeBonus)
+  strikeBonusRef.current = strikeBonus
+  const trailRef = useRef<SVGPathElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const fxRef = useRef<HTMLDivElement>(null)
   const artRef = useRef<HTMLButtonElement>(null)
@@ -285,6 +300,15 @@ export function ForgeClicker({ snapshot, engine }: Props) {
         [{ transform: 'translateY(0)' }, { transform: 'translateY(2.5px)', offset: 0.25 }, { transform: 'translateY(0)' }],
         { duration: 150 },
       )
+      // A strike bonus leaves a streak behind the head as it comes down (v0.8.1).
+      if (strikeBonusRef.current) {
+        // An afterimage of the downswing: it lights up as the head lands (about 68 ms in), above it,
+        // and is gone a tenth of a second later.
+        trailRef.current?.animate(
+          [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 0.95, offset: 0.32 }, { opacity: 0, offset: 0.75 }, { opacity: 0 }],
+          { duration: 220, easing: 'ease-out' },
+        )
+      }
     }
     ingotRef.current?.animate(
       [{ filter: `brightness(${1.5 + hotness * 0.6})` }, { filter: 'brightness(1)' }],
@@ -356,7 +380,8 @@ export function ForgeClicker({ snapshot, engine }: Props) {
       pop(byTestId('ingots'), 1.6)
     } else {
       addFloat(x, y, `+${formatRate(result.gain)}`, result.comboMultiplier > 1 ? 'hot' : 'normal', 0.9 + hotness * 0.35)
-      spawnSparks(impact.x, impact.y, 2 + Math.round(hotness * 9), hotness)
+      // More sparks while a strike bonus runs (v0.8.1).
+      spawnSparks(impact.x, impact.y, (2 + Math.round(hotness * 9)) * (strikeBonusRef.current ? 2 : 1), strikeBonusRef.current ? 1 : hotness)
       pop(byTestId('ingots'), 0.4 + hotness * 0.4)
     }
     if (result.jackpot) {
@@ -418,8 +443,8 @@ export function ForgeClicker({ snapshot, engine }: Props) {
       <BuffBar effects={snapshot.effects} now={snapshot.now} />
 
       <div className="forge__stage" ref={stageRef}>
-        <ForgeBackdrop ref={backdropRef} workshop={workshop} />
-        <EmberField production={snapshot.effectiveProduction} heat={heat} getHotBar={impactPoint} />
+        <ForgeBackdrop ref={backdropRef} workshop={workshop} roar={roar} song={song} />
+        <EmberField production={snapshot.effectiveProduction} heat={heat} getHotBar={impactPoint} roar={roar} />
 
         <button
           ref={artRef}
@@ -448,7 +473,14 @@ export function ForgeClicker({ snapshot, engine }: Props) {
             if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
           }}
         >
-          <Anvil hammerRef={hammerRef} anvilRef={anvilRef} ingotRef={ingotRef} form={getAnvilForm(snapshot.state.anvil).id} />
+          <Anvil
+            hammerRef={hammerRef}
+            anvilRef={anvilRef}
+            ingotRef={ingotRef}
+            form={getAnvilForm(snapshot.state.anvil).id}
+            bonus={strikeBonus}
+            trailRef={trailRef}
+          />
         </button>
 
         {snapshot.anvil.songStrikes > 0 && (
@@ -639,9 +671,9 @@ function BuffBar({ effects, now }: { effects: ActiveEffect[]; now: number }) {
               <span className="buff__name">{e.name}</span>
               <span className="buff__detail">
                 {e.kind === 'comboLock'
-                  ? 'Combo held at its peak'
+                  ? 'Combo held'
                   : e.kind === 'luck'
-                    ? `Golden Sparks ${e.multiplier}× more likely`
+                    ? `Golden Sparks ×${e.multiplier}`
                     : `${e.kind === 'clickFrenzy' ? 'Strikes' : 'Production'} ×${e.multiplier}`}
                 , {formatDuration(Math.ceil(remaining / 1000))} left
               </span>

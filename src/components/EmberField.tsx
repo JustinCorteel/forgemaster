@@ -6,6 +6,8 @@ interface Props {
   production: number
   /** Combo heat, 0..1. */
   heat: number
+  /** v0.8.1: a production bonus runs, the fire roars and throws many more embers. */
+  roar?: boolean
   /** Hot bar position in stage pixels, or null if unknown. */
   getHotBar: () => { x: number; y: number } | null
 }
@@ -30,12 +32,12 @@ const MAX_SMOKE = 12
 const FRAME_MS = 1000 / 30
 
 /** Rising embers and faint smoke, drawn on a canvas behind the anvil. */
-export function EmberField({ production, heat, getHotBar }: Props) {
+export function EmberField({ production, heat, getHotBar, roar = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const inputs = useRef({ production, heat, getHotBar })
+  const inputs = useRef({ production, heat, getHotBar, roar })
 
   useEffect(() => {
-    inputs.current = { production, heat, getHotBar }
+    inputs.current = { production, heat, getHotBar, roar }
   })
 
   useEffect(() => {
@@ -116,14 +118,14 @@ export function EmberField({ production, heat, getHotBar }: Props) {
       if (sinceDraw < FRAME_MS - 1) return
       const dt = Math.min(0.08, sinceDraw / 1000)
       sinceDraw = 0
-      const { production: pps, heat: h, getHotBar: hot } = inputs.current
+      const { production: pps, heat: h, getHotBar: hot, roar: roaring } = inputs.current
       const toPx = sceneToPixels(width, height)
       const hearth = toPx(HEARTH.x, HEARTH.y)
       const smokeOrigin = toPx(HEARTH.x, HEARTH.smokeY)
       const spread = HEARTH.halfWidth * hearth.scale
 
       // Emission rates per second.
-      hearthAcc += dt * (4 + Math.min(14, Math.log10(1 + pps) * 2.2) + h * 8)
+      hearthAcc += dt * (4 + Math.min(14, Math.log10(1 + pps) * 2.2) + h * 8 + (roaring ? 14 : 0))
       barAcc += dt * (0.5 + h * 5)
       smokeAcc += dt * 0.55
       while (hearthAcc >= 1) {

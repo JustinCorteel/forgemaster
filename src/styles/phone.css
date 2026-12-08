@@ -193,9 +193,27 @@
     right: 6px;
     gap: 5px;
   }
+  /* The left half only (v0.8.1): the raised hammer, epic during a bonus, stays in view. */
+  .buffs {
+    right: auto;
+    max-width: 48%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
   .buff {
+    max-width: 100%;
     padding: 3px 9px 5px 4px;
     gap: 5px;
+  }
+  .buff__text {
+    min-width: 0;
+  }
+  .buff__name,
+  .buff__detail {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .buff svg {
     width: 22px;

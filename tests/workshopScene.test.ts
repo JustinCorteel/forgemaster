@@ -13,7 +13,7 @@ describe('the workshop fills up as you hire (v0.8)', () => {
     expect(workshopFor({ producers: { striker: 3, apprentice: 1, blacksmith: 2, improved_furnace: 1, mechanical_hammer: 1 } })).toEqual([
       'sledge',
       'bellows',
-      'second_anvil',
+      'quench_tub',
       'hood',
       'gears',
     ])

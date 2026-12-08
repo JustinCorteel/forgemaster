@@ -48,13 +48,15 @@ export const WORKSHOP_PROPS: WorkshopProp[] = [
   {
     id: 'sledge',
     producer: 'striker',
-    box: { x0: 28, y0: 300, x1: 108, y1: 482 },
-    // A two-handed sledge, head on the floor, handle leaning on the hearth.
+    box: { x0: 30, y0: 300, x1: 104, y1: 482 },
+    // A two-handed sledge standing on its head beside the hearth, handle straight up.
     svg: `<ellipse cx="66" cy="476" rx="38" ry="5" fill="#000" opacity=".4"/>
-<path d="M66 456 L95 312" stroke="#1c120b" stroke-width="15" stroke-linecap="round"/>
-<path d="M66 456 L95 312" stroke="#6a4429" stroke-width="8" stroke-linecap="round"/>
-<path d="M74 418 L84 366" stroke="#8a5e3a" stroke-width="2.5" stroke-linecap="round"/>
-<g transform="rotate(-8 64 458)"><rect x="32" y="440" width="68" height="33" rx="4" fill="#3e3a36" stroke="${OUTLINE}" stroke-width="3.5"/><path d="M38 448 H94" stroke="#7a736b" stroke-width="2.5"/><path d="M32 462 H100" stroke="#2a2724" stroke-width="2"/></g>`,
+<path d="M66 448 V314" stroke="#1c120b" stroke-width="15" stroke-linecap="round"/>
+<path d="M66 448 V314" stroke="#6a4429" stroke-width="8" stroke-linecap="round"/>
+<path d="M63 410 V356" stroke="#8a5e3a" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="32" y="441" width="68" height="33" rx="4" fill="#3e3a36" stroke="${OUTLINE}" stroke-width="3.5"/>
+<path d="M38 449 H94" stroke="#7a736b" stroke-width="2.5"/>
+<path d="M32 463 H100" stroke="#2a2724" stroke-width="2"/>`,
   },
   {
     id: 'bellows',
@@ -75,17 +77,21 @@ export const WORKSHOP_PROPS: WorkshopProp[] = [
 </g>`,
   },
   {
-    id: 'second_anvil',
+    id: 'quench_tub',
     producer: 'blacksmith',
-    box: { x0: 805, y0: 425, x1: 975, y1: 580 },
-    // The smith's own anvil on a stump, a bar cooling on it.
-    svg: `<ellipse cx="890" cy="570" rx="74" ry="8" fill="#000" opacity=".4"/>
-<path d="M848 490 L838 568 H944 L934 490 Z" fill="#4a2f1d" stroke="${OUTLINE}" stroke-width="3" stroke-linejoin="round"/>
-<path d="M842 528 H940 M865 492 L860 566 M916 492 L920 566" stroke="#2c1b10" stroke-width="3"/>
-<path d="M814 452 C838 446 858 444 872 444 H956 V462 C942 464 930 468 924 476 L928 491 H858 L864 476 C856 468 842 463 814 457 Z" fill="#303337" stroke="${OUTLINE}" stroke-width="3" stroke-linejoin="round"/>
-<path d="M874 449 H950" stroke="#5c6066" stroke-width="2"/>
-<rect x="890" y="437" width="36" height="8" rx="2" fill="#8a3a1c" stroke="${OUTLINE}" stroke-width="1.5"/>
-<path d="M894 440 H916" stroke="#c4602c" stroke-width="1.5"/>`,
+    box: { x0: 820, y0: 420, x1: 960, y1: 575 },
+    // The quenching tub: water, a pair of tongs left in it, a little steam.
+    svg: `<ellipse cx="890" cy="567" rx="68" ry="7" fill="#000" opacity=".4"/>
+<path d="M836 494 L843 562 H937 L944 494 Z" fill="#4a2f1d" stroke="${OUTLINE}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M862 496 L866 562 M890 498 V562 M918 496 L914 562" stroke="#33200f" stroke-width="2.5"/>
+<path d="M838 512 H942 M841 546 H939" stroke="#2f2c29" stroke-width="5"/>
+<path d="M838 512 H942 M841 546 H939" stroke="#55504a" stroke-width="1.5"/>
+<ellipse cx="890" cy="494" rx="55" ry="9" fill="#3a2416" stroke="${OUTLINE}" stroke-width="3"/>
+<ellipse cx="890" cy="495" rx="46" ry="6" fill="#23414a"/>
+<path d="M860 494 H896" stroke="#5f8a94" stroke-width="1.5" stroke-linecap="round"/>
+<path d="M904 494 L934 430 M912 494 L938 434" stroke="${OUTLINE}" stroke-width="6" stroke-linecap="round"/>
+<path d="M904 494 L934 430 M912 494 L938 434" stroke="#5b534c" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M870 484 C864 474 876 468 870 456 M886 482 C880 470 894 464 888 450" stroke="#d8d4cc" stroke-width="4" fill="none" stroke-linecap="round" opacity=".22"/>`,
   },
   {
     id: 'hood',
