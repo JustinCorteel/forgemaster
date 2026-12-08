@@ -3270,6 +3270,18 @@
 
 .order--legendary .order__item {
   color: #ffd49a;
+  font-size: 17px;
+  letter-spacing: 0.01em;
+}
+
+/* v0.8.4: a legendary piece's story, under its name */
+.order__lore {
+  margin: 1px 0 5px;
+  font-size: 12.5px;
+  font-style: italic;
+  line-height: 1.3;
+  color: #e6c48f;
+  opacity: 0.85;
 }
 
 /* Notices for epic and legendary customers */

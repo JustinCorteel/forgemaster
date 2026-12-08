@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance'
+import { getOrderLegend } from '../data/legends'
 import { EVENTS } from '../data/events'
 import { MASTER_MAP } from '../data/legacy'
 import { MERCHANT, SCROLL_MAP } from '../data/merchant'
@@ -641,6 +642,9 @@ export class GameEngine {
     this.state.armory = completeOrder(this.state.armory, orderId)
     if (order.rarity === 'legendary') {
       this.state.records = { ...this.state.records, legendaryOrders: this.state.records.legendaryOrders + 1 }
+      // The named piece leaves the forge with its story (v0.8.4).
+      const legend = getOrderLegend(order)
+      if (legend) this.pushToast('legend', legend.name, legend.lore, order.icon, now, 'legendary')
       // A legendary customer may leave a relic behind (v0.7).
       this.findRelic(RELIC_DROPS.legendaryOrder, now)
     }
@@ -817,10 +821,14 @@ export class GameEngine {
         if (known.has(o.id)) continue
         const client = ORDER_CLIENT_MAP[o.clientId]?.name ?? 'A customer'
         const reward = getOrderReward(o.reward, this.state.anvil, this.legacyFx.orderCoins)
-        // Rare and better say so in the title: "Legendary Kite Shield".
+        // Rare and better say so in the title: "Epic Kite Shield"; a legendary piece has its own name (v0.8.4).
         const rarity = o.rarity && o.rarity !== 'common' && o.rarity !== 'uncommon' ? ORDER_RARITY_MAP[o.rarity] : null
-        const title = rarity ? `${rarity.name} ${o.itemName}` : o.itemName
-        this.pushToast('order', title, `${client} will pay ${reward} Gold Coins.`, o.icon, now, o.rarity)
+        const legend = getOrderLegend(o)
+        const title = legend ? legend.name : rarity ? `${rarity.name} ${o.itemName}` : o.itemName
+        const text = legend
+          ? `Legendary ${o.itemName}. ${client} will pay ${reward} Gold Coins.`
+          : `${client} will pay ${reward} Gold Coins.`
+        this.pushToast('order', title, text, o.icon, now, o.rarity)
       }
     }
   }
@@ -1285,10 +1293,10 @@ export class GameEngine {
     const toast: Toast = { id: this.nextId(), kind, title, text, icon, createdAt: now }
     if (rarity) toast.rarity = rarity
     const toasts = [...this.toasts, toast]
-    // At most four at once. The big moments (a Starfall, a relic, passing the forge on) stay;
-    // the oldest of the others make room first.
+    // At most four at once. The big moments (a Starfall, a relic, passing the forge on, a legend
+    // leaving the forge) stay; the oldest of the others make room first.
     while (toasts.length > 4) {
-      const drop = toasts.findIndex((t) => t.kind !== 'jackpot' && t.kind !== 'relic' && t.kind !== 'legacy')
+      const drop = toasts.findIndex((t) => t.kind !== 'jackpot' && t.kind !== 'relic' && t.kind !== 'legacy' && t.kind !== 'legend')
       toasts.splice(drop === -1 ? 0 : drop, 1)
     }
     this.toasts = toasts

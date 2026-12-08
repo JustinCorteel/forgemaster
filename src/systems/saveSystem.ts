@@ -1,4 +1,5 @@
 import { STORAGE_PREFIX } from '../config'
+import { LEGEND_MAP, legendFor } from '../data/legends'
 import { ANVIL_MAX_LEVEL } from '../data/anvil'
 import { MASTER_MAP } from '../data/legacy'
 import { MERCHANT, SCROLL_MAP } from '../data/merchant'
@@ -18,7 +19,7 @@ import { createLegacy } from './legacy'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
-export const GAME_VERSION = '0.8.3'
+export const GAME_VERSION = '0.8.4'
 /** Most orders that can wait on the armory board (kept in sync with BALANCE.armory.capacity). */
 const MAX_SAVED_ORDERS = 10
 
@@ -325,6 +326,11 @@ function validateOrder(raw: unknown): ArmoryOrder | null {
   const order: ArmoryOrder = { id, clientId, itemName, icon, cost, reward, createdAt }
   // Rarity (0.6.1): an unknown one is dropped and the order counts as common.
   if (typeof raw.rarity === 'string' && raw.rarity in ORDER_RARITY_MAP) order.rarity = raw.rarity as OrderRarity
+  // Legend (0.8.4): legendary orders from before get their name now, the same one a new order would.
+  if (order.rarity === 'legendary') {
+    const legend = typeof raw.legend === 'string' && raw.legend in LEGEND_MAP ? raw.legend : legendFor(itemName, id)?.id
+    if (legend) order.legend = legend
+  }
   if (raw.material !== undefined || raw.materialAmount !== undefined) {
     if (typeof raw.material !== 'string' || !isFiniteNonNegative(raw.materialAmount)) return null
     order.material = raw.material

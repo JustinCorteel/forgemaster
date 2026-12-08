@@ -1,6 +1,13 @@
-# FORGEMASTER — Prototype 0.8.3
+# FORGEMASTER — Prototype 0.8.4
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.8.4 — les pièces légendaires ont un nom
+
+- Une commande légendaire n'est plus « Legendary Kite Shield ». C'est une pièce nommée avec une ligne de son histoire, par exemple **The Tower Unbowed** : « It bears a tower that never fell, carried by a knight who never did. »
+- **Trois légendes par objet**, pour les 17 objets des 6 clients, soit 51 noms, tous inventés (`src/data/legends.ts`). La légende dépend du numéro de la commande : aucun tirage en plus, et deux commandes du même objet à la suite ont des noms différents.
+- **Où on les voit** : sur la carte de commande (le nom en titre, « Legendary Kite Shield » en étiquette, l'histoire en italique dessous), dans l'avis d'arrivée du client et dans un nouvel avis à la livraison, « A legend leaves your forge », avec l'histoire. Ce dernier avis fait partie des grands moments qui restent à l'écran quand des succès tombent en même temps.
+- Les commandes légendaires déjà en attente dans une sauvegarde reçoivent leur nom au chargement. Une légende inconnue est remplacée, et une commande non légendaire n'en garde jamais.
 
 ## 0.8.3 — des enclumes et des marteaux qu'on reconnaît
 

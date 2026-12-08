@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { getOrderLegend } from '../data/legends'
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
 import { ORDER_CLIENT_MAP, ORDER_RARITY_MAP } from '../data/orders'
@@ -80,6 +81,8 @@ export function ArmoryPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
           const have = order.material ? getMaterialStock(state.materials, order.material) : 0
           const materialOk = !order.material || have >= (order.materialAmount ?? 0)
           const rarity = ORDER_RARITY_MAP[order.rarity ?? 'common']
+          // A legendary piece is called by its name, with its story under it (v0.8.4).
+          const legend = getOrderLegend(order)
           return (
             <li
               key={order.id}
@@ -93,9 +96,16 @@ export function ArmoryPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
               <div className="order__body">
                 <span className="order__client">
                   {ORDER_CLIENT_MAP[order.clientId]?.name ?? 'Customer'}
-                  {rarity.id !== 'common' && <span className={`order__rarity order__rarity--${rarity.id}`}>{rarity.name}</span>}
+                  {rarity.id !== 'common' && (
+                    <span className={`order__rarity order__rarity--${rarity.id}`}>
+                      {legend ? `${rarity.name} ${order.itemName}` : rarity.name}
+                    </span>
+                  )}
                 </span>
-                <h3 className="order__item">{order.itemName}</h3>
+                <h3 className="order__item" data-testid={legend ? `order-legend-${order.id}` : undefined}>
+                  {legend ? legend.name : order.itemName}
+                </h3>
+                {legend && <p className="order__lore">{legend.lore}</p>}
                 <div className="order__terms">
                   <span className={`price${ironOk ? '' : ' price--short'}`} title={`${formatNumber(order.cost)} iron ingots`}>
                     <Icon id="iron" size={18} />

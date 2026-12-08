@@ -173,6 +173,8 @@ export interface ArmoryOrder {
   createdAt: number
   /** Missing on orders from before v0.6.1: those are common. */
   rarity?: OrderRarity
+  /** Legendary orders (v0.8.4): the named piece, an id in data/legends.ts. */
+  legend?: string
   /** Material required on top of the iron (v0.3). */
   material?: string
   materialAmount?: number
@@ -442,6 +444,8 @@ export type ToastKind =
   | 'merchant'
   | 'jackpot'
   | 'relic'
+  /** A legendary order delivered (v0.8.4): the named piece leaves the forge. */
+  | 'legend'
   | 'info';
 
 export interface Toast {

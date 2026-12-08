@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance'
+import { legendFor } from '../data/legends'
 import { ORDER_CLIENTS, ORDER_RARITIES } from '../data/orders'
 import type { ArmoryOrder, ArmoryState, OrderClientDef, OrderRarityDef } from '../types/game'
 import type { RandomFn } from './events'
@@ -145,6 +146,11 @@ export function createOrder(
     reward: getOrderBaseReward(client, rarity),
     createdAt,
     rarity: rarity.id,
+  }
+  // A legendary piece has a name of its own (v0.8.4).
+  if (rarity.id === 'legendary') {
+    const legend = legendFor(item.name, id)
+    if (legend) order.legend = legend.id
   }
   if (client.material) {
     order.material = client.material.id

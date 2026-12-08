@@ -14,6 +14,7 @@ const KICKER: Record<Toast['kind'], string> = {
   merchant: 'A merchant at the door',
   jackpot: 'Lucky strike',
   relic: 'Relic found, kept by your whole lineage',
+  legend: 'A legend leaves your forge',
   info: 'Notice',
 }
 
