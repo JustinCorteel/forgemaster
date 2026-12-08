@@ -1129,7 +1129,7 @@ with sync_playwright() as p:
     shown = pn.locator("[data-testid=patch-notes]")
     shown_titles = pn.locator(".patch-note__title").all_inner_texts()
     check("What's new opens once, with the releases since the version played (0.7.7 included)",
-          shown.count() == 1 and shown_titles[:1] == ["What's new"] and "The crystal sings" in shown_titles and "Better on phones" not in shown_titles,
+          shown.count() == 1 and shown_titles[-1:] == ["The crystal sings"] and "What's new" in shown_titles and "Better on phones" not in shown_titles,
           str(shown_titles))
     pn.screenshot(path=OUT + "/patch_notes.png")
     pn.locator("[data-testid=close-notes]").click()

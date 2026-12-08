@@ -14,6 +14,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.8.1',
+    date: '2026-12-08',
+    title: 'A forge that comes alive',
+    changes: [
+      'Your workshop fills up as you hire: the first Striker leaves his sledge by the hearth, Apprentices bring the bellows, Blacksmiths a quenching tub, Improved Furnaces a hood over a bigger fire, and Mechanical Hammers set gears turning on the wall.',
+      'Strike bonuses show on your hammer: runes and flames for Hammer of Destiny and Rune Chalk, a green glint for Lucky Horseshoe, a steel-blue glow for Steady Rhythm, and a trail of light on every blow.',
+      'Production bonuses make the fire roar, brighter and full of embers. It burns crystal blue while the crystal sings.',
+      'On phones, bonus labels stay on the left so your hammer stays in view.',
+    ],
+  },
+  {
     version: '0.7.9',
     date: '2026-12-08',
     title: "What's new",
