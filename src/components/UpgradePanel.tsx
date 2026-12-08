@@ -1,0 +1,108 @@
+import { haptics } from '../audio/haptics'
+import { sound } from '../audio/sound'
+import { GLOBAL_UPGRADES } from '../data/upgrades'
+import { canAfford } from '../systems/economy'
+import type { GameEngine, GameSnapshot } from '../systems/engine'
+import { describeEffect, describeReveal, getUpgradeShelf } from '../systems/upgrades'
+import type { UpgradeDef } from '../types/game'
+import { formatCompact, formatNumber } from '../utils/format'
+import { Icon, UiGlyph } from './Icon'
+import { afterPaint, byTestId, dip, stamp } from './juice'
+
+export function UpgradePanel({ snapshot, engine }: { snapshot: GameSnapshot; engine: GameEngine }) {
+  const { state } = snapshot
+  const shelf = getUpgradeShelf(state)
+  const buy = (id: string) => {
+    if (!engine.buyUpgrade(id)) return
+    sound.chime(true)
+    haptics.play('buy')
+    afterPaint(() => {
+      stamp(byTestId(`upgrade-${id}`))
+      dip(byTestId('ingots'))
+    })
+  }
+  return (
+    <section className="panel upgrades" aria-labelledby="upgrades-title" data-view="upgrades">
+      <div className="panel__head">
+        <h2 className="panel__title" id="upgrades-title">
+          Upgrades
+        </h2>
+        <span className="panel__count">
+          {shelf.purchased.length} of {GLOBAL_UPGRADES.length} owned
+        </span>
+      </div>
+      <ul className="upgrade-row">
+        {shelf.available.map((def) => (
+          <UpgradeTile
+            key={def.id}
+            def={def}
+            status={canAfford(state.ingots, def.cost) ? 'affordable' : 'available'}
+            onBuy={buy}
+          />
+        ))}
+        {shelf.next && (
+          <li className="upgrade upgrade--next">
+            <span className="slot slot--empty">
+              <Icon id="lock" size={30} />
+            </span>
+            <div className="upgrade__body">
+              <h3 className="upgrade__name">
+                {shelf.available.length + shelf.purchased.length === 0 ? 'First upgrade' : 'Next upgrade'}
+              </h3>
+              <p className="upgrade__desc" data-testid="next-upgrade-hint">
+                {describeReveal(shelf.next.unlock, state)}
+              </p>
+            </div>
+          </li>
+        )}
+        {shelf.purchased.map((def) => (
+          <UpgradeTile key={def.id} def={def} status="owned" onBuy={buy} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function UpgradeTile({
+  def,
+  status,
+  onBuy,
+}: {
+  def: UpgradeDef
+  status: 'affordable' | 'available' | 'owned'
+  onBuy: (id: string) => void
+}) {
+  return (
+    <li className={`upgrade upgrade--${status}`} data-testid={`upgrade-${def.id}`}>
+      <span className="slot">
+        <Icon id={def.icon} size={40} />
+      </span>
+      <div className="upgrade__body">
+        <h3 className="upgrade__name">{def.name}</h3>
+        <p className="upgrade__effect">{describeEffect(def.effect)}</p>
+        <p className="upgrade__desc">{def.description}</p>
+        {status === 'owned' ? (
+          <span className="upgrade__owned">
+            <UiGlyph name="check" size={16} /> Owned
+          </span>
+        ) : (
+          <div className="upgrade__buy">
+            <span className={`price${status === 'affordable' ? '' : ' price--short'}`} title={`${formatNumber(def.cost)} ingots`}>
+              <Icon id="iron" size={18} />
+              {formatCompact(def.cost)}
+            </span>
+            <button
+              type="button"
+              className="button button--buy button--small"
+              disabled={status !== 'affordable'}
+              onClick={() => onBuy(def.id)}
+              data-testid={`buy-upgrade-${def.id}`}
+            >
+              Buy
+            </button>
+          </div>
+        )}
+      </div>
+    </li>
+  )
+}

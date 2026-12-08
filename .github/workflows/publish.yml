@@ -1,0 +1,66 @@
+# Publishes the installable phone app on GitHub Pages, in two versions:
+#   https://<user>.github.io/<repo>/       stable: the `stable` branch (or `main` until it exists)
+#   https://<user>.github.io/<repo>/test/  test:   the `main` branch, every change
+# The two apps keep separate saves on the phone (see src/config.ts).
+name: Publish the app
+
+on:
+  push:
+    branches: [main, stable]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Test version (main)
+        run: |
+          git checkout --quiet origin/main
+          npm ci
+          npm test
+          VITE_CHANNEL=test PAGES_BASE="/${{ github.event.repository.name }}/test/" npm run build:pages -- --outDir out-test
+
+      - name: Stable version (stable branch, or main until it exists)
+        run: |
+          if git rev-parse --verify --quiet origin/stable > /dev/null; then git checkout --quiet origin/stable; fi
+          npm ci
+          VITE_CHANNEL=stable PAGES_BASE="/${{ github.event.repository.name }}/" npm run build:pages -- --outDir out-stable
+
+      - name: Put both together
+        run: |
+          mkdir site
+          cp -r out-stable/. site/
+          cp -r out-test site/test
+          touch site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

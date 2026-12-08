@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Forgemaster app icon: a glowing ingot on an anvil, the hammer above. Content sits in the
+       central 80% so Android's round or squircle masks never cut it. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="58%" r="70%">
+      <stop offset="0" stop-color="#7a3a14"/>
+      <stop offset="0.35" stop-color="#3b1f10"/>
+      <stop offset="1" stop-color="#120b07"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffd27a" stop-opacity="0.9"/>
+      <stop offset="0.4" stop-color="#ff9a3c" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9aa3a8"/>
+      <stop offset="0.18" stop-color="#6b7377"/>
+      <stop offset="1" stop-color="#2f3437"/>
+    </linearGradient>
+    <linearGradient id="ingot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3c4"/>
+      <stop offset="0.5" stop-color="#ffc24a"/>
+      <stop offset="1" stop-color="#e2711d"/>
+    </linearGradient>
+    <linearGradient id="handle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7a4a26"/>
+      <stop offset="0.5" stop-color="#a86a3a"/>
+      <stop offset="1" stop-color="#5c3419"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <ellipse cx="262" cy="246" rx="190" ry="120" fill="url(#glow)"/>
+  <!-- Anvil -->
+  <g stroke="#0f0b09" stroke-width="9" stroke-linejoin="round">
+    <path d="M86 262 C118 248 150 244 172 244 L414 244 L414 286 C384 288 352 296 330 314 C314 328 314 346 320 358 L338 378 C356 384 368 392 372 410 L372 420 L176 420 L176 410 C180 392 192 384 210 378 L228 358 C234 346 230 328 214 314 C186 294 132 280 86 262 Z" fill="url(#steel)"/>
+    <!-- Glowing ingot on the face -->
+    <rect x="214" y="212" width="132" height="34" rx="9" fill="url(#ingot)"/>
+  </g>
+  <path d="M176 252 L408 252" stroke="#c7ced2" stroke-width="6" stroke-linecap="round" opacity="0.8"/>
+  <!-- Hammer -->
+  <g transform="rotate(-38 330 150)" stroke="#0f0b09" stroke-width="9" stroke-linejoin="round">
+    <rect x="320" y="128" width="26" height="170" rx="10" fill="url(#handle)"/>
+    <rect x="270" y="84" width="128" height="58" rx="10" fill="url(#steel)"/>
+  </g>
+  <!-- Sparks -->
+  <g fill="#ffe08a">
+    <circle cx="186" cy="182" r="8"/>
+    <circle cx="214" cy="146" r="5"/>
+    <circle cx="380" cy="196" r="6"/>
+    <circle cx="160" cy="214" r="4"/>
+    <circle cx="404" cy="166" r="4"/>
+  </g>
+</svg>

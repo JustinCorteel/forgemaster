@@ -1,0 +1,710 @@
+/**
+ * Balance model used by `npm run simulate`: a bot plays FORGEMASTER on a set of data
+ * (workers, upgrades, tools, armory) and records the pacing.
+ *
+ * The bot buys whatever pays for itself fastest (worker or upgrade), clicks at a fixed
+ * rate, delivers armory orders as soon as it can afford them and buys the cheapest tool
+ * level it can afford. Random events and offline time are ignored, so a human typically
+ * takes about 1.5× longer.
+ */
+import { BALANCE } from '../src/data/balance'
+import { TOOLS } from '../src/data/tools'
+import {
+  canDeliverOrder,
+  completeOrder,
+  EMPTY_ARMORY,
+  gainReputation,
+  getCoinDropValue,
+  getStrikeReputation,
+} from '../src/systems/armory'
+import { addMaterials, isMaterialDiscovered } from '../src/systems/materials'
+import { getAnvilEffects, getAnvilLevelCost } from '../src/systems/anvil'
+import { getUnitPrice } from '../src/systems/economy'
+import { getNextToolLevel, getToolEffects, getToolLevel, type ToolEffects } from '../src/systems/tools'
+import type { ArmoryState, ProducerDef, ScrollDef, UpgradeDef } from '../src/types/game'
+import { JACKPOTS } from '../src/data/luck'
+import { MERCHANT, SCROLL_MAP } from '../src/data/merchant'
+import { getReachedMilestones } from '../src/systems/milestones'
+import { createLegacy } from '../src/systems/legacy'
+import { drawOffer, scrollCoins, scrollMaterial, scrollWorkers } from '../src/systems/merchant'
+import { GUILD_UPGRADES } from '../src/data/guild'
+import { RELIC_DROPS, relicChance } from '../src/data/relics'
+import { getGuildCost, getGuildEffects } from '../src/systems/guild'
+import { getRelicBoosts, rollRelic } from '../src/systems/relics'
+
+export interface Profile {
+  name: string
+  clicksPerSecond: number
+  /** Combo tier bonus held while clicking (0.5 = White heat). */
+  comboBonus: number
+}
+
+export const PROFILES: Profile[] = [
+  { name: 'active (4 clicks/s, combo)', clicksPerSecond: 4, comboBonus: 0.5 },
+  { name: 'casual (1 click/s)', clicksPerSecond: 1, comboBonus: 0 },
+  { name: 'idle (1 click every 10 s)', clicksPerSecond: 0.1, comboBonus: 0 },
+]
+
+export interface Economy {
+  producers: readonly ProducerDef[]
+  upgrades: readonly UpgradeDef[]
+}
+
+export interface SimOptions {
+  milestones: number[]
+  /** Exploration only: how Strikers' bonus is multiplied (default: like the game). */
+  strikerMode?: 'all' | 'upgrades' | 'flat'
+  maxSeconds: number
+  /** Print every upgrade and every first worker as it is bought. */
+  timeline?: boolean
+  /** Legacy boosts of this run (Embers in hand and Old Masters); neutral by default. */
+  legacy?: Partial<SimLegacy>
+  /** Ends the run early (the bot passes the forge on). Checked every simulated second. */
+  stopWhen?: (s: { t: number; total: number; pps: number; income: number }) => boolean
+  /** v0.7: relics the lineage already has when the run starts. */
+  relics?: string[]
+}
+
+/** The parts of systems/legacy.ts LegacyBoosts the bot plays with. */
+export interface SimLegacy {
+  production: number
+  strike: number
+  workerPrice: number
+  startIngots: number
+  materials: number
+  orderCoins: number
+}
+
+const BLESSING = (() => {
+  const e = SCROLL_MAP.forge_blessing.effect
+  return e.type === 'blessing' ? e.value : 0
+})()
+
+const NO_LEGACY: SimLegacy = { production: 1, strike: 1, workerPrice: 1, startIngots: 0, materials: 1, orderCoins: 0 }
+
+export interface SimResult {
+  milestoneTimes: (number | null)[]
+  endTime: number
+  upgradesBought: number
+  /** Longest stretch without buying any upgrade. */
+  longestUpgradeWait: number
+  /** Longest stretch without buying anything (worker or upgrade), and when it ended. */
+  longestPurchaseWait: number
+  longestPurchaseWaitEnd: number
+  ordersDelivered: number
+  coinsEarned: number
+  toolsMaxedAt: number | null
+  toolLevels: string
+  clickShareAtEnd: number
+  /** When the first unit of each worker was bought. */
+  firstBought: Record<string, number>
+  ownedAtEnd: Record<string, number>
+  /** Every hour: the best payback (seconds) among everything on sale, i.e. how worthwhile buying feels. */
+  hourlyBestPayback: number[]
+  /** Income per second when each milestone was reached. */
+  milestoneIncome: (number | null)[]
+  /** Passive production per second (what offline time pays from) when each milestone was reached. */
+  milestoneProduction: (number | null)[]
+  /** Gold Coins minted from gold. */
+  coinsMinted: number
+  anvilLevel: number
+  /** When each anvil form was reached (by form id). */
+  anvilForms: Record<string, number>
+  /** Workers bought only to reach the next tier. */
+  pushes: number
+  /** Worker tier upgrades bought, by id. */
+  tiersBought: string[]
+  /** Ingots produced in the run (including the heir's purse). */
+  totalProduced: number
+  /** Scrolls the bot took from the merchant, by id. */
+  scrollsTaken: Record<string, number>
+  blessings: number
+  /** Ingots from Golden Sparks and Starfalls (expected value). */
+  jackpotIngots: number
+  /** v0.7: Guild Hall levels at the end, and when it opened. */
+  guildLevels: Record<string, number>
+  guildOpenedAt: number | null
+  /** v0.7: relics found during the run, with the time each one was found. */
+  relicsFound: { id: string; t: number }[]
+  /** Gold Coins left unspent at the end. */
+  coinsAtEnd: number
+}
+
+interface Fx {
+  click: number
+  production: number
+  share: number
+  producer: Record<string, number>
+  material: Record<string, number>
+}
+
+/** Deterministic random numbers, so runs are comparable. */
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** How the game multiplies Strikers' bonus (keep in sync with systems/production.ts). */
+const STRIKER_MODE: 'all' | 'upgrades' | 'flat' = 'flat'
+
+export const fmtTime = (s: number | null): string => {
+  if (s === null) return '—'
+  const m = Math.floor(s / 60)
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`
+}
+
+export function simulate(economy: Economy, profile: Profile, options: SimOptions): SimResult {
+  const { producers, upgrades } = economy
+  const L: SimLegacy = { ...NO_LEGACY, ...options.legacy }
+  const baseCostOf = (p: ProducerDef) => p.baseCost * L.workerPrice * R.workerPrice
+  const random = mulberry32(42)
+  const owned: Record<string, number> = {}
+  const bought = new Set<string>()
+  const tools: Record<string, number> = {}
+  const fx: Fx = { click: 1, production: 1, share: 0, producer: {}, material: {} }
+  let anvilLevel = 0
+  // v0.6: the merchant's lasting gifts, and his visits.
+  let blessings = 0
+  let anvilDiscount = 0
+  let merchantIn = MERCHANT.visitEverySeconds
+  let materialsFound = 0
+  const scrollsTaken: Record<string, number> = {}
+  let jackpotIngots = 0
+  let anvilFx = getAnvilEffects(0)
+  const anvilForms: Record<string, number> = {}
+  // v0.7: Guild Hall levels, relics found this run (on top of the lineage's), Starfalls owed.
+  const guild: Record<string, number> = {}
+  let guildFx = getGuildEffects(guild)
+  let guildOpenedAt: number | null = null
+  const relics: string[] = []
+  const relicsFound: { id: string; t: number }[] = []
+  let R = getRelicBoosts(options.relics ?? [])
+  let starfallsOwed = 0
+  let toolFx: ToolEffects = getToolEffects(tools)
+  const armoryBonus = () => ({
+    capacity: BALANCE.armory.capacity + toolFx.armoryCapacity,
+    reputationFactor: toolFx.reputation,
+    customerFactor: guildFx.customers,
+    rarityLuck: guildFx.rarity * R.rarity,
+  })
+  let armory: ArmoryState = EMPTY_ARMORY
+  let ingots = L.startIngots
+  let total = L.startIngots
+  let coins = 0
+  let coinsEarned = 0
+  let t = 0
+  let lastUpgradeAt = 0
+  let lastPurchaseAt = 0
+  let longestUpgradeWait = 0
+  let longestPurchaseWait = 0
+  let longestPurchaseWaitEnd = 0
+  let toolsMaxedAt: number | null = null
+  let materials: Record<string, number> = {}
+  let coinsMinted = 0
+  const spent = { orders: 0, anvil: 0, matUpg: 0, buys: 0 }
+  const materialRates = () => {
+    const rates: Record<string, number> = {}
+    for (const p of producers) {
+      const n = owned[p.id]
+      if (!n || !p.byproduct || !isMaterialDiscovered(p.byproduct.material, total)) continue
+      rates[p.byproduct.material] =
+        (rates[p.byproduct.material] ?? 0) +
+        n * p.byproduct.perSecond * (fx.producer[p.id] ?? 1) * (fx.material[p.byproduct.material] ?? 1) * L.materials * guildFx.materials * R.materials
+    }
+    return rates
+  }
+  const milestoneTimes: (number | null)[] = options.milestones.map(() => null)
+  const milestoneIncome: (number | null)[] = options.milestones.map(() => null)
+  const milestoneProduction: (number | null)[] = options.milestones.map(() => null)
+  const firstBought: Record<string, number> = {}
+  const goal = options.milestones[options.milestones.length - 1]
+  const hourlyBestPayback: number[] = []
+
+  const evaluate = () => {
+    let pps = 0
+    let strikers = 0
+    for (const p of producers) {
+      const n = owned[p.id]
+      if (!n) continue
+      const m = fx.producer[p.id] ?? 1
+      pps +=
+        n * p.baseProduction * fx.production * m * anvilFx.productionMultiplier * L.production * (1 + BLESSING * blessings) *
+        guildFx.production * R.production
+      if (p.clickBonus) strikers += n * p.clickBonus * m
+    }
+    const mode = options.strikerMode ?? STRIKER_MODE
+    const strikerPart =
+      mode === 'all' ? strikers * fx.click * toolFx.clickMultiplier : mode === 'upgrades' ? strikers * fx.click : strikers
+    // v0.7 adamantite: a player striking about once a second keeps the combo at its first tier.
+    const floorCombo = anvilFx.comboFloor && profile.clicksPerSecond >= 1 ? 1 + BALANCE.combo.tiers[0].bonus + toolFx.combo.bonus : 1
+    const combo = profile.comboBonus > 0 ? 1 + profile.comboBonus + toolFx.combo.bonus : floorCombo
+    const base =
+      BALANCE.baseClickPower * fx.click * toolFx.clickMultiplier * anvilFx.strikeMultiplier * L.strike * guildFx.strike * R.strike +
+      strikerPart +
+      (fx.share + toolFx.clickProductionShare + anvilFx.share) * pps
+    const critical = 1 + anvilFx.critChance * (anvilFx.critMultiplier - 1)
+    // v0.7 steel: in a steady rhythm (a strike at least every couple of seconds) every Nth strike rings.
+    const rhythm =
+      anvilFx.rhythmEvery > 0 && profile.clicksPerSecond >= 0.5 ? 1 + (anvilFx.rhythmMultiplier - 1) / anvilFx.rhythmEvery : 1
+    // v0.7 crystal: every N strikes, S seconds of production.
+    // The anvil striking on its own: no combo, no crits.
+    const auto = anvilFx.autoPerSecond * anvilFx.autoPower * base
+    // Golden Sparks and Starfalls, as their expected value per strike.
+    const strike = base * combo * critical * rhythm
+    const resonance =
+      anvilFx.resonanceStrikes > 0
+        ? Math.max(anvilFx.resonanceSeconds * pps, anvilFx.resonanceMinStrikes * base * combo * critical) / anvilFx.resonanceStrikes
+        : 0
+    const sp = JACKPOTS.spark
+    const sf = JACKPOTS.starfall
+    const jackpots =
+      R.luck *
+      R.jackpotPayout *
+      (sp.chance * (Math.max(strike * sp.strikes, pps * sp.seconds) - strike) +
+        sf.chance * (Math.max(strike * sf.strikes, pps * sf.seconds) - strike))
+    const clicking = (strike + jackpots + resonance) * profile.clicksPerSecond + auto
+    return { pps, clicking, income: pps + clicking, jackpotsPerSecond: jackpots * profile.clicksPerSecond }
+  }
+
+  /** Income with one upgrade applied, without keeping it. */
+  const incomeWith = (u: UpgradeDef): number => {
+    const e = u.effect
+    switch (e.type) {
+      case 'clickMultiplier': {
+        const old = fx.click
+        fx.click *= e.value
+        const v = evaluate().income
+        fx.click = old
+        return v
+      }
+      case 'productionMultiplier': {
+        const old = fx.production
+        fx.production *= e.value
+        const v = evaluate().income
+        fx.production = old
+        return v
+      }
+      case 'producerMultiplier': {
+        const old = fx.producer[e.producerId]
+        fx.producer[e.producerId] = (old ?? 1) * e.value
+        const v = evaluate().income
+        if (old === undefined) delete fx.producer[e.producerId]
+        else fx.producer[e.producerId] = old
+        return v
+      }
+      case 'clickProductionShare': {
+        const old = fx.share
+        fx.share += e.value
+        const v = evaluate().income
+        fx.share = old
+        return v
+      }
+      case 'materialMultiplier':
+        return evaluate().income // no income of its own; bought as a cheap convenience below
+    }
+  }
+
+  const apply = (u: UpgradeDef) => {
+    const e = u.effect
+    if (e.type === 'clickMultiplier') fx.click *= e.value
+    else if (e.type === 'productionMultiplier') fx.production *= e.value
+    else if (e.type === 'producerMultiplier') fx.producer[e.producerId] = (fx.producer[e.producerId] ?? 1) * e.value
+    else if (e.type === 'materialMultiplier') fx.material[e.material] = (fx.material[e.material] ?? 1) * e.value
+    else fx.share += e.value
+  }
+
+  /** The next anvil level, if its material is discovered and in stock and the coins are there. */
+  const anvilCandidate = () => {
+    const next = getAnvilLevelCost(anvilLevel + 1)
+    if (!next) return null
+    if (next.material && !isMaterialDiscovered(next.material, total)) return null
+    if (next.material && (materials[next.material] ?? 0) < next.materialAmount) return null
+    if (coins < next.coins) return null
+    return next
+  }
+
+  /** Tier upgrades by worker, sorted by the number owned that unlocks them. */
+  const tiersByProducer: Record<string, UpgradeDef[]> = {}
+  for (const u of upgrades) {
+    if (u.unlock.type !== 'producerOwned') continue
+    ;(tiersByProducer[u.unlock.producerId] ??= []).push(u)
+  }
+  for (const list of Object.values(tiersByProducer)) list.sort((a, b) => (a.unlock as { value: number }).value - (b.unlock as { value: number }).value)
+  const sumPrices = (baseCost: number, from: number, to: number) => {
+    let sum = 0
+    for (let i = from; i < to; i++) sum += getUnitPrice(baseCost, i)
+    return sum
+  }
+  let pushes = 0
+
+  const unlocked = (u: UpgradeDef) => {
+    const c = u.unlock
+    if (c.type === 'always') return true
+    if (c.type === 'totalProduced') return total >= c.value
+    if (c.type === 'totalClicks') return t * profile.clicksPerSecond >= c.value
+    return (owned[c.producerId] ?? 0) >= c.value
+  }
+
+  const log = (label: string) => {
+    if (options.timeline) console.log(`      ${fmtTime(t).padStart(8)}  ${label}  (total ${Math.round(total).toLocaleString('en-US')})`)
+  }
+
+  while (t < options.maxSeconds && total < goal) {
+    if (options.stopWhen) {
+      const e = evaluate()
+      if (options.stopWhen({ t, total, pps: e.pps, income: e.income })) break
+    }
+    // Workers and upgrades: buy as long as the best option is affordable.
+    for (;;) {
+      const now = evaluate().income
+      let best: { kind: 'producer' | 'upgrade' | 'anvil'; index: number; cost: number; score: number; push?: boolean } | null = null
+      producers.forEach((p, index) => {
+        const n = owned[p.id] ?? 0
+        const cost = getUnitPrice(baseCostOf(p), n)
+        owned[p.id] = n + 1
+        const gain = evaluate().income - now
+        owned[p.id] = n
+        if (gain <= 0) return
+        const score = Math.max(0, cost - ingots) / now + cost / gain
+        if (!best || score < best.score) best = { kind: 'producer', index, cost, score }
+      })
+      upgrades.forEach((u, index) => {
+        if (bought.has(u.id) || !unlocked(u)) return
+        const gain = incomeWith(u) - now
+        if (gain <= 0) return
+        const score = Math.max(0, u.cost - ingots) / now + u.cost / gain
+        if (!best || score < best.score) best = { kind: 'upgrade', index, cost: u.cost, score }
+      })
+      // Pushing a worker to its next tier (like levelling a hero to 200 in Clicker Heroes):
+      // the whole run of units plus the tier upgrade is judged as one purchase; the bot then
+      // buys the next unit of that run.
+      producers.forEach((p, index) => {
+        const n = owned[p.id] ?? 0
+        if (n === 0) return
+        const tier = tiersByProducer[p.id]?.find((u) => !bought.has(u.id) && (u.unlock as { value: number }).value > n)
+        if (!tier) return
+        const target = (tier.unlock as { value: number }).value
+        const cost = sumPrices(baseCostOf(p), n, target) + tier.cost
+        owned[p.id] = target
+        const gain = incomeWith(tier) - now
+        owned[p.id] = n
+        if (gain <= 0) return
+        const score = Math.max(0, cost - ingots) / now + cost / gain
+        const current = best as { score: number } | null
+        if (!current || score < current.score) best = { kind: 'producer', index, cost: getUnitPrice(baseCostOf(p), n), score, push: true }
+      })
+      if (t % 3600 === 0 && hourlyBestPayback.length < t / 3600 + 1) {
+        let paybackMin = Infinity
+        producers.forEach((p) => {
+          const n = owned[p.id] ?? 0
+          owned[p.id] = n + 1
+          const gain = evaluate().income - now
+          owned[p.id] = n
+          if (gain > 0) paybackMin = Math.min(paybackMin, getUnitPrice(baseCostOf(p), n) / gain)
+        })
+        upgrades.forEach((u) => {
+          if (bought.has(u.id) || !unlocked(u)) return
+          const gain = incomeWith(u) - now
+          if (gain > 0) paybackMin = Math.min(paybackMin, u.cost / gain)
+        })
+        hourlyBestPayback.push(paybackMin)
+      }
+      const nextAnvil = anvilCandidate()
+      if (nextAnvil) {
+        const before = anvilFx
+        anvilFx = getAnvilEffects(anvilLevel + 1)
+        const gain = evaluate().income - now
+        anvilFx = before
+        if (gain > 0) {
+          const iron = Math.ceil(nextAnvil.iron * (1 - anvilDiscount) * R.anvilIron)
+          const score = Math.max(0, iron - ingots) / now + iron / gain
+          const current = best as { score: number } | null
+          if (!current || score < current.score) best = { kind: 'anvil', index: 0, cost: iron, score }
+        }
+      }
+      const pick = best as { kind: 'producer' | 'upgrade' | 'anvil'; index: number; cost: number; score: number; push?: boolean } | null
+      if (process.env.SIM_DEBUG && t % 1800 === 0 && t > 0) {
+        const name = !pick ? 'none' : pick.kind === 'producer' ? producers[pick.index].id : pick.kind === 'upgrade' ? upgrades[pick.index].id : 'anvil'
+        console.log(`DEBUG ${fmtTime(t)} best=${name} cost=${pick?.cost.toExponential(2)} ingots=${ingots.toExponential(2)} income=${now.toExponential(2)} orders=${armory.orders.length} coins=${coins} anvil=${anvilLevel} spent ${JSON.stringify(Object.fromEntries(Object.entries(spent).map(([k, v]) => [k, v.toExponential(1)])))}`)
+        spent.orders = spent.anvil = spent.matUpg = spent.buys = 0
+      }
+      if (!pick || pick.cost > ingots) break
+      ingots -= pick.cost
+      if (pick.kind === 'anvil') spent.anvil += pick.cost
+      else spent.buys += pick.cost
+      if (t - lastPurchaseAt > longestPurchaseWait) {
+        longestPurchaseWait = t - lastPurchaseAt
+        longestPurchaseWaitEnd = t
+      }
+      lastPurchaseAt = t
+      if (pick.kind === 'anvil' && nextAnvil) {
+        if (nextAnvil.material) materials[nextAnvil.material] -= nextAnvil.materialAmount
+        coins -= nextAnvil.coins
+        anvilDiscount = 0
+        anvilLevel = nextAnvil.level
+        anvilFx = getAnvilEffects(anvilLevel)
+        if (nextAnvil.newForm) {
+          anvilForms[nextAnvil.form.id] = t
+          log(`anvil: ${nextAnvil.form.name}`)
+        }
+      } else if (pick.kind === 'producer') {
+        const p = producers[pick.index]
+        owned[p.id] = (owned[p.id] ?? 0) + 1
+        if (pick.push) pushes++
+        if (firstBought[p.id] === undefined) {
+          firstBought[p.id] = t
+          log(`first ${p.name}`)
+        }
+      } else {
+        const u = upgrades[pick.index]
+        bought.add(u.id)
+        apply(u)
+        longestUpgradeWait = Math.max(longestUpgradeWait, t - lastUpgradeAt)
+        lastUpgradeAt = t
+        log(u.id)
+      }
+    }
+
+    // Armory: customers come with production (+ a bonus per strike). Deliver what is affordable,
+    // as long as Gold Coins still buy something (a player stops once every tool is maxed).
+    const { pps } = evaluate()
+    const rates = materialRates()
+    // v0.7: the Guild Hall never runs out, so Gold Coins are always worth earning.
+    const coinsUseful = true
+    for (const order of [...armory.orders]) {
+      // A player delivers when it is cheap compared to what they earn (here: under 2 minutes of income).
+      if (coinsUseful && canDeliverOrder(order, ingots, materials) && order.cost <= evaluate().income * 120) {
+        ingots -= order.cost
+        spent.orders += order.cost
+        if (order.material && order.materialAmount) materials[order.material] -= order.materialAmount
+        const reward = Math.round(order.reward * (1 + anvilFx.orderCoins + L.orderCoins))
+        coins += reward
+        coinsEarned += reward
+        armory = completeOrder(armory, order.id)
+        armory = gainReputation(armory, 0, total, pps, t * 1000, random, rates, armoryBonus())
+        if (order.rarity === 'legendary') {
+          const have = [...(options.relics ?? []), ...relics]
+          const relic = rollRelic({ relics: have }, relicChance(RELIC_DROPS.legendaryOrder, have.length), random)
+          if (relic) {
+            relics.push(relic.id)
+            relicsFound.push({ id: relic.id, t })
+            R = getRelicBoosts([...(options.relics ?? []), ...relics])
+            log(`relic: ${relic.name} (legendary order)`)
+          }
+        }
+      }
+    }
+    // Gold Mint: keep what waiting orders need, mint the rest while coins still buy something.
+    if (coinsUseful) {
+      const nextLevel = getAnvilLevelCost(anvilLevel + 1)
+      const forAnvil = nextLevel?.material === BALANCE.mint.material ? nextLevel.materialAmount : 0
+      const reserved =
+        forAnvil +
+        armory.orders.reduce((sum, o) => sum + (o.material === BALANCE.mint.material ? o.materialAmount ?? 0 : 0), 0)
+      const spare = (materials[BALANCE.mint.material] ?? 0) - reserved
+      const minted = Math.floor(spare / BALANCE.mint.perCoin)
+      if (minted > 0) {
+        materials[BALANCE.mint.material] -= minted * BALANCE.mint.perCoin
+        coins += minted
+        coinsEarned += minted
+        coinsMinted += minted
+      }
+    }
+    // Material upgrades have no income of their own: buy them when they are cheap (< 10 min of income).
+    {
+      const now = evaluate().income
+      for (const u of upgrades) {
+        if (u.effect.type !== 'materialMultiplier' || bought.has(u.id) || !unlocked(u)) continue
+        if (u.cost <= ingots && u.cost < now * 600) {
+          ingots -= u.cost
+          spent.matUpg += u.cost
+          bought.add(u.id)
+          apply(u)
+          log(u.id)
+        }
+      }
+    }
+    // Tools: cheapest affordable next level, keeping the coins the next anvil form needs.
+    const anvilNext = getAnvilLevelCost(anvilLevel + 1)
+    const reservedCoins =
+      anvilNext && (!anvilNext.material || isMaterialDiscovered(anvilNext.material, total)) ? anvilNext.coins : 0
+    for (;;) {
+      let pick: { id: string; cost: number } | null = null
+      for (const def of TOOLS) {
+        const next = getNextToolLevel(def, getToolLevel(tools, def.id))
+        if (next && next.cost <= coins - reservedCoins && (!pick || next.cost < pick.cost)) pick = { id: def.id, cost: next.cost }
+      }
+      if (!pick) break
+      coins -= pick.cost
+      tools[pick.id] = (tools[pick.id] ?? 0) + 1
+      toolFx = getToolEffects(tools)
+      if (toolsMaxedAt === null && TOOLS.every((d) => getToolLevel(tools, d.id) >= d.levels.length)) toolsMaxedAt = t
+    }
+    // v0.7 Guild Hall: once the workshop is complete, the cheapest next level, again and again.
+    if (toolsMaxedAt !== null) {
+      if (guildOpenedAt === null) guildOpenedAt = t
+      for (;;) {
+        let pick: { id: string; cost: number } | null = null
+        for (const def of GUILD_UPGRADES) {
+          const cost = getGuildCost(def, (guild[def.id] ?? 0) + 1, R.guildPrice)
+          if (cost <= coins - reservedCoins && (!pick || cost < pick.cost)) pick = { id: def.id, cost }
+        }
+        if (!pick) break
+        coins -= pick.cost
+        guild[pick.id] = (guild[pick.id] ?? 0) + 1
+        guildFx = getGuildEffects(guild)
+      }
+    }
+
+    const income = evaluate().income
+    ingots += income
+    total += income
+    materials = addMaterials(materials, rates, 1)
+    const strikeBonus = profile.clicksPerSecond * getStrikeReputation(pps)
+    armory = gainReputation(armory, pps + strikeBonus, total, pps, t * 1000, random, rates, armoryBonus())
+    // Coin Mold: expected Gold Coins from this second's strikes.
+    if (toolFx.coinChance > 0) {
+      const dropped = profile.clicksPerSecond * toolFx.coinChance * getCoinDropValue(total)
+      coins += dropped
+      coinsEarned += dropped
+    }
+    // The wandering merchant: every visitEverySeconds of play, and at each new material from Copper on.
+    {
+      const found = getReachedMilestones(total).length
+      const newMaterial = found > Math.max(1, materialsFound)
+      materialsFound = found
+      merchantIn -= 1
+      if (newMaterial || merchantIn <= 0) {
+        merchantIn = MERCHANT.visitEverySeconds
+        const e = evaluate()
+        const rates = materialRates()
+        const view = {
+          productionPerSecond: e.pps,
+          producers: owned,
+          totalProduced: total,
+          anvil: anvilLevel,
+          merchant: { offer: null, nextVisitIn: 0, blessings, anvilDiscount },
+          legacy: createLegacy(0),
+          materials,
+        }
+        const nextAnvil = getAnvilLevelCost(anvilLevel + 1)
+        // What each scroll is worth to the bot, in ingots.
+        const worth = (def: ScrollDef): number => {
+          const f = def.effect
+          switch (f.type) {
+            case 'productionFrenzy':
+              return e.pps * (f.multiplier - 1) * f.seconds
+            case 'clickFrenzy':
+              return e.clicking * (f.multiplier - 1) * f.seconds
+            case 'ingots':
+              return e.pps * f.minutes * 60
+            case 'workers':
+              return e.pps * f.minutes * 60 * 1.5
+            case 'comboLock':
+              return profile.comboBonus > 0 ? 0 : e.clicking * (0.5 + toolFx.combo.bonus) * f.seconds
+            case 'luck':
+              return e.jackpotsPerSecond * (f.multiplier - 1) * f.seconds
+            case 'wager':
+              return f.odds * e.pps * (f.multiplier - 1) * f.seconds
+            case 'anvilDiscount':
+              return nextAnvil ? nextAnvil.iron * f.share : 0
+            case 'blessing':
+              return e.pps * f.value * 4 * 3600
+            case 'material': {
+              const m = scrollMaterial(view, rates, f.minutes)
+              return m && nextAnvil?.material === m.id ? e.pps * 600 : 0
+            }
+            case 'coins':
+              return 0
+          }
+        }
+        const offer = drawOffer(random, view, rates).map((id) => SCROLL_MAP[id])
+        const pickScroll = offer.reduce<ScrollDef | null>((a, b) => (!a || worth(b) > worth(a) ? b : a), null)
+        if (pickScroll) {
+          scrollsTaken[pickScroll.id] = (scrollsTaken[pickScroll.id] ?? 0) + 1
+          const f = pickScroll.effect
+          if (f.type === 'blessing') blessings += 1
+          else if (f.type === 'anvilDiscount') anvilDiscount = f.share
+          else if (f.type === 'workers') {
+            const w = scrollWorkers(view, f.minutes)
+            if (w) owned[w.def.id] = (owned[w.def.id] ?? 0) + w.count
+          } else if (f.type === 'coins') coins += scrollCoins(view, f.customers)
+          else if (f.type === 'material') {
+            const m = scrollMaterial(view, rates, f.minutes)
+            if (m) materials[m.id] = (materials[m.id] ?? 0) + m.amount
+          } else {
+            // Timed effects and lump sums: their value, in ingots.
+            const value = worth(pickScroll)
+            ingots += value
+            total += value
+          }
+        }
+      }
+      jackpotIngots += evaluate().jackpotsPerSecond
+      // v0.7: Starfalls as they come on average; each may bring a relic.
+      starfallsOwed += profile.clicksPerSecond * JACKPOTS.starfall.chance * R.luck
+      while (starfallsOwed >= 1) {
+        starfallsOwed -= 1
+        const have = [...(options.relics ?? []), ...relics]
+        const relic = rollRelic({ relics: have }, relicChance(RELIC_DROPS.starfall, have.length), random)
+        if (relic) {
+          relics.push(relic.id)
+          relicsFound.push({ id: relic.id, t })
+          R = getRelicBoosts([...(options.relics ?? []), ...relics])
+          log(`relic: ${relic.name} (Starfall)`)
+        }
+      }
+    }
+    t += 1
+    options.milestones.forEach((m, i) => {
+      if (milestoneTimes[i] === null && total >= m) {
+        milestoneTimes[i] = t
+        milestoneIncome[i] = income
+        milestoneProduction[i] = pps
+      }
+    })
+  }
+
+  longestUpgradeWait = Math.max(longestUpgradeWait, t - lastUpgradeAt)
+  if (t - lastPurchaseAt > longestPurchaseWait) {
+    longestPurchaseWait = t - lastPurchaseAt
+    longestPurchaseWaitEnd = t
+  }
+  const end = evaluate()
+  return {
+    milestoneTimes,
+    endTime: t,
+    upgradesBought: bought.size,
+    longestUpgradeWait,
+    longestPurchaseWait,
+    longestPurchaseWaitEnd,
+    ordersDelivered: armory.delivered,
+    coinsEarned,
+    toolsMaxedAt,
+    toolLevels: TOOLS.map((d) => `${d.name} ${getToolLevel(tools, d.id)}/${d.levels.length}`).join(', '),
+    clickShareAtEnd: end.income > 0 ? end.clicking / end.income : 0,
+    firstBought,
+    ownedAtEnd: { ...owned },
+    hourlyBestPayback,
+    milestoneIncome,
+    milestoneProduction,
+    coinsMinted,
+    anvilLevel,
+    anvilForms,
+    pushes,
+    tiersBought: upgrades.filter((u) => bought.has(u.id) && u.unlock.type === 'producerOwned').map((u) => u.id),
+    totalProduced: total,
+    scrollsTaken,
+    blessings,
+    jackpotIngots,
+    guildLevels: { ...guild },
+    guildOpenedAt,
+    relicsFound,
+    coinsAtEnd: coins,
+  }
+}

@@ -1,0 +1,1381 @@
+import { BALANCE } from '../data/balance'
+import { EVENTS } from '../data/events'
+import { MASTER_MAP } from '../data/legacy'
+import { MERCHANT, SCROLL_MAP } from '../data/merchant'
+import { MILESTONES } from '../data/milestones'
+import { PRODUCER_MAP } from '../data/producers'
+import { UPGRADE_MAP } from '../data/upgrades'
+import type {
+  ActiveEffect,
+  BuyMode,
+  ClickResult,
+  ComboState,
+  ComboView,
+  ArmoryOrder,
+  EventOutcome,
+  GameState,
+  IconId,
+  LegacyState,
+  OfflineReport,
+  OrderRarity,
+  ScrollRarity,
+  SpawnedEvent,
+  Toast,
+  ToastKind,
+} from '../types/game'
+import { findNewAchievements } from './achievements'
+import { EMPTY_COMBO, getComboCount, getComboMultiplier, getComboView, registerComboClick } from './combo'
+import { canAfford, getPurchaseQuote } from './economy'
+import { addEffect, getTemporaryMultiplier, pruneEffects } from './effects'
+import { computeBlessedReward, createSpawn, scheduleNextEvent, type RandomFn } from './events'
+import { getReachedMilestones } from './milestones'
+import { CLOUD_OFF, CLOUD_TIMEOUT_MS, CloudSync, withTimeout, type CloudStatus, type RemoteSaveStore } from './cloudSave'
+import { computeOfflineGain, mergeOfflineReports, offlineCapLeft } from './offline'
+import { computeClickGain, getClickProductionShare, isProducerAvailable, withDerivedValues } from './production'
+import {
+  canBuyMaster,
+  canRetire,
+  getLegacyBoosts,
+  getMasterCost,
+  getMasterLevel,
+  getNextEmberAt,
+  getPendingEmbers,
+  getRunProduced,
+  isLegacyRevealed,
+  type LegacyBoosts,
+} from './legacy'
+import {
+  clearSave,
+  createInitialState,
+  decodeSaveText,
+  encodeSaveCode,
+  loadGame,
+  parseSave,
+  serializeState,
+  writeSaveJson,
+  type LoadResult,
+  type StorageLike,
+} from './saveSystem'
+import { canPurchaseUpgrade } from './upgrades'
+import { TOOL_MAP } from '../data/tools'
+import { getToolEffects, getToolLevel, getNextToolLevel, type ComboModifiers, type ToolEffects } from './tools'
+import { GUILD_MAP } from '../data/guild'
+import { RELIC_DROPS, relicChance } from '../data/relics'
+import {
+  canBuyGuild,
+  getGuildCost,
+  getGuildEffects,
+  getGuildLevel,
+  getWorkshopProgress,
+  isGuildOpen,
+  type GuildEffects,
+} from './guild'
+import { describeRelic, rollRelic } from './relics'
+import { ORDER_CLIENT_MAP, ORDER_RARITY_MAP } from '../data/orders'
+import { addMaterials, getMaterialRates, getMintableCoins, MATERIAL_SOURCES } from './materials'
+import {
+  getAnvilEffects,
+  getAnvilForm,
+  getAnvilIronCost,
+  getAnvilLevelCost,
+  canUpgradeAnvil,
+  getOrderReward,
+  type AnvilEffects,
+} from './anvil'
+import { getJackpotGain, getRecordStep, isMajorRecord, rollJackpot } from './luck'
+import { describeScroll, drawOffer, scrollCoins, scrollIngots, scrollMaterial, scrollWorkers } from './merchant'
+import { producerPlural } from '../data/producers'
+import {
+  ARMORY_CAPACITY,
+  canDeliverOrder,
+  completeOrder,
+  gainReputation,
+  getCoinDropValue,
+  getReputationTarget,
+  type ArmoryBonus,
+  getReputationProgress,
+  getStrikeReputation,
+  isArmoryUnlocked,
+} from './armory'
+
+export interface EngineOptions {
+  storage: StorageLike
+  /** False when LocalStorage is unavailable and saves only live in memory. */
+  persistent?: boolean
+  now?: () => number
+  random?: RandomFn
+  /** Disable to drive the engine manually (tests). */
+  attachToDocument?: boolean
+}
+
+export interface SaveStatus {
+  lastSavedAt: number | null
+  ok: boolean
+  persistent: boolean
+  error?: string
+  cloud: CloudStatus
+}
+
+export type ImportPreview = { ok: true; state: GameState } | { ok: false; error: string }
+
+/** Immutable view of the game handed to the UI. */
+export interface GameSnapshot {
+  now: number
+  state: GameState
+  buyMode: BuyMode
+  combo: ComboView
+  effects: ActiveEffect[]
+  spawnedEvent: SpawnedEvent | null
+  toasts: Toast[]
+  offlineReport: OfflineReport | null
+  /** Passive production including temporary effects. */
+  effectiveProduction: number
+  /** What the next strike yields with the current combo and effects. */
+  strikeValue: number
+  productionShare: number
+  saveStatus: SaveStatus
+  loadIssues: string[]
+  toolEffects: ToolEffects
+  /** Materials made per second (discovered ones only). */
+  materialRates: Record<string, number>
+  anvil: AnvilEffects & {
+    /** Strikes the anvil made on its own since the page opened (for the animation). */
+    autoStrikes: number
+    /** Ingots per second those automatic strikes add right now. */
+    autoIncome: number
+    /** Steel (v0.7): strikes of the current rhythm (the next multiple of rhythmEvery rings). */
+    streak: number
+    /** Crystal (v0.7): 0..1 charge towards the next burst. */
+    charge: number
+  }
+  /** Guild Hall (v0.7). */
+  guild: {
+    open: boolean
+    /** Tool levels bought, of how many: the hall opens when they are all bought. */
+    workshop: { owned: number; total: number }
+    effects: GuildEffects
+    /** Price multiplier (the Founders' Charter relic). */
+    discount: number
+  }
+  /** Relics (v0.7): the last one found, so the UI can celebrate it once. */
+  relicFound: { id: string; seq: number } | null
+  /** Last production record stamped (v0.6): the UI shows a stamp when the id changes. */
+  record: { id: number; step: number; major: boolean } | null
+  merchant: {
+    /** Scrolls on the table with today's numbers, or null when the merchant is away. */
+    offer: { id: string; name: string; rarity: ScrollRarity; icon: IconId; text: string }[] | null
+    /** Seconds of play before he comes back. */
+    nextVisitIn: number
+  }
+  legacy: {
+    /** The Legacy tab is shown. */
+    revealed: boolean
+    /** Embers passing the forge on now would give. */
+    pending: number
+    canRetire: boolean
+    /** Ingots produced this run (without the heir's purse). */
+    runProduced: number
+    /** Run total (as in state.totalProduced) at which the next Ember is earned. */
+    nextEmberAt: number
+    generation: number
+    boosts: LegacyBoosts
+  }
+  armory: {
+    unlocked: boolean
+    capacity: number
+    /** 0..1 towards the next customer. */
+    progress: number
+    /** The board is full and a customer is waiting for a free slot. */
+    customerWaiting: boolean
+  }
+  /** False while another tab runs the game (this one is read-only). */
+  active: boolean
+}
+
+/**
+ * Framework-agnostic simulation. Owns the game state, runs an independent
+ * loop based on elapsed real time, and notifies subscribers (React) on change.
+ *
+ * Time invariant: `creditedUntil` is the moment up to which production has been
+ * added to the balance. Saves are stamped with it, so a save always describes
+ * "balances as of lastSavedAt" and offline time is never counted twice or lost.
+ */
+export class GameEngine {
+  private state: GameState
+  private combo: ComboState = EMPTY_COMBO
+  private effects: ActiveEffect[] = []
+  private spawned: SpawnedEvent | null = null
+  private nextEventAt: number
+  private toasts: Toast[] = []
+  private pendingOffline: OfflineReport | null = null
+  private buyMode: BuyMode = 1
+  private creditedUntil: number
+  private hiddenSince: number | null = null
+  private lastAutosaveAt: number
+  private saveStatus: SaveStatus
+  private milestonesReached: number
+  private idCounter = 1
+  /** lastSavedAt of the save found in this browser at startup (0 if none). */
+  private readonly localBaselineAt: number
+  private cloud: CloudSync | null = null
+  private cloudConnecting = false
+  private toolFx: ToolEffects = getToolEffects({})
+  private materialRates: Record<string, number> = {}
+  private anvilFx: AnvilEffects = getAnvilEffects(0)
+  private legacyFx: LegacyBoosts
+  /** The Legacy tab was already shown (announced once when it first appears). */
+  private legacyRevealed: boolean
+  /** Last production record reached during this session (v0.6). */
+  private recordEvent: { id: number; step: number; major: boolean } | null = null
+  /** v0.7: strikes in the current rhythm (steel anvil) and towards the next burst (crystal anvil). */
+  private streak = 0
+  private charge = 0
+  private relicFound: { id: string; seq: number } | null = null
+  private autoStrikeProgress = 0
+  private autoStrikes = 0
+  /** True while another tab owns the game: no simulation, no saving. */
+  private suspended = false
+  private timer: ReturnType<typeof setInterval> | null = null
+  private listeners = new Set<() => void>()
+  private snapshot: GameSnapshot
+
+  private readonly storage: StorageLike
+  private readonly now: () => number
+  private readonly random: RandomFn
+  private readonly attachToDocument: boolean
+  readonly loadResult: LoadResult
+
+  constructor(options: EngineOptions) {
+    this.storage = options.storage
+    this.now = options.now ?? (() => Date.now())
+    this.random = options.random ?? Math.random
+    this.attachToDocument = options.attachToDocument ?? typeof document !== 'undefined'
+    const now = this.now()
+
+    this.loadResult = loadGame(this.storage)
+    this.state = withDerivedValues(this.loadResult.state ?? createInitialState(now))
+    this.toolFx = getToolEffects(this.state.tools)
+    this.materialRates = getMaterialRates(this.state)
+    this.anvilFx = getAnvilEffects(this.state.anvil)
+    this.legacyFx = getLegacyBoosts(this.state.legacy)
+    this.legacyRevealed = isLegacyRevealed(this.state)
+    this.seedRecord()
+    this.milestonesReached = getReachedMilestones(this.state.totalProduced).length
+    this.creditedUntil = now
+    this.lastAutosaveAt = now
+    this.localBaselineAt = this.loadResult.state?.lastSavedAt ?? 0
+    this.saveStatus = {
+      lastSavedAt: this.loadResult.state ? this.loadResult.state.lastSavedAt : null,
+      ok: true,
+      persistent: options.persistent ?? true,
+      cloud: CLOUD_OFF,
+    }
+    this.nextEventAt = scheduleNextEvent(now, this.random, true, this.toolFx.events.frequency)
+
+    // Offline production since the last save.
+    if (this.loadResult.state) {
+      this.registerAway((now - this.loadResult.state.lastSavedAt) / 1000)
+    }
+    this.checkProgression(now)
+    this.feedArmory(0)
+    this.snapshot = this.buildSnapshot(now)
+  }
+
+  // -------------------------------------------------------------------------
+  // Lifecycle
+  // -------------------------------------------------------------------------
+
+  start = (): void => {
+    if (this.timer !== null || this.suspended) return
+    this.timer = setInterval(() => this.tick(), BALANCE.tickMs)
+    if (this.attachToDocument) {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange)
+      window.addEventListener('pagehide', this.handlePageHide)
+      window.addEventListener('beforeunload', this.handlePageHide)
+      if (document.visibilityState === 'hidden') this.hiddenSince = this.now()
+    }
+  }
+
+  stop = (): void => {
+    if (this.timer !== null) clearInterval(this.timer)
+    this.timer = null
+    if (this.attachToDocument) {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange)
+      window.removeEventListener('pagehide', this.handlePageHide)
+      window.removeEventListener('beforeunload', this.handlePageHide)
+    }
+    this.save(this.now(), 'force')
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  getSnapshot = (): GameSnapshot => this.snapshot
+
+  // -------------------------------------------------------------------------
+  // Simulation loop
+  // -------------------------------------------------------------------------
+
+  /** One simulation step. Safe to call at any rate: production depends on elapsed time only. */
+  tick = (now: number = this.now()): void => {
+    if (this.hiddenSince !== null) return
+    this.advance(now)
+    this.updateTimers(now)
+    this.checkProgression(now)
+    this.feedArmory(0)
+    if (now - this.lastAutosaveAt >= BALANCE.autosaveMs) this.save(now)
+    this.emit(now)
+  }
+
+  /** Credits passive production from `creditedUntil` to `now`. */
+  private advance(now: number): void {
+    const elapsedMs = now - this.creditedUntil
+    if (elapsedMs <= 0) {
+      // No time passed, or the clock went backwards: never produce, just re-anchor.
+      this.creditedUntil = now
+      return
+    }
+    if (elapsedMs > BALANCE.longGapMs) {
+      // Machine slept or the loop was frozen: treat as time away (offline rules).
+      this.registerAway(elapsedMs / 1000)
+    } else {
+      this.addIngots(this.getEffectiveProduction(now) * (elapsedMs / 1000))
+      this.state.materials = addMaterials(this.state.materials, this.materialRates, elapsedMs / 1000)
+      this.autoStrike(now, elapsedMs / 1000)
+      this.merchantClock(now, elapsedMs / 1000)
+    }
+    this.creditedUntil = now
+  }
+
+  /** Mithril and Adamantite anvils strike on their own (only while the forge is open). */
+  private autoStrike(now: number, seconds: number): void {
+    if (this.anvilFx.autoPerSecond <= 0) return
+    this.autoStrikeProgress += seconds * this.anvilFx.autoPerSecond
+    // The epsilon keeps ten 0.1 s ticks from adding up to 0.99999… of a strike.
+    const strikes = Math.floor(this.autoStrikeProgress + 1e-9)
+    if (strikes <= 0) return
+    this.autoStrikeProgress = Math.max(0, this.autoStrikeProgress - strikes)
+    this.autoStrikes += strikes
+    this.addIngots(this.getAutoStrikeValue(now) * strikes)
+  }
+
+  private getAutoStrikeValue(now: number): number {
+    return (
+      computeClickGain({
+        clickPower: this.state.clickPower,
+        productionPerSecond: this.state.productionPerSecond,
+        productionShare: this.getShare(),
+        comboMultiplier: 1,
+        temporaryMultiplier: getTemporaryMultiplier(this.effects, 'clickFrenzy', now),
+      }) * this.anvilFx.autoPower
+    )
+  }
+
+  private getShare(): number {
+    return getClickProductionShare(this.state.purchasedUpgrades, this.state.tools, this.state.anvil)
+  }
+
+  private registerAway(seconds: number): void {
+    // Back-to-back absences (the reward modal is still open) share one cap.
+    const limit = this.legacyFx.offlineSeconds
+    const offline = {
+      ...computeOfflineGain(this.state.productionPerSecond, seconds, offlineCapLeft(this.pendingOffline, limit)),
+      limitSeconds: limit,
+    }
+    // Materials made while away go straight into the stock (same rules: 50%, same cap).
+    const madeAway = addMaterials({}, this.materialRates, offline.secondsCounted, offline.efficiency)
+    this.state.materials = addMaterials(this.state.materials, madeAway, 1)
+    const report = Object.keys(madeAway).length ? { ...offline, materials: madeAway } : offline
+    if (this.pendingOffline) {
+      this.pendingOffline = mergeOfflineReports(this.pendingOffline, report)
+    } else if (report.gain <= 0) {
+      return
+    } else if (report.secondsAway < BALANCE.offline.modalMinSeconds) {
+      this.addIngots(report.gain)
+    } else {
+      // Shown in the reward modal; added to the balance when the player collects it.
+      // Saves already include it, so closing the page never loses it.
+      this.pendingOffline = report
+    }
+  }
+
+  private updateTimers(now: number): void {
+    this.effects = pruneEffects(this.effects, now)
+    // Merchant's Steady Rhythm: the combo stays full while it lasts.
+    if (this.effects.some((e) => e.kind === 'comboLock')) {
+      this.combo = { count: BALANCE.combo.maxCount, lastClickAt: now }
+    }
+    if (this.combo.count > 0 && getComboCount(this.combo, now, this.comboMods) === 0) this.combo = EMPTY_COMBO
+    if (this.spawned && now >= this.spawned.expiresAt) {
+      this.spawned = null
+      this.nextEventAt = scheduleNextEvent(now, this.random, false, this.toolFx.events.frequency)
+    }
+    if (!this.spawned && now >= this.nextEventAt) {
+      this.spawned = createSpawn(this.nextId(), now, this.random)
+    }
+    if (this.toasts.length) this.toasts = this.toasts.filter((t) => now - t.createdAt < BALANCE.toastMs)
+  }
+
+  private checkProgression(now: number): void {
+    const newAchievements = findNewAchievements(this.state)
+    if (newAchievements.length) {
+      this.state.unlockedAchievements = [
+        ...this.state.unlockedAchievements,
+        ...newAchievements.map((a) => a.id),
+      ]
+      for (const a of newAchievements) this.pushToast('achievement', a.name, a.description, a.icon, now)
+    }
+    const reached = getReachedMilestones(this.state.totalProduced).length
+    if (reached > this.milestonesReached) {
+      for (const m of MILESTONES.slice(this.milestonesReached, reached)) {
+        const sources = MATERIAL_SOURCES[m.id]
+        const text = m.functional
+          ? m.description
+          : sources?.length
+            ? `${m.description} Your ${sources.map(producerPlural).join(' and ')} now make it.`
+            : `${m.description} Its use arrives in a later version.`
+        this.pushToast('milestone', `${m.resource} discovered`, text, m.icon, now)
+      }
+      const firstMaterial = this.milestonesReached < 2 && reached >= 2
+      const discovered = reached > Math.max(1, this.milestonesReached)
+      this.milestonesReached = reached
+      this.materialRates = getMaterialRates(this.state)
+      // A new material (Copper onwards) brings the merchant, news travels fast.
+      if (firstMaterial || discovered) this.merchantArrives(now)
+    }
+    if (!this.legacyRevealed && isLegacyRevealed(this.state)) {
+      this.legacyRevealed = true
+      this.pushToast(
+        'info',
+        'A new tab: Legacy',
+        'Your forge will soon be ready to pass on to an heir, who starts over with Legendary Embers.',
+        'ember',
+        now,
+      )
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Player actions
+  // -------------------------------------------------------------------------
+
+  click = (): ClickResult => {
+    const now = this.now()
+    this.advance(now)
+    // Steel anvil (v0.7): a steady rhythm. A pause longer than the combo's grace starts it over.
+    const grace = BALANCE.combo.graceMs + this.toolFx.combo.graceMs
+    this.streak = now - this.combo.lastClickAt > grace ? 1 : this.streak + 1
+    this.combo = registerComboClick(this.combo, now, this.comboMods)
+    const comboMultiplier = getComboMultiplier(this.combo.count, this.comboMods)
+    const isCritical = this.anvilFx.critChance > 0 && this.random() < this.anvilFx.critChance
+    const ringing = this.anvilFx.rhythmEvery > 0 && this.streak % this.anvilFx.rhythmEvery === 0
+    let gain = computeClickGain({
+      clickPower: this.state.clickPower,
+      productionPerSecond: this.state.productionPerSecond,
+      productionShare: this.getShare(),
+      comboMultiplier,
+      temporaryMultiplier: getTemporaryMultiplier(this.effects, 'clickFrenzy', now),
+      criticalMultiplier: isCritical ? this.anvilFx.critMultiplier : 1,
+    })
+    const plainGain = gain
+    if (ringing) gain *= this.anvilFx.rhythmMultiplier
+    // Crystal anvil (v0.7): every strike charges the veins; full, they burst.
+    let resonance = 0
+    if (this.anvilFx.resonanceStrikes > 0) {
+      this.charge += 1
+      if (this.charge >= this.anvilFx.resonanceStrikes) {
+        this.charge = 0
+        resonance = Math.max(
+          this.anvilFx.resonanceSeconds * this.state.productionPerSecond,
+          this.anvilFx.resonanceMinStrikes * plainGain,
+        )
+      }
+    }
+    // v0.6: one strike in 1,000 is a Golden Spark, one in 20,000 a Starfall. Relics (v0.7) help.
+    const jackpot = rollJackpot(this.random, getTemporaryMultiplier(this.effects, 'luck', now) * this.legacyFx.luck)
+    let relic: string | null = null
+    if (jackpot) {
+      gain = getJackpotGain(jackpot, gain, this.state.productionPerSecond) * this.legacyFx.jackpotPayout
+      const records = this.state.records
+      this.state.records =
+        jackpot === 'spark' ? { ...records, sparks: records.sparks + 1 } : { ...records, starfalls: records.starfalls + 1 }
+      if (jackpot === 'starfall') {
+        this.pushToast(
+          'jackpot',
+          'Starfall!',
+          `A falling star hit your anvil: +${Math.floor(gain).toLocaleString('en-US')} ingots.`,
+          'starmetal',
+          now,
+        )
+        // A Starfall may bring a relic (v0.7).
+        relic = this.findRelic(RELIC_DROPS.starfall, now)
+      }
+    }
+    this.addIngots(gain + resonance, false)
+    this.feedArmory(getStrikeReputation(this.state.productionPerSecond))
+    this.state.totalClicks += 1
+    // Coin Mold: now and then a strike drops Gold Coins (only your own strikes, not the anvil's).
+    let coins = 0
+    if (this.toolFx.coinChance > 0 && this.random() < this.toolFx.coinChance) {
+      coins = getCoinDropValue(this.state.totalProduced)
+      this.state.goldCoins += coins
+      this.state.totalGoldCoins += coins
+    }
+    this.checkProgression(now)
+    this.emit(now)
+    return { gain, isCritical, comboCount: this.combo.count, comboMultiplier, coins, jackpot, ringing, resonance, relic }
+  }
+
+  buyProducer = (id: string, mode: BuyMode = this.buyMode): boolean => {
+    const def = PRODUCER_MAP[id]
+    if (!def || !isProducerAvailable(def, this.state)) return false
+    const now = this.now()
+    this.advance(now)
+    const owned = this.state.producers[id] ?? 0
+    const quote = getPurchaseQuote(def, owned, this.state.ingots, mode, this.legacyFx.workerPrice)
+    if (!quote.affordable || quote.quantity <= 0) return false
+    this.state.ingots = Math.max(0, this.state.ingots - quote.cost)
+    this.state.producers = { ...this.state.producers, [id]: owned + quote.quantity }
+    this.recalculate()
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  buyUpgrade = (id: string): boolean => {
+    const def = UPGRADE_MAP[id]
+    if (!def) return false
+    const now = this.now()
+    this.advance(now)
+    if (!canPurchaseUpgrade(def, this.state)) return false
+    this.state.ingots = Math.max(0, this.state.ingots - def.cost)
+    this.state.purchasedUpgrades = [...this.state.purchasedUpgrades, def.id]
+    this.recalculate()
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  collectEvent = (eventId: number): EventOutcome | null => {
+    const now = this.now()
+    const spawned = this.spawned
+    if (!spawned || spawned.id !== eventId || now >= spawned.expiresAt) return null
+    this.advance(now)
+    const def = EVENTS[spawned.kind]
+    let reward = 0
+    if (def.effect) {
+      this.effects = addEffect(this.effects, {
+        kind: def.effect.kind,
+        name: def.name,
+        multiplier: def.effect.multiplier,
+        startedAt: now,
+        endsAt: now + def.effect.durationMs * this.toolFx.events.duration,
+        icon: def.icon,
+      })
+      this.pushToast('event', def.name, def.description, def.icon, now)
+    } else {
+      reward = computeBlessedReward(
+        this.state.productionPerSecond,
+        this.getStrikeValue(now),
+        this.toolFx.events.rewardMultiplier,
+      )
+      this.addIngots(reward)
+      this.pushToast('event', def.name, `+${Math.floor(reward).toLocaleString('en-US')} ingots`, def.icon, now)
+    }
+    this.spawned = null
+    this.nextEventAt = scheduleNextEvent(now, this.random, false, this.toolFx.events.frequency)
+    this.checkProgression(now)
+    this.emit(now)
+    return { kind: spawned.kind, name: def.name, reward, x: spawned.x, y: spawned.y }
+  }
+
+  collectOfflineReward = (): number => {
+    const report = this.pendingOffline
+    if (!report) return 0
+    this.pendingOffline = null
+    this.addIngots(report.gain)
+    const now = this.now()
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return report.gain
+  }
+
+  setBuyMode = (mode: BuyMode): void => {
+    this.buyMode = mode
+    this.emit(this.now())
+  }
+
+  dismissToast = (id: number): void => {
+    this.toasts = this.toasts.filter((t) => t.id !== id)
+    this.emit(this.now())
+  }
+
+  /** Delivers an armory order: costs iron ingots, pays Gold Coins. */
+  deliverOrder = (orderId: number): ArmoryOrder | null => {
+    const now = this.now()
+    this.advance(now)
+    const order = this.state.armory.orders.find((o) => o.id === orderId)
+    if (!order || !canDeliverOrder(order, this.state.ingots, this.state.materials)) return null
+    this.state.ingots = Math.max(0, this.state.ingots - order.cost)
+    if (order.material && order.materialAmount) {
+      const left = Math.max(0, (this.state.materials[order.material] ?? 0) - order.materialAmount)
+      this.state.materials = { ...this.state.materials, [order.material]: left }
+    }
+    const reward = getOrderReward(order.reward, this.state.anvil, this.legacyFx.orderCoins)
+    this.state.goldCoins += reward
+    this.state.totalGoldCoins += reward
+    this.state.armory = completeOrder(this.state.armory, orderId)
+    if (order.rarity === 'legendary') {
+      this.state.records = { ...this.state.records, legendaryOrders: this.state.records.legendaryOrders + 1 }
+      // A legendary customer may leave a relic behind (v0.7).
+      this.findRelic(RELIC_DROPS.legendaryOrder, now)
+    }
+    this.feedArmory(0) // a customer waiting outside comes in
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return order
+  }
+
+  /** Guild Hall (v0.7): one more level of an endless upgrade, paid in Gold Coins. */
+  buyGuild = (id: string): boolean => {
+    const def = GUILD_MAP[id]
+    if (!def) return false
+    const now = this.now()
+    this.advance(now)
+    const discount = this.legacyFx.guildPrice
+    if (!canBuyGuild(this.state, def, discount)) return false
+    const level = getGuildLevel(this.state.guild, id)
+    this.state.goldCoins -= getGuildCost(def, level + 1, discount)
+    this.state.guild = { ...this.state.guild, [id]: level + 1 }
+    this.recalculate()
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** Anvil tab: reforges the anvil one level, paying iron, its material and Gold Coins. */
+  upgradeAnvil = (): boolean => {
+    const now = this.now()
+    this.advance(now)
+    if (!canUpgradeAnvil(this.state)) return false
+    const next = getAnvilLevelCost(this.state.anvil + 1)
+    if (!next) return false
+    this.state.ingots = Math.max(0, this.state.ingots - getAnvilIronCost(this.state))
+    // The merchant's Light Hammer is spent on this level.
+    if (this.state.merchant.anvilDiscount > 0) this.state.merchant = { ...this.state.merchant, anvilDiscount: 0 }
+    if (next.material) {
+      const left = Math.max(0, (this.state.materials[next.material] ?? 0) - next.materialAmount)
+      this.state.materials = { ...this.state.materials, [next.material]: left }
+    }
+    this.state.goldCoins -= next.coins
+    this.state.anvil = next.level
+    this.recalculate()
+    if (next.newForm) {
+      const form = getAnvilForm(next.level)
+      this.pushToast('anvil', form.name, form.description, 'runicAnvil', now)
+    }
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** Gold Mint: turns gold into Gold Coins (`count` coins, or as many as possible). */
+  mintCoins = (count: number | 'all' = 'all'): number => {
+    const now = this.now()
+    this.advance(now)
+    const max = getMintableCoins(this.state.materials)
+    const coins = count === 'all' ? max : Math.min(max, Math.max(0, Math.floor(count)))
+    if (coins <= 0) return 0
+    const { material, perCoin } = BALANCE.mint
+    const left = Math.max(0, (this.state.materials[material] ?? 0) - coins * perCoin)
+    this.state.materials = { ...this.state.materials, [material]: left }
+    this.state.goldCoins += coins
+    this.state.totalGoldCoins += coins
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return coins
+  }
+
+  /** Buys the next level of a tool with Gold Coins. */
+  upgradeTool = (toolId: string): boolean => {
+    const def = TOOL_MAP[toolId]
+    if (!def) return false
+    const now = this.now()
+    this.advance(now)
+    const level = getToolLevel(this.state.tools, toolId)
+    const next = getNextToolLevel(def, level)
+    if (!next || !canAfford(this.state.goldCoins, next.cost)) return false
+    this.state.goldCoins = Math.max(0, this.state.goldCoins - next.cost)
+    this.state.tools = { ...this.state.tools, [toolId]: level + 1 }
+    this.recalculate()
+    if (next.effect.type === 'reputation' && this.state.armory.reputationTarget > 0) {
+      // The Shop Sign works at once: the customer on the way needs less reputation too.
+      this.state.armory = {
+        ...this.state.armory,
+        reputationTarget: getReputationTarget(this.state.productionPerSecond, this.toolFx.reputation),
+      }
+    }
+    // A bigger board (or a closer customer) lets the one waiting outside come in.
+    this.feedArmory(0)
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  // -------------------------------------------------------------------------
+  // Single active tab
+  // -------------------------------------------------------------------------
+
+  /** Another tab took over: stop simulating and never write the save from here. */
+  suspend = (): void => {
+    if (this.suspended) return
+    if (this.timer !== null) this.stop()
+    this.suspended = true
+    this.emit(this.now())
+  }
+
+  /** This tab becomes the active one: pick up whatever the other tab saved, then run. */
+  resume = (): void => {
+    const now = this.now()
+    const stored = loadGame(this.storage).state
+    if (stored && stored.lastSavedAt > this.state.lastSavedAt) {
+      this.adoptState(stored, now)
+    }
+    this.suspended = false
+    this.start()
+    this.emit(now)
+  }
+
+  /** Workshop tools that change the armory: Display Rack (room) and Shop Sign (reputation). */
+  private armoryBonus(): ArmoryBonus {
+    const guild = getGuildEffects(this.state.guild)
+    return {
+      capacity: ARMORY_CAPACITY + this.toolFx.armoryCapacity,
+      reputationFactor: this.toolFx.reputation,
+      customerFactor: guild.customers,
+      rarityLuck: guild.rarity * this.legacyFx.rarity,
+    }
+  }
+
+  /** Combo modifiers: the bellows (tools), and the adamantite anvil's floor (v0.7). */
+  private get comboMods(): ComboModifiers {
+    return this.anvilFx.comboFloor ? { ...this.toolFx.combo, floor: BALANCE.combo.tiers[0].threshold } : this.toolFx.combo
+  }
+
+  /**
+   * A relic, maybe (v0.7): `chance` of one the lineage hasn't found yet. Relics belong to the
+   * lineage, so they survive passing the forge on. Returns its id, or null.
+   */
+  private findRelic(chance: number, now: number): string | null {
+    const relic = rollRelic(this.state.legacy, relicChance(chance, this.state.legacy.relics.length), this.random)
+    if (!relic) return null
+    this.state.legacy = { ...this.state.legacy, relics: [...this.state.legacy.relics, relic.id] }
+    this.recalculate()
+    this.relicFound = { id: relic.id, seq: this.nextId() }
+    this.pushToast('relic', relic.name, describeRelic(relic), relic.icon, now)
+    return relic.id
+  }
+
+  /** Every ingot produced (and each strike's bonus) brings customers closer. */
+  private feedArmory(amount: number): void {
+    const before = this.state.armory
+    const now = this.now()
+    const after = gainReputation(
+      before,
+      amount,
+      this.state.totalProduced,
+      this.state.productionPerSecond,
+      now,
+      this.random,
+      this.materialRates,
+      this.armoryBonus(),
+    )
+    if (after === before) return
+    this.state.armory = after
+    if (after.orders.length > before.orders.length) {
+      const known = new Set(before.orders.map((o) => o.id))
+      for (const o of after.orders) {
+        if (known.has(o.id)) continue
+        const client = ORDER_CLIENT_MAP[o.clientId]?.name ?? 'A customer'
+        const reward = getOrderReward(o.reward, this.state.anvil, this.legacyFx.orderCoins)
+        // Rare and better say so in the title: "Legendary Kite Shield".
+        const rarity = o.rarity && o.rarity !== 'common' && o.rarity !== 'uncommon' ? ORDER_RARITY_MAP[o.rarity] : null
+        const title = rarity ? `${rarity.name} ${o.itemName}` : o.itemName
+        this.pushToast('order', title, `${client} will pay ${reward} Gold Coins.`, o.icon, now, o.rarity)
+      }
+    }
+  }
+
+  /** Wipes the save and restarts from zero. */
+  reset = (): void => {
+    const now = this.now()
+    clearSave(this.storage)
+    this.state = withDerivedValues(createInitialState(now))
+    this.combo = EMPTY_COMBO
+    this.effects = []
+    this.spawned = null
+    this.toasts = []
+    this.pendingOffline = null
+    this.buyMode = 1
+    this.milestonesReached = getReachedMilestones(0).length
+    this.creditedUntil = now
+    this.toolFx = getToolEffects({})
+    this.materialRates = {}
+    this.anvilFx = getAnvilEffects(0)
+    this.legacyFx = getLegacyBoosts(this.state.legacy)
+    this.legacyRevealed = false
+    this.autoStrikeProgress = 0
+    this.nextEventAt = scheduleNextEvent(now, this.random, true)
+    this.save(now, 'force')
+    this.emit(now)
+  }
+
+  // -------------------------------------------------------------------------
+  // Legacy (v0.5): passing the forge on, Old Masters
+  // -------------------------------------------------------------------------
+
+  /**
+   * Passes the forge on to an heir. The run starts over (ingots, workers, upgrades, tools,
+   * anvil, materials, armory, Gold Coins); Embers, Old Masters, achievements and lifetime
+   * stats stay. Returns the Embers earned (0 if not possible yet).
+   */
+  retire = (): number => {
+    const now = this.now()
+    this.advance(now)
+    if (this.pendingOffline) {
+      // An uncollected offline reward still counts towards the Embers.
+      this.addIngots(this.pendingOffline.gain)
+      this.pendingOffline = null
+    }
+    if (!canRetire(this.state)) return 0
+    const old = this.state
+    const gained = getPendingEmbers(old)
+    const runProduced = getRunProduced(old)
+    const legacy: LegacyState = {
+      ...old.legacy,
+      embers: old.legacy.embers + gained,
+      totalEmbers: old.legacy.totalEmbers + gained,
+      pastProduced: old.legacy.pastProduced + runProduced,
+      retirements: old.legacy.retirements + 1,
+      bestRun: Math.max(old.legacy.bestRun, runProduced),
+      runStartedAt: now,
+    }
+    const purse = getLegacyBoosts(legacy).startIngots
+    this.state = withDerivedValues({
+      ...createInitialState(now),
+      // The heir's purse counts as produced (the forge's history), never towards Embers.
+      ingots: purse,
+      totalProduced: purse,
+      totalClicks: old.totalClicks,
+      unlockedAchievements: old.unlockedAchievements,
+      totalGoldCoins: old.totalGoldCoins,
+      legacy: { ...legacy, inherited: purse },
+      records: old.records,
+    })
+    this.combo = EMPTY_COMBO
+    this.effects = []
+    this.spawned = null
+    this.milestonesReached = getReachedMilestones(this.state.totalProduced).length
+    this.autoStrikeProgress = 0
+    this.recalculate()
+    this.nextEventAt = scheduleNextEvent(now, this.random, true, this.toolFx.events.frequency)
+    const generation = legacy.retirements + 1
+    this.toasts = []
+    this.checkProgression(now)
+    // Last, so a burst of achievement toasts can't push it out.
+    this.pushToast(
+      'legacy',
+      `Generation ${generation}`,
+      `Your heir takes over the forge with ${gained.toLocaleString('en-US')} new Embers.`,
+      'ember',
+      now,
+    )
+    this.save(now, 'force')
+    this.emit(now)
+    return gained
+  }
+
+  /** Legacy tab: spends Embers on the next level of an Old Master. */
+  buyMaster = (id: string): boolean => {
+    const def = MASTER_MAP[id]
+    if (!def) return false
+    const now = this.now()
+    this.advance(now)
+    const legacy = this.state.legacy
+    if (!canBuyMaster(legacy, def)) return false
+    const level = getMasterLevel(legacy, id) + 1
+    this.state.legacy = {
+      ...legacy,
+      embers: legacy.embers - getMasterCost(def, level),
+      masters: { ...legacy.masters, [id]: level },
+    }
+    this.recalculate()
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /**
+   * Persists the game in this browser, then queues the cloud copy (throttled unless forced).
+   * Returns false, and keeps the previous save, if anything is invalid.
+   */
+  save = (now: number = this.now(), cloud: 'throttled' | 'force' = 'throttled'): boolean => {
+    if (this.suspended) return false
+    const stamp = Math.min(now, this.creditedUntil)
+    const json = serializeState(this.persistableState(), stamp)
+    this.lastAutosaveAt = now
+    if (json === null) {
+      this.saveStatus = { ...this.saveStatus, ok: false, error: 'State failed validation; previous save kept.' }
+      console.warn('[FORGEMASTER] Save skipped: state failed validation.')
+      return false
+    }
+    const result = writeSaveJson(this.storage, json)
+    this.saveStatus = {
+      ...this.saveStatus,
+      ok: result.ok,
+      error: result.error,
+      lastSavedAt: result.ok ? stamp : this.saveStatus.lastSavedAt,
+    }
+    if (result.ok) this.state.lastSavedAt = stamp
+    else console.warn('[FORGEMASTER] Save skipped:', result.error)
+    this.cloud?.request(json, stamp, cloud === 'force')
+    return result.ok
+  }
+
+  /** Manual "Save now". */
+  saveNow = (): boolean => {
+    const now = this.now()
+    this.advance(now)
+    const ok = this.save(now, 'force')
+    this.emit(now)
+    return ok
+  }
+
+  /** Balances valid as of creditedUntil, including an offline reward not collected yet. */
+  private persistableState(): GameState {
+    const pending = this.pendingOffline
+    return pending
+      ? {
+          ...this.state,
+          ingots: this.state.ingots + pending.gain,
+          totalProduced: this.state.totalProduced + pending.gain,
+        }
+      : this.state
+  }
+
+  // -------------------------------------------------------------------------
+  // Cloud save, export and import
+  // -------------------------------------------------------------------------
+
+  /**
+   * Connects the cloud copy. If the cloud holds a newer save than the one this browser
+   * started with, the game switches to it. Never overwrites a cloud save it could not read.
+   */
+  attachRemote = async (store: RemoteSaveStore): Promise<void> => {
+    if (this.cloud || this.cloudConnecting) return
+    this.cloudConnecting = true
+    this.setCloudStatus({ state: 'connecting', lastSyncedAt: null })
+    let remoteJson: string | null
+    try {
+      remoteJson = await withTimeout(store.load(), CLOUD_TIMEOUT_MS, 'timeout')
+    } catch {
+      this.cloudConnecting = false
+      this.setCloudStatus({
+        state: 'error',
+        lastSyncedAt: null,
+        message: 'Could not reach your cloud save. Your progress is still saved in this browser.',
+      })
+      return
+    }
+    const parsed = remoteJson === null ? null : parseSave(remoteJson)
+    if (parsed && !parsed.state) {
+      this.cloudConnecting = false
+      this.setCloudStatus({
+        state: 'error',
+        lastSyncedAt: null,
+        message: `The save in your account could not be read (${parsed.error}). It was left untouched.`,
+      })
+      return
+    }
+    const remote = parsed?.state ?? null
+    const now = this.now()
+    const ready: CloudStatus = { state: 'ready', lastSyncedAt: remote?.lastSavedAt ?? null }
+    this.cloud = new CloudSync(store, this.now, ready, (status) => this.setCloudStatus(status))
+    this.cloudConnecting = false
+    this.saveStatus = { ...this.saveStatus, cloud: ready }
+    // Newest save wins. Compared with what this browser had at startup, so a few clicks made
+    // while the cloud was answering can never overwrite a more advanced forge from another device.
+    if (remote && remote.lastSavedAt > this.localBaselineAt) {
+      this.adoptState(remote, now)
+      this.pushToast('info', 'Cloud save loaded', 'Your forge was restored from your Claude account.', 'iron', now)
+    }
+    this.save(now, 'force')
+    this.emit(now)
+  }
+
+  /** A save code for the current game (copy/paste or file). */
+  exportSave = (): { code: string; json: string } | null => {
+    const now = this.now()
+    this.advance(now)
+    const json = serializeState(this.persistableState(), Math.min(now, this.creditedUntil))
+    return json === null ? null : { code: encodeSaveCode(json), json }
+  }
+
+  /** Checks a pasted code or file without changing anything. */
+  previewImport = (text: string): ImportPreview => {
+    const { state, error } = decodeSaveText(text)
+    if (state) return { ok: true, state }
+    if (error === 'empty') return { ok: false, error: 'Paste a save code first.' }
+    if (error?.startsWith('save is from a newer version')) {
+      return { ok: false, error: 'This save comes from a newer version of the game.' }
+    }
+    return { ok: false, error: "This isn't a valid FORGEMASTER save. Nothing was changed." }
+  }
+
+  /** Replaces the current game with an imported save (offline progress since that save applies). */
+  importSave = (state: GameState): void => {
+    const now = this.now()
+    this.adoptState(state, now)
+    this.pushToast('info', 'Save loaded', 'Your forge was restored from the save code.', 'iron', now)
+    this.save(now, 'force')
+    this.emit(now)
+  }
+
+  private adoptState(state: GameState, now: number): void {
+    this.state = withDerivedValues({
+      ...state,
+      producers: { ...state.producers },
+      tools: { ...state.tools },
+      armory: { ...state.armory, orders: [...state.armory.orders] },
+      materials: { ...state.materials },
+      legacy: { ...state.legacy, masters: { ...state.legacy.masters } },
+      records: { ...state.records },
+      merchant: { ...state.merchant, offer: state.merchant.offer ? [...state.merchant.offer] : null },
+    })
+    this.toolFx = getToolEffects(this.state.tools)
+    this.materialRates = getMaterialRates(this.state)
+    this.anvilFx = getAnvilEffects(this.state.anvil)
+    this.legacyFx = getLegacyBoosts(this.state.legacy)
+    this.legacyRevealed = isLegacyRevealed(this.state)
+    this.seedRecord()
+    this.combo = EMPTY_COMBO
+    this.effects = []
+    this.spawned = null
+    this.pendingOffline = null
+    this.milestonesReached = getReachedMilestones(this.state.totalProduced).length
+    this.creditedUntil = now
+    this.registerAway((now - state.lastSavedAt) / 1000)
+    this.checkProgression(now)
+    this.feedArmory(0)
+  }
+
+  private setCloudStatus(cloud: CloudStatus): void {
+    this.saveStatus = { ...this.saveStatus, cloud }
+    this.emit(this.now())
+  }
+
+  // -------------------------------------------------------------------------
+  // Page visibility
+  // -------------------------------------------------------------------------
+
+  private handleVisibilityChange = (): void => {
+    const now = this.now()
+    if (document.visibilityState === 'hidden') {
+      if (this.hiddenSince !== null) return
+      this.advance(now)
+      this.hiddenSince = now
+      this.save(now, 'force')
+    } else if (this.hiddenSince !== null) {
+      // Time spent hidden goes through advance(): short gaps at full rate,
+      // long ones with offline rules (50%, capped, reward modal).
+      this.hiddenSince = null
+      this.advance(now)
+      this.updateTimers(now)
+      this.checkProgression(now)
+      this.emit(now)
+    }
+  }
+
+  private handlePageHide = (): void => {
+    if (this.hiddenSince === null) this.advance(this.now())
+    this.save(this.now(), 'force')
+  }
+
+  // -------------------------------------------------------------------------
+  // Helpers
+  // -------------------------------------------------------------------------
+
+  /**
+   * `reputation`: whether these ingots also bring customers. Production by workers (live,
+   * offline, events) does; strikes don't, they add their own fixed bonus instead, so heavy
+   * clicking can't flood the armory.
+   */
+  private addIngots(amount: number, reputation = true): void {
+    if (!(amount > 0) || !Number.isFinite(amount)) return
+    this.state.ingots += amount
+    this.state.totalProduced += amount
+    if (reputation) this.feedArmory(amount)
+  }
+
+  private recalculate(): void {
+    this.state = withDerivedValues(this.state)
+    this.toolFx = getToolEffects(this.state.tools)
+    this.materialRates = getMaterialRates(this.state)
+    this.anvilFx = getAnvilEffects(this.state.anvil)
+    this.legacyFx = getLegacyBoosts(this.state.legacy)
+    this.checkRecord()
+  }
+
+  // -------------------------------------------------------------------------
+  // v0.6: production records and the wandering merchant
+  // -------------------------------------------------------------------------
+
+  /** Production reached a new step (1, 2.5, 5, 10… per second, over every generation): stamp it. */
+  private checkRecord(): void {
+    const step = getRecordStep(this.state.productionPerSecond)
+    if (step <= this.state.records.bestStep) return
+    this.state.records = { ...this.state.records, bestStep: step }
+    this.recordEvent = { id: this.nextId(), step, major: isMajorRecord(step) }
+  }
+
+  /** On load: the production you already have is not a new record. */
+  private seedRecord(): void {
+    const step = getRecordStep(this.state.productionPerSecond)
+    if (step > this.state.records.bestStep) this.state.records = { ...this.state.records, bestStep: step }
+  }
+
+  /** The merchant's next visit comes closer while the forge is open (never offline). */
+  private merchantClock(now: number, seconds: number): void {
+    const merchant = this.state.merchant
+    if (merchant.offer) return
+    const left = merchant.nextVisitIn - seconds
+    if (left > 0) {
+      this.state.merchant = { ...merchant, nextVisitIn: left }
+      return
+    }
+    this.merchantArrives(now)
+  }
+
+  private merchantArrives(now: number): void {
+    if (this.state.merchant.offer) return
+    const offer = drawOffer(this.random, this.state, this.materialRates)
+    if (!offer.length) return
+    this.state.merchant = { ...this.state.merchant, offer, nextVisitIn: MERCHANT.visitEverySeconds }
+    this.pushToast('merchant', 'A wandering merchant', 'He lays three scrolls on your workbench. Take one.', 'scroll', now)
+  }
+
+  /** Takes one of the merchant's scrolls; the other two leave with him. */
+  chooseScroll = (id: string): { name: string; text: string; won?: boolean } | null => {
+    const now = this.now()
+    this.advance(now)
+    const offer = this.state.merchant.offer
+    const def = SCROLL_MAP[id]
+    if (!offer || !offer.includes(id) || !def) return null
+    const e = def.effect
+    let text = describeScroll(def, this.state, this.materialRates)
+    let won: boolean | undefined
+    const timed = (kind: ActiveEffect['kind'], multiplier: number, seconds: number, name = def.name) => {
+      this.effects = addEffect(this.effects, {
+        kind,
+        name,
+        multiplier,
+        startedAt: now,
+        endsAt: now + seconds * 1000,
+        icon: def.icon,
+      })
+    }
+    let merchant = { ...this.state.merchant, offer: null, nextVisitIn: MERCHANT.visitEverySeconds }
+    switch (e.type) {
+      case 'productionFrenzy':
+        timed('productionFrenzy', e.multiplier, e.seconds)
+        break
+      case 'clickFrenzy':
+        timed('clickFrenzy', e.multiplier, e.seconds)
+        break
+      case 'comboLock':
+        timed('comboLock', 1, e.seconds)
+        this.combo = { count: BALANCE.combo.maxCount, lastClickAt: now }
+        break
+      case 'luck':
+        timed('luck', e.multiplier, e.seconds)
+        break
+      case 'ingots':
+        this.addIngots(scrollIngots(this.state, e.minutes))
+        break
+      case 'coins': {
+        const coins = scrollCoins(this.state, e.customers)
+        this.state.goldCoins += coins
+        this.state.totalGoldCoins += coins
+        break
+      }
+      case 'material': {
+        const m = scrollMaterial(this.state, this.materialRates, e.minutes)
+        if (m) this.state.materials = { ...this.state.materials, [m.id]: (this.state.materials[m.id] ?? 0) + m.amount }
+        break
+      }
+      case 'workers': {
+        const w = scrollWorkers(this.state, e.minutes)
+        if (w) this.state.producers = { ...this.state.producers, [w.def.id]: (this.state.producers[w.def.id] ?? 0) + w.count }
+        break
+      }
+      case 'anvilDiscount':
+        merchant = { ...merchant, anvilDiscount: e.share }
+        break
+      case 'blessing':
+        merchant = { ...merchant, blessings: merchant.blessings + 1 }
+        break
+      case 'wager':
+        won = this.random() < e.odds
+        if (won) timed('productionFrenzy', e.multiplier, e.seconds)
+        text = won
+          ? `Heads! Production ×${e.multiplier} for ${e.seconds} s.`
+          : 'Tails. The merchant shrugs and pockets the coin.'
+        break
+    }
+    this.state.merchant = merchant
+    this.state.records = { ...this.state.records, scrolls: this.state.records.scrolls + 1 }
+    this.recalculate()
+    this.pushToast('merchant', def.name, text, def.icon, now)
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return { name: def.name, text, won }
+  }
+
+  private getEffectiveProduction(now: number): number {
+    return this.state.productionPerSecond * getTemporaryMultiplier(this.effects, 'productionFrenzy', now)
+  }
+
+  private getStrikeValue(now: number): number {
+    return computeClickGain({
+      clickPower: this.state.clickPower,
+      productionPerSecond: this.state.productionPerSecond,
+      productionShare: this.getShare(),
+      comboMultiplier: getComboMultiplier(getComboCount(this.combo, now, this.comboMods), this.comboMods),
+      temporaryMultiplier: getTemporaryMultiplier(this.effects, 'clickFrenzy', now),
+    })
+  }
+
+  private pushToast(kind: ToastKind, title: string, text: string, icon: string, now: number, rarity?: OrderRarity): void {
+    const toast: Toast = { id: this.nextId(), kind, title, text, icon, createdAt: now }
+    if (rarity) toast.rarity = rarity
+    const toasts = [...this.toasts, toast]
+    // At most four at once. The big moments (a Starfall, a relic, passing the forge on) stay;
+    // the oldest of the others make room first.
+    while (toasts.length > 4) {
+      const drop = toasts.findIndex((t) => t.kind !== 'jackpot' && t.kind !== 'relic' && t.kind !== 'legacy')
+      toasts.splice(drop === -1 ? 0 : drop, 1)
+    }
+    this.toasts = toasts
+  }
+
+  /** A notice from the interface itself (e.g. why vibration can't work here). */
+  notify = (title: string, text: string, icon = 'iron'): void => {
+    const now = this.now()
+    this.pushToast('info', title, text, icon, now)
+    this.emit(now)
+  }
+
+  private nextId(): number {
+    return this.idCounter++
+  }
+
+  private buildSnapshot(now: number): GameSnapshot {
+    return {
+      now,
+      state: {
+        ...this.state,
+        producers: { ...this.state.producers },
+        purchasedUpgrades: [...this.state.purchasedUpgrades],
+        unlockedAchievements: [...this.state.unlockedAchievements],
+        tools: { ...this.state.tools },
+        armory: { ...this.state.armory, orders: [...this.state.armory.orders] },
+        materials: { ...this.state.materials },
+        legacy: { ...this.state.legacy, masters: { ...this.state.legacy.masters } },
+        records: { ...this.state.records },
+        merchant: { ...this.state.merchant },
+      },
+      buyMode: this.buyMode,
+      combo: getComboView(this.combo, now, this.comboMods),
+      effects: this.effects,
+      spawnedEvent: this.spawned,
+      toasts: this.toasts,
+      offlineReport: this.pendingOffline,
+      effectiveProduction: this.getEffectiveProduction(now),
+      strikeValue: this.getStrikeValue(now),
+      productionShare: this.getShare(),
+      saveStatus: this.saveStatus,
+      loadIssues: this.loadResult.issues,
+      toolEffects: this.toolFx,
+      materialRates: this.materialRates,
+      anvil: {
+        ...this.anvilFx,
+        autoStrikes: this.autoStrikes,
+        autoIncome: this.anvilFx.autoPerSecond * this.getAutoStrikeValue(now),
+        streak: this.streak,
+        charge: this.anvilFx.resonanceStrikes > 0 ? this.charge / this.anvilFx.resonanceStrikes : 0,
+      },
+      guild: {
+        open: isGuildOpen(this.state),
+        workshop: getWorkshopProgress(this.state.tools),
+        effects: getGuildEffects(this.state.guild),
+        discount: this.legacyFx.guildPrice,
+      },
+      relicFound: this.relicFound,
+      record: this.recordEvent,
+      merchant: {
+        offer:
+          this.state.merchant.offer?.map((id) => {
+            const def = SCROLL_MAP[id]
+            return {
+              id,
+              name: def.name,
+              rarity: def.rarity,
+              icon: def.icon,
+              text: describeScroll(def, this.state, this.materialRates),
+            }
+          }) ?? null,
+        nextVisitIn: this.state.merchant.nextVisitIn,
+      },
+      legacy: {
+        revealed: isLegacyRevealed(this.state),
+        pending: getPendingEmbers(this.state),
+        canRetire: canRetire(this.state),
+        runProduced: getRunProduced(this.state),
+        nextEmberAt: getNextEmberAt(this.state),
+        generation: this.state.legacy.retirements + 1,
+        boosts: this.legacyFx,
+      },
+      armory: {
+        unlocked: isArmoryUnlocked(this.state.totalProduced),
+        capacity: this.armoryBonus().capacity ?? ARMORY_CAPACITY,
+        progress: getReputationProgress(this.state.armory),
+        customerWaiting:
+          this.state.armory.orders.length >= (this.armoryBonus().capacity ?? ARMORY_CAPACITY) &&
+          getReputationProgress(this.state.armory) >= 1,
+      },
+      active: !this.suspended,
+    }
+  }
+
+  private emit(now: number): void {
+    this.snapshot = this.buildSnapshot(now)
+    for (const l of this.listeners) l()
+  }
+
+  /** Live state, exposed for tests and debugging. Do not mutate. */
+  get debugState(): Readonly<GameState> {
+    return this.state
+  }
+}

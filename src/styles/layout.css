@@ -1,0 +1,183 @@
+/*
+  Desktop: fixed viewport, three columns, upgrades along the bottom.
+
+  ┌──────────────────────── header ────────────────────────┐
+  │ materials   │          forge (anvil)        │ workshop  │
+  │ achievements│                               │ producers │
+  ├────────────────────── upgrades ─────────────────────────┤
+*/
+
+.app {
+  height: 100vh;
+  height: 100dvh;
+  max-width: 1720px;
+  margin: 0 auto;
+  padding: var(--gap);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--gap);
+}
+
+.app > * {
+  min-width: 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr) 400px;
+  gap: var(--gap);
+  min-height: 0;
+}
+
+.column--left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.producers {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.producer-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-bronze) transparent;
+}
+
+.forge {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Header counters change ten times a second: same-width digits, and room reserved up to 999,999,
+   so what sits beside them never shifts. Past a million they keep four figures (formatSteadyNumber). */
+.balance__value,
+.coins__value,
+.stat dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.balance__value {
+  min-width: 7.2ch;
+}
+
+@media (max-width: 1280px) {
+  .columns {
+    grid-template-columns: 250px minmax(0, 1fr) 350px;
+  }
+}
+
+/* Short desktop windows (e.g. 1366×768 laptops): tighten the side panels. */
+@media (max-height: 820px) and (min-width: 1001px) {
+  .panel__head {
+    padding: 7px 16px 6px;
+  }
+  .panel__title {
+    font-size: 21px;
+  }
+  .material {
+    padding: 2px 8px;
+  }
+  .material .progress {
+    display: none;
+  }
+  .slot--small {
+    width: 34px;
+    height: 34px;
+  }
+  .slot--small svg {
+    width: 28px;
+    height: 28px;
+  }
+  .achievement-grid {
+    padding: 8px 10px 10px;
+    gap: 6px;
+  }
+  .achievement__name {
+    display: none;
+  }
+  .medal {
+    width: 48px;
+    height: 48px;
+  }
+  .upgrade-row {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .upgrade__desc {
+    display: none;
+  }
+  .producer__desc {
+    -webkit-line-clamp: 1;
+  }
+}
+
+/* Tablet and phone: one column, the page scrolls. */
+@media (max-width: 1000px) {
+  .app {
+    height: auto;
+    min-height: 100vh;
+    grid-template-rows: auto auto auto;
+  }
+
+  /* Flatten the columns so every panel can be ordered for play on a small screen:
+     forge, workshop, upgrades, then materials and achievements. */
+  .columns {
+    display: contents;
+  }
+
+  .columns > * {
+    min-width: 0;
+  }
+
+  .header {
+    order: 0;
+  }
+
+  .forge {
+    order: 1;
+    min-height: 520px;
+  }
+
+  .producers {
+    order: 2;
+  }
+
+  .upgrades {
+    order: 3;
+  }
+
+  .column--left {
+    order: 4;
+    overflow: visible;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .producer-list,
+  .side-panel__body {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .column--left {
+    grid-template-columns: 1fr;
+  }
+
+  .forge {
+    min-height: 440px;
+  }
+}

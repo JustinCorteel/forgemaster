@@ -1,0 +1,1011 @@
+"""End-to-end gameplay checks in headless Chromium against a running build.
+
+Usage:
+  pip install playwright && playwright install chromium
+  npm run dev            # in another terminal
+  python scripts/e2e_check.py http://localhost:5173/
+
+Optional: CHROME_PATH=/path/to/chrome to use an installed browser.
+Screenshots are written to ./qa-output/.
+"""
+import json, os, sys, time
+from playwright.sync_api import sync_playwright
+
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5173/"
+DEV = "5173" in URL  # the dev build exposes window.__forgemaster
+results = []
+OUT = "qa-output"
+os.makedirs(OUT, exist_ok=True)
+
+
+def check(name, cond, detail=""):
+    results.append((name, bool(cond), detail))
+    print(("PASS " if cond else "FAIL ") + name + (f"  [{detail}]" if detail else ""))
+
+
+def num(text):
+    t = text.replace(",", "").strip()
+    mult = 1
+    for word, m in (("million", 1e6), ("billion", 1e9)):
+        if word in t:
+            t, mult = t.replace(word, "").strip(), m
+    return float(t) * mult
+
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or None)
+    ctx = b.new_context(viewport={"width": 1600, "height": 920})
+    page = ctx.new_page()
+    errors = []
+    page.on("console", lambda m: errors.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") else None)
+    page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+    page.goto(URL)  # fresh browser context: empty LocalStorage
+    page.wait_for_timeout(500)
+
+    ingots = lambda: num(page.locator("[data-testid=ingots]").get_attribute("data-value"))
+    anvil = page.locator(".anvil-button")
+    box = anvil.bounding_box()
+
+    def click_anvil(n, delay=30):
+        for _ in range(n):
+            page.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.45)
+            page.wait_for_timeout(delay)
+
+    def wait_combo_out(limit_ms=60000):
+        """Wait until the combo has drained to 0, so the header shows the bare strike."""
+        waited = 0
+        while page.locator(".combo__count strong").inner_text() != "0" and waited < limit_ms:
+            page.wait_for_timeout(250)
+            waited += 250
+
+    # --- fresh start
+    check("starts at 0 ingots", ingots() == 0)
+    check("apprentice disabled when unaffordable", page.locator("[data-testid=buy-apprentice]").is_disabled())
+    check("Striker comes before the Apprentice",
+          page.locator(".producer-list > li").first.get_attribute("data-testid") == "producer-striker")
+    check("later workers stay hidden at the start",
+          page.locator("[data-testid=producer-blacksmith]").count() == 0 and page.locator("[data-testid=producer-teaser]").count() == 1)
+    materials = page.locator(".materials .material__name").all_inner_texts()
+    check("no Coal: Iron leads straight to Copper", "Coal" not in materials and materials[1] == "Copper", str(materials[:3]))
+
+    # --- clicking
+    click_anvil(15)
+    check("15 clicks give 15 ingots", ingots() == 15, page.locator("[data-testid=ingots]").get_attribute("data-value"))
+    check("first-strike achievement unlocked", page.locator(".achievements .panel__count").inner_text().startswith("1 of "))
+
+    # --- buying
+    page.locator("[data-testid=buy-apprentice]").click()
+    page.wait_for_timeout(150)
+    check("purchase deducts 15", ingots() == 0)
+    card = page.locator("[data-testid=producer-apprentice]")
+    check("owned count is 1", card.locator(".producer__owned").inner_text() == "1")
+    check("next apprentice costs 18", "18" in card.locator(".price").inner_text(), card.locator(".price").inner_text())
+    check("production shows 0.04/s", page.locator("[data-testid=per-second]").get_attribute("data-value") == "0.04",
+          page.locator("[data-testid=per-second]").get_attribute("data-value"))
+
+    # --- ambient music: starts with the first strike, has its own toggle, remembered
+    if DEV:
+        page.wait_for_timeout(600)
+        music = page.evaluate("(() => { const s = window.__forgemasterSound; return { on: !!s.music, ctx: s.ctx && s.ctx.state } })()")
+        check("music starts after the first strike", music["on"] and music["ctx"] in ("running", "suspended"), str(music))
+    music_btn = page.locator("[data-testid=toggle-music]")
+    check("music toggle shown, on by default", music_btn.get_attribute("aria-pressed") == "true")
+    music_btn.click()
+    page.wait_for_timeout(150)
+    settings = page.evaluate("JSON.parse(localStorage.getItem('forgemaster.settings') || '{}')")
+    check("music off is remembered, sound stays on", settings.get("music") is False and settings.get("sound") is True, str(settings))
+    if DEV:
+        check("music player stopped", page.evaluate("!window.__forgemasterSound.music"))
+    music_btn.click()
+    page.wait_for_timeout(150)
+    check("music back on", music_btn.get_attribute("aria-pressed") == "true")
+
+    # --- v0.6.1: the speaker button mutes the effects only, the music plays on
+    sound_btn = page.locator("[data-testid=toggle-sound]")
+    sound_btn.click()
+    page.wait_for_timeout(300)
+    settings = page.evaluate("JSON.parse(localStorage.getItem('forgemaster.settings') || '{}')")
+    check("effects off is remembered, music stays on", settings.get("sound") is False and settings.get("music") is True, str(settings))
+    if DEV:
+        page.evaluate("window.__forgemasterSound.strike(1, 1)")
+        page.wait_for_timeout(2200)
+        fx = page.evaluate("""(() => { const s = window.__forgemasterSound;
+          return { music: !!s.music, ctx: s.ctx && s.ctx.state, sfx: s.sfx && s.sfx.gain.value, voices: s.voices.length } })()""")
+        check("effects muted: the music keeps playing", fx["music"] and fx["ctx"] == "running", str(fx))
+        check("effects muted: strikes are silent", fx["sfx"] < 0.001 and fx["voices"] == 0, str(fx))
+        music_btn.click()
+        page.wait_for_timeout(2200)
+        check("effects and music both off: the audio sleeps", page.evaluate("window.__forgemasterSound.ctx.state") == "suspended")
+        music_btn.click()
+        page.wait_for_timeout(300)
+        check("music alone wakes the audio", page.evaluate("window.__forgemasterSound.ctx.state") == "running"
+              and page.evaluate("!!window.__forgemasterSound.music"))
+    sound_btn.click()
+    page.wait_for_timeout(300)
+    if DEV:
+        # Chrome only updates a bus while something plays through it: play a strike, then read.
+        page.evaluate("window.__forgemasterSound.strike(1, 1)")
+        gain = 0
+        for _ in range(10):
+            gain = page.evaluate("window.__forgemasterSound.sfx.gain.value")
+            if gain > 0.3:
+                break
+            page.wait_for_timeout(100)
+        check("effects back on", gain > 0.3, f"gain {gain}, context {page.evaluate('window.__forgemasterSound.ctx.state')}")
+    check("both back on", sound_btn.get_attribute("aria-pressed") == "true" and music_btn.get_attribute("aria-pressed") == "true")
+
+    # --- v0.5.1: spamming the forge stays light on the audio side (no crackle on phones)
+    if DEV:
+        sfx = page.evaluate("(() => { const s = window.__forgemasterSound; return { samples: s.samples && s.samples.length, touch: s.touch } })()")
+        check("strike samples are rendered once (cold, warm, hot)", sfx["samples"] == 3, str(sfx))
+        # 30 hits in the same instant: the worst possible spam.
+        voices = page.evaluate("(() => { const s = window.__forgemasterSound; for (let i = 0; i < 30; i++) s.strike(1.5, 1); return s.voices.length })()")
+        check("spamming keeps at most 8 strikes ringing on desktop", voices == 8, str(voices))
+        cm = b.new_context(viewport={"width": 412, "height": 860}, is_mobile=True, has_touch=True)
+        pm = cm.new_page()
+        pm.goto(URL)
+        pm.wait_for_timeout(700)
+        ma = pm.locator(".anvil-button")
+        for _ in range(5):
+            ma.tap()
+        pm.wait_for_timeout(400)
+        mob = pm.evaluate("""(() => { const s = window.__forgemasterSound;
+          for (let i = 0; i < 30; i++) s.strike(1.5, 1);
+          return { touch: s.touch, voices: s.voices.length, samples: s.samples && s.samples.length } })()""")
+        check("phones get the light audio setup", mob["touch"] is True and mob["samples"] == 3, str(mob))
+        check("spamming keeps at most 4 strikes ringing on a phone", mob["voices"] == 4, str(mob))
+        cm.close()
+
+    # --- keyboard strike
+    anvil.focus()
+    page.keyboard.press("Enter")
+    page.keyboard.press(" ")
+    page.wait_for_timeout(100)
+    clicks = page.evaluate("window.__forgemaster && window.__forgemaster.debugState.totalClicks") if DEV else None
+    if DEV:
+        check("Enter and Space each strike once", clicks == 17, str(clicks))
+
+    # --- upgrade reveal and purchase (combo off: pause > 2 s between bursts)
+    page.wait_for_timeout(2600)
+    check("Steel Hammer not revealed yet", page.locator("[data-testid=upgrade-steel_hammer]").count() == 0)
+    click_anvil(170, 20)
+    page.wait_for_timeout(150)
+    check("Steel Hammer revealed", page.locator("[data-testid=upgrade-steel_hammer]").count() == 1)
+    check("blacksmith appears as production grows", page.locator("[data-testid=producer-blacksmith]").count() == 1)
+    while ingots() < 400:
+        click_anvil(20, 20)
+    page.wait_for_timeout(200)
+    page.locator("[data-testid=buy-upgrade-steel_hammer]").click()
+    wait_combo_out()
+    check("Steel Hammer owned", page.locator("[data-testid=upgrade-steel_hammer] .upgrade__owned").count() == 1)
+    check("click power now 2", page.locator("[data-testid=click-power]").inner_text() == "2",
+          page.locator("[data-testid=click-power]").inner_text())
+    check("cannot buy Steel Hammer twice", page.locator("[data-testid=buy-upgrade-steel_hammer]").count() == 0)
+    before = ingots()
+    page.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.45)
+    page.wait_for_timeout(120)
+    check("a strike now yields 2", abs(ingots() - before - 2) <= 1, f"{before} -> {ingots()}")
+    while ingots() < 10:
+        click_anvil(5, 20)
+    page.locator("[data-testid=buy-striker]").click()
+    wait_combo_out()
+    page.wait_for_timeout(150)
+    check("a Striker adds to every strike", page.locator("[data-testid=click-power]").inner_text() == "2.05",
+          page.locator("[data-testid=click-power]").inner_text())
+
+    # --- combo: 50 fast clicks reach +50%
+    click_anvil(50, 20)
+    check("combo reaches White heat", "White heat" in page.locator(".combo__hint").inner_text(),
+          page.locator(".combo__hint").inner_text())
+    page.wait_for_timeout(2500)
+    check("combo starts draining after 2 s", page.locator(".combo--draining").count() == 1)
+
+    # --- x10 / MAX
+    page.locator("[data-testid=mode-10]").click()
+    btn10 = page.locator("[data-testid=buy-apprentice]")
+    check("x10 label", btn10.inner_text() == "Buy 10")
+    page.locator("[data-testid=mode-max]").click()
+    max_label = page.locator("[data-testid=buy-apprentice]").inner_text()
+    owned_before = int(card.locator(".producer__owned").inner_text())
+    bank_before = ingots()
+    page.locator("[data-testid=buy-apprentice]").click()
+    page.wait_for_timeout(150)
+    owned_after = int(card.locator(".producer__owned").inner_text())
+    expected = int(max_label.split()[-1]) if max_label.split()[-1].isdigit() else 0
+    check("MAX buys the advertised quantity", owned_after - owned_before == expected, f"{max_label}: {owned_before}->{owned_after}")
+    check("MAX leaves less than the next price", ingots() < 15 * 1.15 ** owned_after, f"bank {bank_before} -> {ingots()}")
+    page.locator("[data-testid=mode-1]").click()
+
+    # --- save and reload
+    saved = page.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
+    check("save written after purchase", saved and saved["producers"].get("apprentice") == owned_after, json.dumps(saved)[:120])
+    page.reload()
+    page.wait_for_timeout(500)
+    check("producers survive reload", page.locator("[data-testid=producer-apprentice] .producer__owned").inner_text() == str(owned_after))
+    check("upgrade survives reload", page.locator("[data-testid=upgrade-steel_hammer] .upgrade__owned").count() == 1)
+    check("no offline modal after a quick reload", page.locator(".modal").count() == 0)
+
+    # --- reset with confirmation
+    # --- Save & load: manual save, export code, download, import
+    page.locator("[data-testid=open-saves]").click()
+    page.wait_for_timeout(150)
+    check("save menu opens", page.locator(".modal--wide").count() == 1)
+    check("cloud explained as unavailable outside an artifact", "published Claude artifact" in page.locator("[data-testid=cloud-status]").inner_text())
+    page.locator("[data-testid=save-now]").click()
+    page.wait_for_timeout(150)
+    check("Save now confirms", "Saved." in page.locator(".save-notice").inner_text())
+    code = page.locator("[data-testid=save-code]").input_value()
+    check("save code generated", code.startswith("FORGEMASTER-1:"), code[:30])
+    with page.expect_download() as dl:
+        page.locator("[data-testid=download-save]").click()
+    download = dl.value
+    save_path = os.path.join(OUT, download.suggested_filename)
+    download.save_as(save_path)
+    with open(save_path) as f:
+        file_state = json.load(f)
+    check("save file downloads as JSON", file_state.get("producers", {}).get("apprentice") == owned_after, download.suggested_filename)
+
+    page.locator("[data-testid=open-reset]").click()
+    check("reset asks for confirmation", page.locator(".modal--danger").count() == 1)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(100)
+    check("Escape cancels the reset", page.locator(".modal--danger").count() == 0 and page.locator("[data-testid=producer-apprentice] .producer__owned").inner_text() != "0")
+    page.locator("[data-testid=open-reset]").click()
+    page.locator("[data-testid=confirm-reset]").click()
+    page.wait_for_timeout(200)
+    check("reset wipes progress", ingots() == 0 and page.locator("[data-testid=producer-apprentice] .producer__owned").inner_text() == "0")
+    check("reset wipes achievements", page.locator(".achievements .panel__count").inner_text().startswith("0 of "))
+
+    # --- import: bad code, then the exported code, then the downloaded file
+    page.locator("[data-testid=open-saves]").click()
+    page.locator("[data-testid=import-code]").fill("FORGEMASTER-1:definitely-not-a-save")
+    page.locator("[data-testid=check-import]").click()
+    check("invalid code is refused", "valid FORGEMASTER save" in page.locator(".save-error").inner_text())
+    page.locator("[data-testid=import-code]").fill(code)
+    page.locator("[data-testid=check-import]").click()
+    check("valid code shows a preview", page.locator("[data-testid=import-preview]").count() == 1)
+    page.locator("[data-testid=confirm-import]").click()
+    page.wait_for_timeout(200)
+    check("import restores the forge", page.locator("[data-testid=producer-apprentice] .producer__owned").inner_text() == str(owned_after))
+    check("import restores upgrades", page.locator("[data-testid=upgrade-steel_hammer] .upgrade__owned").count() == 1)
+    page.locator("[data-testid=open-saves]").click()
+    page.locator("[data-testid=open-reset]").click()
+    page.locator("[data-testid=confirm-reset]").click()
+    page.wait_for_timeout(150)
+    page.locator("[data-testid=open-saves]").click()
+    page.locator("[data-testid=import-file]").set_input_files(save_path)
+    page.wait_for_timeout(200)
+    page.locator("[data-testid=confirm-import]").click()
+    page.wait_for_timeout(200)
+    check("import from a save file", page.locator("[data-testid=producer-apprentice] .producer__owned").inner_text() == str(owned_after))
+    page.locator("[data-testid=open-saves]").click()
+    page.locator("[data-testid=open-reset]").click()
+    page.locator("[data-testid=confirm-reset]").click()
+    page.wait_for_timeout(150)
+
+    if DEV:
+        # --- hidden tab: no production while hidden, offline rules on return
+        page.evaluate("""() => {
+          const e = window.__forgemaster;
+          const s = e.debugState;
+          s.producers = { forge_golem: 10 }; s.ingots = 0; s.totalProduced = 1e6;
+          e.recalculate(); e.creditedUntil = Date.now();
+        }""")
+        page.wait_for_timeout(300)
+        pps = page.evaluate("window.__forgemaster.debugState.productionPerSecond")
+        check("injected production is running", pps > 100, str(pps))
+        page.evaluate("""() => {
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        a = page.evaluate("window.__forgemaster.debugState.ingots")
+        page.wait_for_timeout(2000)
+        b2 = page.evaluate("window.__forgemaster.debugState.ingots")
+        check("no production while the tab is hidden", a == b2, f"{a} -> {b2}")
+        page.wait_for_timeout(5000)  # total ~7 s hidden: longer than the 5 s gap threshold
+        t_hidden = page.evaluate("""() => {
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+          const before = window.__forgemaster.debugState.ingots;
+          const since = window.__forgemaster.hiddenSince;
+          document.dispatchEvent(new Event('visibilitychange'));
+          return { gain: window.__forgemaster.debugState.ingots - before, secs: (Date.now() - since) / 1000 };
+        }""")
+        expected_gain = pps * t_hidden["secs"] * 0.5
+        check("hidden time credited at 50% (offline rule), not 100%",
+              abs(t_hidden["gain"] - expected_gain) < pps * 0.3, f"gain {t_hidden['gain']:.0f}, expected ~{expected_gain:.0f}")
+
+        # --- random event: force a spawn, collect it
+        page.evaluate("window.__forgemaster.nextEventAt = 0")
+        page.wait_for_timeout(300)
+        check("event collectible appears", page.locator(".collectible").count() == 1)
+        kind = page.locator(".collectible").get_attribute("class")
+        page.locator(".collectible").click(force=True)
+        page.wait_for_timeout(300)
+        check("collectible disappears once collected", page.locator(".collectible").count() == 0)
+        check("event toast shown", page.locator(".toast--event").count() >= 1, kind)
+        for _ in range(6):
+            page.evaluate("window.__forgemaster.nextEventAt = 0")
+            page.wait_for_timeout(250)
+            if "hammerOfDestiny" in (page.locator(".collectible").get_attribute("class") or ""):
+                break
+            page.evaluate("window.__forgemaster.spawned = null")
+        if page.locator(".collectible--hammerOfDestiny").count():
+            page.locator(".collectible").click(force=True)
+            page.wait_for_timeout(200)
+            check("Hammer of Destiny buff active", page.locator(".buff--clickFrenzy").count() == 1)
+            page.wait_for_timeout(2600)
+            bb = page.evaluate("window.__forgemaster.debugState.ingots")
+            r = page.evaluate("window.__forgemaster.click().gain")
+            check("strikes x10 during Hammer of Destiny", abs(r - 10) < 1e-9, f"gain {r}")
+            page.screenshot(path=OUT + "/event_buff.png")
+
+    # --- cloud save through a simulated artifact runtime (shared between two browsers)
+    cloud = {}
+    downloads = []
+    fake_runtime = """
+      window.claude = { use: async (name) => {
+        if (name === 'db') return { doc: (path) => ({
+          get: async () => { const v = await window.__cloudGet(path); return { exists: v !== null, data: () => v === null ? undefined : JSON.parse(v) }; },
+          set: async (data) => { await window.__cloudSet(path, JSON.stringify(data)); },
+        }) };
+        if (name === 'user') return { id: async () => 'u_test_player' };
+        if (name === 'downloads') return { save: async ({ filename, data }) => { await window.__download(filename, String(data)); return { status: 'saved' }; } };
+        return null;
+      } };"""
+
+    def cloud_context():
+        c = b.new_context(viewport={"width": 1600, "height": 920})
+        c.expose_function("__cloudGet", lambda path: cloud.get(path))
+        c.expose_function("__cloudSet", lambda path, value: cloud.__setitem__(path, value))
+        c.expose_function("__download", lambda name, data: downloads.append((name, data)))
+        c.add_init_script(fake_runtime)
+        return c
+
+    ca = cloud_context()
+    pa = ca.new_page()
+    pa.goto(URL)
+    pa.wait_for_timeout(700)
+    abox = pa.locator(".anvil-button").bounding_box()
+    for _ in range(20):
+        pa.mouse.click(abox["x"] + abox["width"] * 0.5, abox["y"] + abox["height"] * 0.45)
+        pa.wait_for_timeout(30)
+    pa.locator("[data-testid=buy-apprentice]").click()
+    pa.locator("[data-testid=open-saves]").click()
+    pa.locator("[data-testid=save-now]").click()
+    pa.wait_for_timeout(400)
+    check("cloud status shows synced", "Synced" in pa.locator("[data-testid=cloud-status]").inner_text(), pa.locator("[data-testid=cloud-status]").inner_text())
+    check("save stored under the player's private path", "data/users/u_test_player/forgemaster" in cloud, str(list(cloud)))
+    pa.locator("[data-testid=download-save]").click()
+    pa.wait_for_timeout(300)
+    check("download goes through the artifact capability", len(downloads) == 1 and downloads[0][0].endswith(".json"), str([d[0] for d in downloads]))
+    ca.close()
+
+    cb = cloud_context()
+    pb = cb.new_page()
+    pb.goto(URL)
+    pb.wait_for_timeout(1200)
+    check("another browser restores the forge from the cloud",
+          pb.locator("[data-testid=producer-apprentice] .producer__owned").inner_text() == "1",
+          pb.locator("[data-testid=producer-apprentice] .producer__owned").inner_text())
+    check("cloud restore is announced", pb.locator(".toast").filter(has_text="Cloud save loaded").count() == 1)
+    check("header shows the cloud mark", pb.locator(".save-indicator__cloud--ready, .save-indicator__cloud--saving").count() == 1)
+    pb.screenshot(path=OUT + "/cloud_restore.png")
+    pb.locator("[data-testid=open-saves]").click()
+    pb.wait_for_timeout(200)
+    pb.locator(".modal").screenshot(path=OUT + "/save_menu.png")
+    cb.close()
+
+    # --- a friend on a view-only link: the platform refuses their writes
+    friend_runtime = fake_runtime.replace(
+        "set: async (data) => { await window.__cloudSet(path, JSON.stringify(data)); },",
+        "set: async () => { throw { code: 'invalid_argument', message: 'below the minimum level' }; },")
+    cf = b.new_context(viewport={"width": 1600, "height": 920})
+    cf.expose_function("__cloudGet", lambda path: None)
+    cf.expose_function("__cloudSet", lambda path, value: None)
+    cf.expose_function("__download", lambda name, data: downloads.append((name, data)))
+    cf.add_init_script(friend_runtime)
+    pf = cf.new_page()
+    friend_errors = []
+    pf.on("console", lambda m: friend_errors.append(m.text) if m.type in ("error", "warning") else None)
+    pf.goto(URL)
+    pf.wait_for_timeout(900)
+    fbox = pf.locator(".anvil-button").bounding_box()
+    for _ in range(16):
+        pf.mouse.click(fbox["x"] + fbox["width"] * 0.5, fbox["y"] + fbox["height"] * 0.45)
+        pf.wait_for_timeout(30)
+    pf.locator("[data-testid=buy-apprentice]").click()
+    pf.wait_for_timeout(300)
+    check("friend: no alarming cloud mark in the header", pf.locator(".save-indicator__cloud").count() == 0)
+    pf.locator("[data-testid=open-saves]").click()
+    pf.wait_for_timeout(150)
+    check("friend: save menu explains their access", "Not available with your access" in pf.locator("[data-testid=cloud-status]").inner_text())
+    check("friend: still saved in their browser", "Saved" in pf.locator("[data-testid=local-status]").inner_text())
+    pf.keyboard.press("Escape")
+    pf.reload()
+    pf.wait_for_timeout(900)
+    check("friend: progress survives a reload", pf.locator("[data-testid=producer-apprentice] .producer__owned").inner_text() == "1")
+    check("friend: no console errors", not friend_errors, "; ".join(friend_errors)[:200])
+    cf.close()
+
+    # --- v0.2: a 0.1 save migrates, the armory pays Gold Coins, tools upgrade
+    now_ms = int(time.time() * 1000)
+    v1 = {"version": 1, "gameVersion": "0.1.0", "ingots": 6000, "totalProduced": 9000, "totalClicks": 400,
+          "producers": {"apprentice": 8, "blacksmith": 3}, "purchasedUpgrades": ["steel_hammer"],
+          "unlockedAchievements": ["first_strike", "apprentice"], "clickPower": 2, "productionPerSecond": 3.8,
+          "lastSavedAt": now_ms}
+    cv = b.new_context(viewport={"width": 1600, "height": 920})
+    cv.add_init_script("""if (!sessionStorage.getItem('v')) { sessionStorage.setItem('v','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(v1)))
+    pv = cv.new_page()
+    v_errors = []
+    pv.on("pageerror", lambda e: v_errors.append(str(e)))
+    pv.goto(URL)
+    pv.wait_for_timeout(900)
+    check("0.1 save migrates: producers kept", pv.locator("[data-testid=producer-apprentice] .producer__owned").inner_text() == "8")
+    check("0.1 save migrates: coins start at 0", pv.locator("[data-testid=gold-coins]").get_attribute("data-value") == "0")
+    pv.locator("[data-testid=tab-armory]").click()
+    pv.wait_for_timeout(200)
+    check("armory opens with a first order", pv.locator("[data-testid=order]").count() == 1)
+    pv.locator("[data-testid=order] button").first.click()
+    pv.wait_for_timeout(200)
+    check("delivering pays Gold Coins", int(pv.locator("[data-testid=gold-coins]").get_attribute("data-value")) > 0,
+          pv.locator("[data-testid=gold-coins]").get_attribute("data-value"))
+    check("next customer bar shown", "Next customer" in pv.locator(".order--empty").first.inner_text())
+    rep_before = int(pv.locator("[data-testid=reputation]").inner_text().rstrip("%"))
+    vbox = pv.locator(".anvil-button").bounding_box()
+    for _ in range(40):
+        pv.mouse.click(vbox["x"] + vbox["width"] * 0.5, vbox["y"] + vbox["height"] * 0.45)
+        pv.wait_for_timeout(15)
+    pv.wait_for_timeout(250)
+    rep_after = int(pv.locator("[data-testid=reputation]").inner_text().rstrip("%"))
+    check("striking brings the next customer closer", rep_after > rep_before, f"{rep_before}% -> {rep_after}%")
+    pv.locator("[data-testid=tab-tools]").click()
+    pv.wait_for_timeout(150)
+    before_power = pv.locator("[data-testid=click-power]").inner_text()
+    check("first order pays for the first hammer", not pv.locator("[data-testid=upgrade-tool-hammer]").is_disabled())
+    pv.locator("[data-testid=upgrade-tool-hammer]").click()
+    pv.wait_for_timeout(250)
+    check("buying a hammer raises click power", pv.locator("[data-testid=tool-level-hammer]").inner_text().startswith("1/")
+          and pv.locator("[data-testid=click-power]").inner_text() != before_power,
+          before_power + " -> " + pv.locator("[data-testid=click-power]").inner_text())
+    check("unaffordable tool is disabled", pv.locator("[data-testid=upgrade-tool-tongs]").is_disabled())
+    check("the Anvil is no longer a tool", pv.locator("[data-testid=upgrade-tool-anvil]").count() == 0)
+    saved_v2 = pv.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
+    check("saved in the current format (8)", saved_v2.get("version") == 8 and saved_v2.get("armory", {}).get("delivered") == 1)
+    check("a new save starts a line with no legacy", saved_v2.get("legacy", {}).get("retirements") == 0)
+
+    # --- worker upgrades live under each worker card
+    pv.locator("[data-testid=tab-armory]").click()
+    pv.wait_for_timeout(150)
+    check("Workers tab flags an affordable worker upgrade", pv.locator("[data-testid=tab-workers] .side-tab__dot").count() == 1)
+    pv.locator("[data-testid=tab-workers]").click()
+    pv.wait_for_timeout(150)
+    app_card = pv.locator("[data-testid=producer-apprentice]")
+    check("first apprentice upgrade offered under its card",
+          app_card.locator("[data-testid=buy-upgrade-eager_apprentices]").count() == 1)
+    check("worker upgrades are not in the bottom strip", pv.locator(".upgrades [data-testid=upgrade-eager_apprentices]").count() == 0)
+    pps_before = num(pv.locator("[data-testid=per-second]").get_attribute("data-value"))
+    app_card.locator("[data-testid=buy-upgrade-eager_apprentices]").click()
+    pv.wait_for_timeout(200)
+    check("bought tier shows as owned", "tier--owned" in (app_card.locator("[data-testid=tier-eager_apprentices]").get_attribute("class") or ""))
+    check("next tier waits for 25 apprentices", "Next upgrade at 25 owned" in app_card.locator("[data-testid=worker-upgrades-apprentice]").inner_text())
+    check("apprentice upgrade raises production", num(pv.locator("[data-testid=per-second]").get_attribute("data-value")) > pps_before)
+    pv.locator("[data-testid=producer-apprentice]").screenshot(path=OUT + "/worker_upgrade.png")
+
+    # --- two tabs: only one plays
+    pv2 = cv.new_page()
+    pv2.goto(URL)
+    pv2.wait_for_timeout(1200)
+    check("second tab waits read-only", pv2.locator("[data-testid=play-here]").count() == 1)
+    pv2.locator("[data-testid=play-here]").click()
+    pv2.wait_for_timeout(1200)
+    check("first tab steps aside after take-over", pv.locator("[data-testid=play-here]").count() == 1)
+    check("second tab continues the same forge", pv2.locator("[data-testid=gold-coins]").get_attribute("data-value")
+          == pv.locator("[data-testid=gold-coins]").get_attribute("data-value"))
+    check("no errors with two tabs", not v_errors, "; ".join(v_errors)[:200])
+    cv.close()
+
+    # --- v0.4: a 0.3 save gets its Anvil tool coins back; the Anvil tab reforges the anvil
+    v3 = dict(saved_v2)
+    v3.pop("anvil", None)
+    v3.update({"version": 4, "gameVersion": "0.3.0", "tools": {"hammer": 1, "anvil": 2}, "goldCoins": 10,
+               "totalGoldCoins": 200, "ingots": 5_000_000, "totalProduced": 5_000_000,
+               "materials": {"copper": 5000}, "lastSavedAt": int(time.time() * 1000)})
+    ca = b.new_context(viewport={"width": 1600, "height": 920})
+    ca.add_init_script("""if (!sessionStorage.getItem('a')) { sessionStorage.setItem('a','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(v3)))
+    pa4 = ca.new_page()
+    a_errors = []
+    pa4.on("pageerror", lambda e: a_errors.append(str(e)))
+    pa4.goto(URL)
+    pa4.wait_for_timeout(900)
+    check("0.3 save: Anvil tool coins refunded (5 + 18)", pa4.locator("[data-testid=gold-coins]").get_attribute("data-value") == "33",
+          pa4.locator("[data-testid=gold-coins]").get_attribute("data-value"))
+    check("Anvil tab flags a level to reforge", pa4.locator("[data-testid=tab-anvil] .side-tab__dot").count() == 1)
+    pa4.locator("[data-testid=tab-anvil]").click()
+    pa4.wait_for_timeout(200)
+    check("anvil starts plain, level 0", "Level 0 of 40" in pa4.locator("[data-testid=anvil-level]").inner_text())
+    power_before = pa4.locator("[data-testid=click-power]").inner_text()
+    for _ in range(5):
+        pa4.locator("[data-testid=anvil-upgrade]").click()
+        pa4.wait_for_timeout(120)
+    check("five reforges reach level 5", "Level 5 of 40" in pa4.locator("[data-testid=anvil-level]").inner_text())
+    check("reforging raises the blow", pa4.locator("[data-testid=click-power]").inner_text() != power_before,
+          power_before + " -> " + pa4.locator("[data-testid=click-power]").inner_text())
+    check("next form asks for copper", "/ 300" in pa4.locator("[data-testid=anvil-cost-material]").inner_text(),
+          pa4.locator("[data-testid=anvil-cost-material]").inner_text())
+    check("the button says Reshape before a new form", pa4.locator("[data-testid=anvil-upgrade]").inner_text() == "Reshape")
+    pa4.locator("[data-testid=anvil-upgrade]").click()
+    pa4.wait_for_timeout(400)
+    check("reshaped into the copper form", "Copper-Banded" in pa4.locator("[data-testid=anvil-current]").inner_text())
+    check("the forge anvil turns copper", pa4.locator(".anvil-art").first.get_attribute("data-form") == "copper")
+    check("a toast announces the new form", "Anvil reforged" in pa4.locator(".toasts").inner_text())
+    check("copper and coins were spent", pa4.locator("[data-testid=gold-coins]").get_attribute("data-value") == "23")
+    check("forms track marks copper as current",
+          "anvil-form--current" in (pa4.locator("[data-testid=anvil-form-copper]").get_attribute("class") or ""))
+    pa4.wait_for_timeout(1500)
+    pa4.screenshot(path=OUT + "/anvil_tab.png")
+    pa4.locator(".side-panel").screenshot(path=OUT + "/anvil_panel.png")
+    saved_a = pa4.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
+    check("anvil level saved", saved_a.get("anvil") == 6 and "anvil" not in saved_a.get("tools", {}), str(saved_a.get("anvil")))
+    check("no errors in the Anvil tab", not a_errors, "; ".join(a_errors)[:200])
+    ca.close()
+
+    # --- v0.4.1: coming back after two days pays the 2-hour limit, and says so
+    away = dict(saved_v2)
+    away.update({"producers": {"blacksmith": 10}, "lastSavedAt": int(time.time() * 1000) - 2 * 86_400_000 - 4 * 3_600_000})
+    co = b.new_context(viewport={"width": 1280, "height": 860})
+    co.add_init_script("""if (!sessionStorage.getItem('o')) { sessionStorage.setItem('o','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(away)))
+    po = co.new_page()
+    po.goto(URL)
+    po.wait_for_timeout(900)
+    check("offline modal after two days", po.locator("[data-testid=collect-offline]").count() == 1)
+    plain = lambda sel: po.locator(sel).inner_text().replace("\xa0", " ")
+    check("away time reads in days", "2 d 4 h" in plain(".modal"))
+    check("only the 2-hour limit is counted", plain("[data-testid=offline-counted]") == "2 h (limit)", plain("[data-testid=offline-counted]"))
+    check("the modal explains the limit", "stops after 2 h" in plain("[data-testid=offline-limit]"))
+    po.screenshot(path=OUT + "/offline_limit.png")
+    co.close()
+
+    # --- v0.5: passing the forge on (Legacy tab, Embers, Old Masters, heirs-only worker)
+    gen1 = dict(saved_v2)
+    gen1.update({
+        "producers": {"apprentice": 120, "blacksmith": 100, "improved_furnace": 80, "mechanical_hammer": 60,
+                      "industrial_workshop": 50, "master_blacksmith": 40, "forge_golem": 30, "enchanted_forge": 25,
+                      "dwarven_foundry": 20, "volcanic_forge": 15, "titan_anvil": 10, "dragonfire_crucible": 5,
+                      "celestial_foundry": 2},
+        "ingots": 1e10, "totalProduced": 2e10, "goldCoins": 5, "totalGoldCoins": 60, "anvil": 4,
+        "lastSavedAt": int(time.time() * 1000),
+    })
+    cl = b.new_context(viewport={"width": 1600, "height": 920})
+    cl.add_init_script("""if (!sessionStorage.getItem('l')) { sessionStorage.setItem('l','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(gen1)))
+    pl = cl.new_page()
+    l_errors = []
+    pl.on("pageerror", lambda e: l_errors.append(str(e)))
+    pl.goto(URL)
+    pl.wait_for_timeout(900)
+    check("Legacy tab appears once the forge can be passed on", pl.locator("[data-testid=tab-legacy]").count() == 1)
+    check("Legacy tab flags a chance to retire", pl.locator("[data-testid=tab-legacy] .side-tab__dot").count() == 1)
+    teaser = pl.locator("[data-testid=producer-heir-teaser]")
+    check("the heirs-only Phoenix Hearth is teased once every worker is found",
+          teaser.count() == 1 and "Phoenix Hearth" in teaser.inner_text())
+    teaser.scroll_into_view_if_needed()
+    pl.wait_for_timeout(200)
+    pl.locator(".side-panel").screenshot(path=OUT + "/legacy_heir_teaser.png")
+    pl.locator("[data-testid=tab-legacy]").click()
+    pl.wait_for_timeout(250)
+    check("retiring now is worth 46 Embers (2e10 ingots)", "+46 Embers" in pl.locator("[data-testid=legacy-pending]").inner_text(),
+          pl.locator("[data-testid=legacy-retire]").inner_text()[:120])
+    check("the Ember rule is spelled out", "20 more each time" in pl.locator("[data-testid=legacy-rule]").inner_text())
+    check("Old Masters can't be learned without Embers", pl.locator("[data-testid=learn-foreman]").is_disabled())
+    pl.locator(".side-panel").screenshot(path=OUT + "/legacy_tab_gen1.png")
+    pl.locator("[data-testid=open-retire]").click()
+    pl.wait_for_timeout(250)
+    check("a confirmation lists what starts over and what stays",
+          "Starts over" in pl.locator(".modal").inner_text() and "Old Masters" in pl.locator(".modal").inner_text())
+    pl.screenshot(path=OUT + "/legacy_confirm.png")
+    pl.locator("[data-testid=confirm-retire]").click()
+    pl.wait_for_timeout(700)
+    check("a title card marks the new generation", "Generation 2" in pl.locator("[data-testid=ceremony]").inner_text())
+    pl.screenshot(path=OUT + "/legacy_ceremony.png")
+    pl.wait_for_timeout(2600)
+    check("the title card goes away on its own", pl.locator("[data-testid=ceremony]").count() == 0)
+    check("Embers show in the header", pl.locator("[data-testid=header-embers]").get_attribute("data-value") == "46")
+    check("the header shows the generation", "generation 2" in pl.locator(".brand__version").inner_text())
+    check("the run starts over at 0 ingots", pl.locator("[data-testid=ingots]").get_attribute("data-value") == "0")
+    check("Gold Coins start over", pl.locator("[data-testid=gold-coins]").count() == 0
+          or pl.locator("[data-testid=gold-coins]").get_attribute("data-value") == "0")
+    check("strikes are stronger: 46 Embers = ×5.6", pl.locator("[data-testid=click-power]").inner_text() == "5.6",
+          pl.locator("[data-testid=click-power]").inner_text())
+    pl.locator("[data-testid=learn-foreman]").click()
+    pl.wait_for_timeout(200)
+    pl.locator("[data-testid=learn-iron_fist]").click()
+    pl.wait_for_timeout(300)
+    check("learning from Old Masters spends Embers", pl.locator("[data-testid=header-embers]").get_attribute("data-value") == "44")
+    check("Aldric is level 1", pl.locator("[data-testid=master-level-foreman]").inner_text().startswith("1"))
+    pl.locator(".side-panel").screenshot(path=OUT + "/legacy_tab_gen2.png")
+    saved_l = pl.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
+    lg = saved_l.get("legacy", {})
+    check("the legacy is saved", lg.get("retirements") == 1 and lg.get("totalEmbers") == 46 and lg.get("embers") == 44
+          and lg.get("masters") == {"foreman": 1, "iron_fist": 1}, json.dumps(lg)[:160])
+    check("the run's progress is gone from the save", saved_l.get("producers") == {} and saved_l.get("anvil") == 0)
+    pl.locator("[data-testid=tab-workers]").click()
+    pl.wait_for_timeout(200)
+    check("an heir starts with the first two workers again", pl.locator(".producer-list > li:not(.producer--hidden)").count() == 2)
+    check("no errors while passing the forge on", not l_errors, "; ".join(l_errors)[:200])
+    cl.close()
+
+    # --- v0.5.2: armory tools in the workshop (Shop Sign, Display Rack, Coin Mold)
+    shop = dict(saved_v2)
+    shop.update({"producers": {"apprentice": 20, "blacksmith": 10}, "goldCoins": 500, "totalGoldCoins": 500,
+                 "ingots": 5000, "totalProduced": 50_000, "lastSavedAt": int(time.time() * 1000)})
+    cw = b.new_context(viewport={"width": 1600, "height": 920})
+    cw.add_init_script("""if (!sessionStorage.getItem('w')) { sessionStorage.setItem('w','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(shop)))
+    pw = cw.new_page()
+    w_errors = []
+    pw.on("pageerror", lambda e: w_errors.append(str(e)))
+    pw.goto(URL)
+    pw.wait_for_timeout(800)
+    pw.locator("[data-testid=tab-tools]").click()
+    pw.wait_for_timeout(200)
+    check("the workshop has six tools", pw.locator("[data-testid^=tool-level-]").count() == 6)
+    for tool in ("shop_sign", "display_rack", "coin_mold"):
+        pw.locator(f"[data-testid=upgrade-tool-{tool}]").click()
+        pw.wait_for_timeout(120)
+    plain = lambda sel: pw.locator(sel).inner_text().replace("\xa0", " ")
+    check("Shop Sign: customers sooner, orders cheaper", "A customer every 4 min 15 s of production, orders 15% cheaper" in plain("[data-testid=tool-shop_sign]"),
+          plain("[data-testid=tool-shop_sign]")[:160])
+    check("Display Rack: four orders can wait", "4 orders can wait" in plain("[data-testid=tool-display_rack]"))
+    check("Coin Mold: 1 strike in 500", "1 strike in 500 drops Gold Coins" in plain("[data-testid=tool-coin_mold]"))
+    check("the three tools cost 8 + 40 + 15 coins", pw.locator("[data-testid=gold-coins]").get_attribute("data-value") == "437",
+          pw.locator("[data-testid=gold-coins]").get_attribute("data-value"))
+    pw.locator(".side-panel").screenshot(path=OUT + "/workshop_tools.png")
+    pw.locator("[data-testid=tab-armory]").click()
+    pw.wait_for_timeout(200)
+    slots = pw.locator("[data-testid=order]").count() + pw.locator(".order--empty").count()
+    check("the armory board has four slots", slots == 4, str(slots))
+    check("the footnote counts four orders", "up to four orders" in pw.locator(".side-panel__footnote").inner_text()
+          or pw.locator("[data-testid=order]").count() == 4)
+    if DEV:
+        # Force a lucky strike: the mold drops coins with a gold number over the anvil.
+        pw.evaluate("window.__forgemaster.random = () => 0.0001")
+        pw.locator(".anvil-button").click()
+        pw.wait_for_timeout(150)
+        check("a lucky strike drops Gold Coins", pw.locator(".floating-number--coin").count() >= 1
+              and pw.locator("[data-testid=gold-coins]").get_attribute("data-value") == "438", pw.locator("[data-testid=gold-coins]").get_attribute("data-value"))
+        pw.locator(".forge").screenshot(path=OUT + "/coin_drop.png")
+    check("no errors in the workshop", not w_errors, "; ".join(w_errors)[:200])
+    cw.close()
+
+    # --- v0.6: production records, the wandering merchant, jackpot strikes
+    rec = dict(saved_v2)
+    rec.update({"producers": {"apprentice": 24}, "purchasedUpgrades": [], "ingots": 1000, "totalProduced": 5000,
+                "lastSavedAt": int(time.time() * 1000),
+                "merchant": {"offer": ["bountiful_ore", "forge_frenzy", "rune_chalk"], "nextVisitIn": 1800, "blessings": 0, "anvilDiscount": 0}})
+    cr = b.new_context(viewport={"width": 1600, "height": 920})
+    cr.add_init_script("""if (!sessionStorage.getItem('r')) { sessionStorage.setItem('r','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(rec)))
+    pr = cr.new_page()
+    r_errors = []
+    pr.on("pageerror", lambda e: r_errors.append(str(e)))
+    pr.goto(URL)
+    pr.wait_for_timeout(800)
+    check("no record stamp for what a save already had", pr.locator("[data-testid=record-stamp]").count() == 0)
+    pr.locator("[data-testid=buy-apprentice]").click()
+    pr.wait_for_timeout(300)
+    stamp = pr.locator("[data-testid=record-stamp]")
+    check("crossing 1 per second stamps a new record", stamp.count() == 1 and "1 per second" in stamp.inner_text(),
+          stamp.inner_text() if stamp.count() else "none")
+    check("a new power of ten gets the big stamp", "record-stamp--major" in (stamp.get_attribute("class") or ""))
+    pr.locator(".forge").screenshot(path=OUT + "/record_stamp.png")
+    check("the merchant waits at the forge", pr.locator("[data-testid=merchant-badge]").count() == 1)
+    pr.locator("[data-testid=merchant-badge]").click()
+    pr.wait_for_timeout(300)
+    check("three scrolls on the table", pr.locator(".scroll-card").count() == 3)
+    check("scrolls show real numbers", "ingots now (3 min of production)" in pr.locator("[data-testid=scroll-bountiful_ore]").inner_text())
+    pr.screenshot(path=OUT + "/merchant_table.png")
+    ing_before = float(pr.locator("[data-testid=ingots]").get_attribute("data-value").replace(",", ""))
+    pr.locator("[data-testid=scroll-bountiful_ore]").click()
+    pr.wait_for_timeout(300)
+    ing_after = float(pr.locator("[data-testid=ingots]").get_attribute("data-value").replace(",", ""))
+    check("Bountiful Ore pays 3 minutes of production", ing_after - ing_before >= 170, f"{ing_before} -> {ing_after}")
+    check("the merchant leaves after one scroll", pr.locator("[data-testid=merchant-badge]").count() == 0
+          and pr.locator(".scroll-card").count() == 0)
+    saved_r = pr.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
+    check("saved in the current format (8) with the scroll counted", saved_r.get("version") == 8
+          and saved_r.get("records", {}).get("scrolls") == 1 and saved_r.get("merchant", {}).get("offer") is None,
+          json.dumps(saved_r.get("records")))
+    if DEV:
+        pr.evaluate("window.__forgemaster.random = () => 0.0005")
+        bx = pr.locator(".anvil-button").bounding_box()
+        pr.mouse.click(bx["x"] + bx["width"] * 0.5, bx["y"] + bx["height"] * 0.45)
+        pr.wait_for_timeout(300)
+        check("a Golden Spark shows its banner", pr.locator(".floating-number--jackpot").count() == 1)
+        pr.locator(".forge").screenshot(path=OUT + "/golden_spark.png")
+    check("no errors with records and the merchant", not r_errors, "; ".join(r_errors)[:200])
+    cr.close()
+
+    # --- v0.7: Guild Hall, relics, anvil powers
+    g_save = dict(saved_v2)
+    g_save.update({"producers": {"apprentice": 40, "blacksmith": 20}, "purchasedUpgrades": [], "ingots": 5e6, "totalProduced": 2e7,
+                   "goldCoins": 2400, "totalGoldCoins": 9000, "lastSavedAt": int(time.time() * 1000)})
+    cg = b.new_context(viewport={"width": 1600, "height": 920})
+    cg.add_init_script("""if (!sessionStorage.getItem('g')) { sessionStorage.setItem('g','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(g_save)))
+    # A patched save waiting in sessionStorage replaces the one the page writes as it unloads.
+    cg.add_init_script("""const next = sessionStorage.getItem('g-next');
+      if (next) { localStorage.setItem('forgemaster.save', next); sessionStorage.removeItem('g-next'); }""")
+    pgv = cg.new_page()
+    g_errors = []
+    pgv.on("pageerror", lambda e: g_errors.append(str(e)))
+    pgv.goto(URL)
+    pgv.wait_for_timeout(900)
+    # The save is now in the current format: patch it like a later game, then reload.
+    cur = pgv.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
+    check("a 0.2 save migrates to format 8 with an empty Guild Hall and no relics",
+          cur.get("version") == 8 and cur.get("guild") == {} and cur.get("legacy", {}).get("relics") == [], json.dumps({k: cur.get(k) for k in ("version", "guild")}))
+    cur["tools"] = {"hammer": 6, "bellows": 5, "tongs": 5, "shop_sign": 5, "display_rack": 2, "coin_mold": 2}
+    cur["anvil"] = 21
+    cur["legacy"]["relics"] = ["wyrm_scale"]
+    cur["lastSavedAt"] = int(time.time() * 1000)
+    pgv.evaluate("(s) => sessionStorage.setItem('g-next', JSON.stringify(s))", cur)
+    pgv.reload()
+    pgv.wait_for_timeout(900)
+    pgv.locator("[data-testid=tab-tools]").click()
+    pgv.wait_for_timeout(200)
+    check("Guild Hall: shut while one tool level is missing, says how close", pgv.locator("[data-testid=guild-locked]").count() == 1
+          and "25 of 26" in pgv.locator("[data-testid=guild-locked]").inner_text(), pgv.locator("[data-testid=guild-locked]").inner_text() if pgv.locator("[data-testid=guild-locked]").count() else "none")
+    pgv.locator("[data-testid=upgrade-tool-coin_mold]").click()
+    pgv.wait_for_timeout(300)
+    check("Guild Hall: opens once the workshop is complete", pgv.locator("[data-testid=guild]").count() == 1)
+    coins_before = int(pgv.locator("[data-testid=gold-coins]").get_attribute("data-value").replace(",", ""))
+    pgv.locator("[data-testid=buy-guild-charter]").click()
+    pgv.wait_for_timeout(300)
+    coins_after = int(pgv.locator("[data-testid=gold-coins]").get_attribute("data-value").replace(",", ""))
+    check("Guild Hall: a level costs Gold Coins and shows", pgv.locator("[data-testid=guild-level-charter]").inner_text() == "Level 1"
+          and coins_before - coins_after == 150, f"{coins_before} -> {coins_after}")
+    pgv.locator("[data-testid=guild]").screenshot(path=OUT + "/guild_hall.png")
+    check("Relics: the case shows what the lineage found", pgv.locator("[data-testid=relics-count]").inner_text() == "1 of 12"
+          and "relic--found" in (pgv.locator("[data-testid=relic-wyrm_scale]").get_attribute("class") or "")
+          and "relic--found" not in (pgv.locator("[data-testid=relic-fallen_crown]").get_attribute("class") or ""))
+    pgv.locator("[data-testid=relic-wyrm_scale]").click()
+    pgv.wait_for_timeout(150)
+    check("Relics: tapping one reads it", "Wyrm Scale" in pgv.locator(".relic-note").inner_text())
+    pgv.locator(".relics").screenshot(path=OUT + "/relics.png")
+    check("Anvil powers: rhythm pips and crystal charge are shown", pgv.locator("[data-testid=rhythm]").count() == 1
+          and pgv.locator("[data-testid=crystal-charge]").count() == 1)
+    gb = pgv.locator(".anvil-button").bounding_box()
+    burst = False
+    rang = False
+    for _ in range(40):
+        pgv.mouse.click(gb["x"] + gb["width"] * 0.5, gb["y"] + gb["height"] * 0.45)
+        rang = rang or pgv.locator(".floating-number--ring").count() > 0
+        burst = burst or pgv.locator(".floating-number--resonance").count() > 0
+    check("Anvil powers: the tenth strike rings true", rang)
+    check("Anvil powers: forty strikes burst the crystal", burst)
+    pgv.locator(".forge").screenshot(path=OUT + "/anvil_powers.png")
+    if DEV:
+        pgv.evaluate("window.__forgemaster.random = () => 1e-6")
+        pgv.mouse.click(gb["x"] + gb["width"] * 0.5, gb["y"] + gb["height"] * 0.45)
+        pgv.evaluate("window.__forgemaster.random = Math.random")
+        pgv.wait_for_timeout(900)
+        check("Relics: a Starfall brings one, with its moment over the forge", pgv.locator("[data-testid=relic-banner]").count() == 1
+              and pgv.locator("[data-testid=relics-count]").inner_text() == "2 of 12")
+        pgv.locator(".forge").screenshot(path=OUT + "/relic_found.png")
+    saved_g = pgv.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
+    check("Guild levels and relics are saved", saved_g.get("guild", {}).get("charter") == 1 and "wyrm_scale" in saved_g["legacy"]["relics"])
+    check("no errors with the Guild Hall and relics", not g_errors, "; ".join(g_errors)[:200])
+    cg.close()
+
+    # --- corrupted save does not crash and is kept aside
+    ctx2 = b.new_context(viewport={"width": 1366, "height": 768})
+    ctx2.add_init_script("""
+      if (!sessionStorage.getItem('c')) { sessionStorage.setItem('c','1');
+        localStorage.clear(); localStorage.setItem('forgemaster.save', '{"version":1,"ingots":"NaN"'); }""")
+    p2 = ctx2.new_page()
+    p2_errors = []
+    p2.on("pageerror", lambda e: p2_errors.append(str(e)))
+    p2.goto(URL)
+    p2.wait_for_timeout(600)
+    check("corrupted save: game still starts", p2.locator(".anvil-button").count() == 1 and not p2_errors, str(p2_errors))
+    check("corrupted save kept aside", p2.evaluate("localStorage.getItem('forgemaster.save.corrupt')") is not None)
+    p2.screenshot(path=OUT + "/laptop_1366.png")
+
+    # --- reduced motion: ambient animation off, game still works
+    crm = b.new_context(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
+    prm = crm.new_page()
+    rm_errors = []
+    prm.on("pageerror", lambda e: rm_errors.append(str(e)))
+    prm.goto(URL)
+    prm.wait_for_timeout(900)
+    flame_anim = prm.evaluate("getComputedStyle(document.querySelector('.fb-flame')).animationName")
+    check("reduced motion: flames hold still", flame_anim == "none", flame_anim)
+    rbox = prm.locator(".anvil-button").bounding_box()
+    prm.mouse.click(rbox["x"] + rbox["width"] * 0.5, rbox["y"] + rbox["height"] * 0.45)
+    prm.wait_for_timeout(200)
+    check("reduced motion: striking still works", prm.locator("[data-testid=ingots]").get_attribute("data-value") == "1" and not rm_errors)
+    crm.close()
+
+    # --- small screens
+    ctx3 = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True)
+    p3 = ctx3.new_page()
+    p3.goto(URL)
+    p3.wait_for_timeout(600)
+    p3.screenshot(path=OUT + "/mobile.png")
+    overflow = p3.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
+    check("no horizontal overflow on mobile", not overflow)
+    ctx3.close()
+
+    # --- v0.6.1: on a phone held upright the forge never leaves the screen
+    ph_save = dict(saved_v2)
+    ph_save.update({"producers": {"apprentice": 12}, "purchasedUpgrades": [], "ingots": 20000, "totalProduced": 40000,
+                    "goldCoins": 5, "totalGoldCoins": 5, "lastSavedAt": int(time.time() * 1000)})
+    cph = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    cph.add_init_script("""window.__vib = []; navigator.vibrate = (p) => { window.__vib.push(p); return true };
+      if (!sessionStorage.getItem('ph')) { sessionStorage.setItem('ph','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(ph_save)))
+    pp = cph.new_page()
+    ph_errors = []
+    pp.on("pageerror", lambda e: ph_errors.append(str(e)))
+    pp.goto(URL)
+    pp.wait_for_timeout(900)
+    for t in pp.locator(".toast").all():
+        try:
+            t.click(timeout=500)
+        except Exception:
+            pass
+    check("phone: the page itself never scrolls", pp.evaluate("document.documentElement.scrollHeight <= window.innerHeight + 1"),
+          str(pp.evaluate("[document.documentElement.scrollHeight, window.innerHeight]")))
+    check("phone: bottom bar shown, tab strip hidden", pp.locator(".phone-nav").is_visible()
+          and not pp.locator(".side-panel__tabs").is_visible())
+    forge_box = pp.locator(".forge").bounding_box()
+    anvil_box = pp.locator(".anvil-button").bounding_box()
+    track_box = pp.locator(".combo__track").bounding_box()
+    check("phone: the anvil is big enough to hit", anvil_box["height"] >= 180, str(anvil_box))
+    check("phone: the combo meter fits inside the forge", track_box["y"] + track_box["height"] <= forge_box["y"] + forge_box["height"],
+          f"{track_box} / {forge_box}")
+    side = pp.locator(".side-panel")
+    pp.evaluate("document.querySelector('.side-panel').scrollTop = 99999")
+    pp.wait_for_timeout(200)
+    check("phone: the workers scroll under the forge, which stays put",
+          pp.evaluate("document.querySelector('.side-panel').scrollTop") > 100
+          and abs(pp.locator(".forge").bounding_box()["y"] - forge_box["y"]) < 1)
+    seg = pp.locator(".segmented").bounding_box()
+    check("phone: ×1 / ×10 / Max stays at the top of the list", seg is not None and seg["y"] >= side.bounding_box()["y"] - 1
+          and seg["y"] < side.bounding_box()["y"] + 30, str(seg))
+    pp.evaluate("document.querySelector('.side-panel').scrollTop = 0")
+    pp.wait_for_timeout(150)
+    ing_before = pp.locator("[data-testid=ingots]").get_attribute("data-value")
+    pp.locator("[data-testid=buy-apprentice]").tap()
+    pp.wait_for_timeout(60)
+    ing_value = pp.locator("[data-testid=ingots]").get_attribute("data-value")
+    check("phone: a purchase vibrates", 40 in pp.evaluate("window.__vib"), str(pp.evaluate("window.__vib")))
+    pp.wait_for_timeout(700)
+    check("rolling counter: the value changes at once, the text catches up",
+          ing_value != ing_before and pp.locator("[data-testid=ingots]").inner_text() == pp.locator("[data-testid=ingots]").get_attribute("data-value"),
+          f"{ing_before} -> {ing_value} / {pp.locator('[data-testid=ingots]').inner_text()}")
+    n = len(pp.evaluate("window.__vib"))
+    pp.locator(".anvil-button").tap()
+    pp.wait_for_timeout(100)
+    check("phone: a strike gives a short tick", pp.evaluate(f"window.__vib.slice({n})") == [30], str(pp.evaluate(f"window.__vib.slice({n})")))
+    pp.evaluate("document.querySelector('.side-panel').scrollTop = 300")
+    for nav, shown, hidden in [("upgrades", ".upgrades", ".side-panel"), ("stock", ".resources", ".upgrades"), ("tools", ".side-panel", ".column--left")]:
+        pp.locator(f"[data-testid=nav-{nav}]").tap()
+        pp.wait_for_timeout(200)
+        check(f"phone: {nav} replaces the section under the forge", pp.locator(shown).is_visible() and not pp.locator(hidden).is_visible()
+              and pp.locator(".forge").is_visible() and pp.locator(f"[data-testid=nav-{nav}]").get_attribute("aria-pressed") == "true")
+    check("phone: the Tools section opens the workshop", pp.locator("[data-testid^=tool-]").first.is_visible())
+    check("phone: a new section starts at its top", pp.evaluate("document.querySelector('.side-panel').scrollTop") == 0)
+    pp.screenshot(path=OUT + "/phone_tools.png")
+    pp.locator("[data-testid=nav-workers]").tap()
+    pp.wait_for_timeout(200)
+    check("phone: back to the workers", pp.locator("[data-testid=producer-apprentice]").is_visible())
+    pp.screenshot(path=OUT + "/phone_workers.png")
+    hbtn = pp.locator("[data-testid=toggle-haptics]")
+    check("phone: a vibration switch where the phone can vibrate", hbtn.is_visible() and hbtn.get_attribute("aria-pressed") == "true")
+    hbtn.tap()
+    pp.wait_for_timeout(100)
+    n = len(pp.evaluate("window.__vib"))
+    for _ in range(3):
+        pp.locator(".anvil-button").tap()
+    pp.wait_for_timeout(100)
+    check("phone: vibration off means no vibration", len(pp.evaluate("window.__vib")) == n)
+    pp.reload()
+    pp.wait_for_timeout(800)
+    check("phone: the vibration choice is remembered", pp.locator("[data-testid=toggle-haptics]").get_attribute("aria-pressed") == "false")
+    if DEV:
+        pp.evaluate("for (let i = 0; i < 3; i++) document.querySelector('[data-testid=buy-apprentice]').click()")
+        check("quick purchases climb in pitch", pp.evaluate("window.__forgemasterSound.buyRun") == 2,
+              str(pp.evaluate("window.__forgemasterSound.buyRun")))
+        for _ in range(40):
+            pp.locator(".anvil-button").tap()
+        pp.wait_for_timeout(150)
+        heat = pp.evaluate("window.__forgemasterSound.heat")
+        check("the music hears the combo", heat > 0.3, str(heat))
+    check("no errors on the phone", not ph_errors, "; ".join(ph_errors)[:200])
+    cph.close()
+
+    # Shown inside another site's page (like an artifact inside Claude): browsers block vibration there.
+    cfr = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    cfr.add_init_script("window.__vib = []; navigator.vibrate = (p) => { window.__vib.push(p); return true };")
+    pfr = cfr.new_page()
+    pfr.set_content(f'<iframe src="{URL}" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>')
+    pfr.wait_for_timeout(1500)
+    game = next(f for f in pfr.frames if f.url.startswith(URL))
+    hb = game.locator("[data-testid=toggle-haptics]")
+    check("inside another page: the vibration switch says it is blocked", hb.count() == 1 and hb.get_attribute("data-blocked") == "true")
+    game.locator(".anvil-button").tap()
+    game.wait_for_timeout(100)
+    check("inside another page: no vibration is attempted", game.evaluate("window.__vib.length") == 0)
+    hb.tap()
+    game.wait_for_timeout(200)
+    check("inside another page: tapping the switch explains why", game.locator(".toast", has_text="Vibration is blocked here").count() == 1)
+    cfr.close()
+
+    # Nothing slides around while the ingots tick up: header counters past a million, Buy max on a card.
+    still_save = dict(saved_v2)
+    still_save.update({"producers": {"apprentice": 8, "blacksmith": 3, "forge_golem": 1500}, "purchasedUpgrades": [],
+                       "ingots": 1_200_000, "totalProduced": 3_000_000, "lastSavedAt": int(time.time() * 1000)})
+    cst = b.new_context(viewport={"width": 1600, "height": 920})
+    cst.add_init_script("""if (!sessionStorage.getItem('st')) { sessionStorage.setItem('st','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(still_save)))
+    pst = cst.new_page()
+    pst.goto(URL)
+    pst.wait_for_timeout(900)
+    for t in pst.locator(".toast").all():
+        try:
+            t.click(timeout=300)
+        except Exception:
+            pass
+    spots = "(() => [...document.querySelectorAll('.header .stat, .header .coins, .header__actions .icon-button')].map(e => Math.round(e.getBoundingClientRect().x)).join(','))()"
+    texts, places = set(), set()
+    for _ in range(16):
+        texts.add(pst.locator("[data-testid=ingots]").inner_text())
+        places.add(pst.evaluate(spots))
+        pst.wait_for_timeout(150)
+    check("header holds still while the ingots tick (past a million)", len(texts) > 3 and len(places) == 1,
+          f"{len(texts)} values, {len(places)} layouts: {sorted(texts)[:3]}")
+    cst.close()
+
+    max_save = dict(saved_v2)
+    max_save.update({"producers": {"apprentice": 8, "blacksmith": 3}, "purchasedUpgrades": [], "ingots": 40, "totalProduced": 400,
+                     "lastSavedAt": int(time.time() * 1000)})
+    cmx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    cmx.add_init_script("""if (!sessionStorage.getItem('mx')) { sessionStorage.setItem('mx','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(max_save)))
+    pmx = cmx.new_page()
+    pmx.goto(URL)
+    pmx.wait_for_timeout(900)
+    pmx.locator("[data-testid=mode-max]").tap()
+    labels, boxes = set(), set()
+    for _ in range(70):
+        btn = pmx.locator("[data-testid=buy-apprentice]")
+        labels.add(btn.inner_text())
+        # Layout boxes (offset*), not the on-screen rect: the button's "now affordable" pop scales it briefly.
+        boxes.add(tuple(pmx.evaluate("""(() => { const b = document.querySelector('[data-testid=buy-apprentice]');
+          const r = document.querySelector('[data-testid=producer-apprentice] .producer__rate');
+          return [b.offsetLeft, b.offsetWidth, r.offsetWidth, r.offsetHeight] })()""")))
+        pmx.wait_for_timeout(150)
+    check("Buy max: the button stays put as its quantity changes", len(labels) > 1 and len(boxes) == 1,
+          f"{sorted(labels)} / {sorted(boxes)}")
+    cmx.close()
+
+    # Phone turned sideways: too short for the pinned forge, the page scrolls as before.
+    cls = b.new_context(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
+    pls = cls.new_page()
+    pls.goto(URL)
+    pls.wait_for_timeout(600)
+    check("phone sideways: no bottom bar, tabs and scrolling page instead", not pls.locator(".phone-nav").is_visible()
+          and pls.locator(".side-panel__tabs").is_visible()
+          and pls.evaluate("document.documentElement.scrollHeight > window.innerHeight"))
+    cls.close()
+    check("desktop: no bottom bar, no vibration switch", not page.locator(".phone-nav").is_visible()
+          and page.locator("[data-testid=toggle-haptics]").count() == 0)
+
+    check("no console errors or warnings", not errors, "; ".join(errors)[:300])
+    passed = sum(1 for _, ok, _ in results if ok)
+    print(f"\n{passed}/{len(results)} checks passed")
+    b.close()

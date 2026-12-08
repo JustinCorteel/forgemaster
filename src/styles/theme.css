@@ -1,0 +1,44 @@
+/* FORGEMASTER theme tokens. Every colour used in the UI comes from here. */
+:root {
+  /* Brief palette */
+  --color-bg: #211a16;
+  --color-panel: #493326;
+  --color-bronze: #956b3e;
+  --color-text: #e8d8b8;
+  --color-gold: #d6a44d;
+  --color-iron: #92999c;
+  --color-success: #80a66a;
+
+  /* Derived shades */
+  --color-panel-deep: #3b291f;
+  --color-panel-raised: #573d2d;
+  --color-card: #422e22;
+  --color-ink: #1a110b;
+  --color-bronze-light: #c9975e;
+  --color-bronze-dark: #5e3f22;
+  --color-gold-light: #f1cc7d;
+  --color-text-muted: #c2ae8a;
+  --color-text-faint: #9a8668;
+  --color-parchment: #eadbb6;
+  --color-parchment-dark: #d5bd8b;
+  --color-parchment-ink: #3a2616;
+  --color-parchment-muted: #6d5233;
+  --color-ember: #e8702a;
+  --color-ember-light: #ffb347;
+  --color-danger: #b5513a;
+  --color-arcane: #9fd6d2;
+  --color-border: rgba(149, 107, 62, 0.55);
+
+  /* Typography */
+  --font-display: 'Grenze', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --font-ui: 'Alegreya Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+
+  /* Shape */
+  --radius-panel: 6px;
+  --radius-slot: 5px;
+  --radius-button: 4px;
+
+  --shadow-panel: inset 0 0 0 3px rgba(26, 17, 11, 0.55), inset 0 0 0 4px rgba(214, 164, 77, 0.16),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+  --gap: 10px;
+}

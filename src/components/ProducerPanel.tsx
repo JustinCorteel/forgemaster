@@ -1,0 +1,166 @@
+import { useCallback } from 'react'
+import { haptics } from '../audio/haptics'
+import { sound } from '../audio/sound'
+import { BALANCE } from '../data/balance'
+import { PRODUCERS } from '../data/producers'
+import { canAfford, getPurchaseQuote } from '../systems/economy'
+import type { GameEngine, GameSnapshot } from '../systems/engine'
+import {
+  getAvailableProducers,
+  getProducerUnitClickBonus,
+  getProducerUnitRate,
+  getRevealedProducerCount,
+  isProducerAvailable,
+} from '../systems/production'
+import { aggregateEffects, getProducerUpgradeTrack } from '../systems/upgrades'
+import type { BuyMode } from '../types/game'
+import { formatNumber } from '../utils/format'
+import { MILESTONES } from '../data/milestones'
+import { Icon } from './Icon'
+import { ProducerCard } from './ProducerCard'
+import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
+import { UPGRADE_MAP } from '../data/upgrades'
+
+const MODES: { mode: BuyMode; label: string }[] = [
+  { mode: 1, label: '×1' },
+  { mode: 10, label: '×10' },
+  { mode: 'max', label: 'Max' },
+]
+
+const MATERIAL_INFO = Object.fromEntries(MILESTONES.map((m) => [m.id, m]))
+
+export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; engine: GameEngine }) {
+  const { state, buyMode } = snapshot
+  const effects = aggregateEffects(state.purchasedUpgrades)
+  const available = getAvailableProducers(state)
+  const revealed = getRevealedProducerCount(state)
+  const teaser = available[revealed] ?? null
+  // Once every worker is found, the heirs-only one shows as a promise of the Legacy tab.
+  const heirTeaser = teaser ? null : (PRODUCERS.find((p) => !isProducerAvailable(p, state)) ?? null)
+  // The anvil and the legacy lift every worker: shown in each card's rate.
+  const globalRate = snapshot.anvil.productionMultiplier * snapshot.legacy.boosts.production
+  const onBuy = useCallback(
+    (id: string) => {
+      if (!engine.buyProducer(id)) return
+      sound.purchase()
+      haptics.play('buy')
+      afterPaint(() => {
+        const card = byTestId(`producer-${id}`)
+        flash(card)
+        bounce(card?.querySelector('.slot'))
+        pop(card?.querySelector('.producer__owned'), 1.6)
+        dip(byTestId('ingots'))
+      })
+    },
+    [engine],
+  )
+  const onBuyUpgrade = useCallback(
+    (id: string) => {
+      if (!engine.buyUpgrade(id)) return
+      sound.chime(true)
+      haptics.play('buy')
+      afterPaint(() => {
+        const unlock = UPGRADE_MAP[id]?.unlock
+        const card = unlock?.type === 'producerOwned' ? byTestId(`producer-${unlock.producerId}`) : null
+        flash(card, 'rgba(241, 204, 125, 0.75)')
+        bounce(byTestId(`tier-${id}`))
+        bounce(card?.querySelector('.slot'))
+        dip(byTestId('ingots'))
+      })
+    },
+    [engine],
+  )
+
+  return (
+    <div className="side-panel__content" id="tab-workers" role="tabpanel" aria-labelledby="tab-button-workers">
+      <div className="side-panel__toolbar">
+        <span className="side-panel__hint">Hire workers. Their upgrades appear under each card.</span>
+        <div className="segmented" role="radiogroup" aria-label="Quantity to buy">
+          {MODES.map(({ mode, label }) => (
+            <button
+              key={String(mode)}
+              type="button"
+              role="radio"
+              aria-checked={buyMode === mode}
+              className={`segmented__option${buyMode === mode ? ' segmented__option--on' : ''}`}
+              onClick={() => engine.setBuyMode(mode)}
+              data-testid={`mode-${mode}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ul className="producer-list">
+        {available.slice(0, revealed).map((def) => {
+          const owned = state.producers[def.id] ?? 0
+          const unitRate = def.clickBonus
+            ? getProducerUnitClickBonus(def, effects)
+            : getProducerUnitRate(def, effects) * globalRate
+          const totalRate = unitRate * owned
+          const track = getProducerUpgradeTrack(def.id, state)
+          const material = def.byproduct ? MATERIAL_INFO[def.byproduct.material] : undefined
+          const materialRate = def.byproduct ? (snapshot.materialRates[def.byproduct.material] ?? 0) : 0
+          // This worker's share of that material (several workers could make the same one).
+          const byproductRate =
+            def.byproduct && materialRate > 0
+              ? owned *
+                def.byproduct.perSecond *
+                (effects.producer[def.id] ?? 1) *
+                (effects.material[def.byproduct.material] ?? 1) *
+                snapshot.legacy.boosts.materials
+              : 0
+          return (
+            <ProducerCard
+              key={def.id}
+              def={def}
+              owned={owned}
+              mode={buyMode}
+              quote={getPurchaseQuote(def, owned, state.ingots, buyMode, snapshot.legacy.boosts.workerPrice)}
+              unitRate={unitRate}
+              totalRate={totalRate}
+              shareOfProduction={
+                !def.clickBonus && state.productionPerSecond > 0 ? totalRate / state.productionPerSecond : 0
+              }
+              tierKey={track.tiers.map((t) => t.status).join(',')}
+              tiers={track.tiers}
+              offer={track.available}
+              offerAffordable={track.available !== null && canAfford(state.ingots, track.available.cost)}
+              nextTierAt={track.nextLocked?.owned ?? null}
+              byproductRate={byproductRate}
+              byproductName={material ? material.resource.toLowerCase() : null}
+              byproductIcon={material?.icon ?? null}
+              onBuy={onBuy}
+              onBuyUpgrade={onBuyUpgrade}
+            />
+          )
+        })}
+        {teaser && (
+          <li className="producer producer--hidden" data-testid="producer-teaser">
+            <span className="slot slot--empty">
+              <Icon id="lock" size={34} />
+            </span>
+            <div className="producer__body">
+              <h3 className="producer__name">Undiscovered worker</h3>
+              <p className="producer__desc">
+                Appears at {formatNumber(teaser.baseCost * BALANCE.producerRevealShare)} ingots produced.{' '}
+                {available.length - revealed > 1 && `${available.length - revealed} workers left to discover.`}
+              </p>
+            </div>
+          </li>
+        )}
+        {heirTeaser && (
+          <li className="producer producer--hidden producer--heir" data-testid="producer-heir-teaser">
+            <span className="slot slot--empty">
+              <Icon id={heirTeaser.icon} size={40} />
+            </span>
+            <div className="producer__body">
+              <h3 className="producer__name">{heirTeaser.name}</h3>
+              <p className="producer__desc">Only an heir can light it. Pass the forge on in the Legacy tab to hire it.</p>
+            </div>
+          </li>
+        )}
+      </ul>
+    </div>
+  )
+}

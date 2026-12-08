@@ -1,0 +1,437 @@
+/*
+  Phones and tablets held upright (v0.6.1): the forge never leaves the screen.
+
+  ┌──── header ────┐
+  │     forge      │  about half the height, always there to strike
+  │    section     │  workers, upgrades, armory… scrolls on its own
+  └── bottom bar ──┘  picks the section, under the thumb
+
+  Wider screens keep their columns; phones turned sideways (too short for this) keep the
+  scrolling page.
+*/
+
+/* Hidden outside the phone layout */
+.purses {
+  display: contents;
+}
+
+.phone-nav,
+.header__saves-glyph {
+  display: none;
+}
+
+/* Tablet header (one column): gold coins and embers side by side instead of stacked on each other. */
+@media (max-width: 1000px) {
+  .purses {
+    grid-area: coins;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .purses .coins {
+    grid-area: auto;
+  }
+}
+
+@media (max-width: 1000px) and (min-height: 560px) {
+  .app {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 47fr) minmax(0, 53fr) auto;
+    gap: 6px;
+    padding: 6px 6px 0;
+    overflow: hidden;
+  }
+
+  .header {
+    grid-row: 1;
+  }
+
+  .forge {
+    grid-row: 2;
+    min-height: 0;
+  }
+
+  /* The three possible sections share one row; only the chosen one shows. */
+  .side-panel,
+  .upgrades,
+  .column--left {
+    grid-row: 3;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-bronze) transparent;
+  }
+
+  .app[data-phone-view='side'] .upgrades,
+  .app[data-phone-view='side'] .column--left,
+  .app[data-phone-view='upgrades'] .side-panel,
+  .app[data-phone-view='upgrades'] .column--left,
+  .app[data-phone-view='stock'] .side-panel,
+  .app[data-phone-view='stock'] .upgrades {
+    display: none;
+  }
+
+  /* The bottom bar replaces the tab strip. */
+  .side-panel {
+    display: block;
+  }
+  .side-panel__tabs {
+    display: none;
+  }
+
+  /* Buy ×1 / ×10 / Max stays reachable while the list scrolls under it. */
+  .side-panel__toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 8px 10px;
+    background: var(--color-panel);
+    border-bottom: 1px solid rgba(26, 17, 11, 0.6);
+  }
+  .side-panel__hint {
+    display: none;
+  }
+  .segmented {
+    flex: 1;
+    display: flex;
+  }
+  .segmented__option {
+    flex: 1;
+    min-height: 38px;
+  }
+
+  .producer-list {
+    padding: 8px 8px 10px;
+  }
+
+  /* Bigger targets for the thumb */
+  .producer .button--buy,
+  .upgrade .button--buy,
+  .side-panel .button--buy {
+    min-height: 40px;
+    padding: 0 16px;
+  }
+
+  /* Upgrades: a list instead of a sideways shelf */
+  .upgrade-row {
+    flex-direction: column;
+    overflow: visible;
+    padding: 8px 8px 10px;
+  }
+  .upgrade,
+  .upgrade--owned,
+  .upgrade--next {
+    width: auto;
+  }
+
+  /* Materials and achievements: one after the other */
+  .column--left {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .column--left > .panel {
+    flex: none;
+  }
+
+  /* Forge: everything a little tighter so the anvil keeps its size. The stage's single cell has a
+     fixed height, so the anvil (a square) shrinks to fit it instead of pushing the combo meter out. */
+  .forge__stage {
+    padding: 2px 8px 0;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .anvil-button {
+    justify-self: center;
+    width: auto;
+    height: 100%;
+    max-width: 100%;
+  }
+  .forge__footer {
+    gap: 4px;
+    padding: 0 14px 6px;
+  }
+  .strike-value {
+    font-size: 13px;
+  }
+  .strike-value__num {
+    font-size: 17px;
+  }
+  .combo__labels {
+    margin-bottom: 4px;
+    font-size: 12.5px;
+  }
+  .combo__track {
+    margin-bottom: 14px;
+  }
+  .combo__notch-label {
+    top: 13px;
+    font-size: 10.5px;
+  }
+  .buffs {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 5px;
+  }
+  .buff {
+    padding: 3px 9px 5px 4px;
+    gap: 5px;
+  }
+  .buff svg {
+    width: 22px;
+    height: 22px;
+  }
+  .buff__name {
+    font-size: 14px;
+  }
+  .buff__detail {
+    font-size: 11.5px;
+  }
+
+  /* Notifications sit just above the bottom bar, smaller than on a desktop. */
+  .toasts {
+    top: auto;
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    left: 12px;
+    gap: 6px;
+    width: min(300px, calc(100vw - 24px));
+  }
+  .toast {
+    gap: 8px;
+    padding: 6px 10px 6px 6px;
+  }
+  .toast__icon {
+    width: 36px;
+    height: 36px;
+  }
+  .toast__icon svg {
+    width: 28px;
+    height: 28px;
+  }
+  .toast__kicker {
+    font-size: 11px;
+  }
+  .toast__title {
+    font-size: 16px;
+  }
+  .toast__text {
+    font-size: 12.5px;
+  }
+
+  /* ------------------------------------------------------------ the bottom bar */
+  .phone-nav {
+    grid-row: 4;
+    display: flex;
+    margin: 0 -6px;
+    padding: 0 4px env(safe-area-inset-bottom);
+    background: linear-gradient(180deg, #3a281e, #2a1d15);
+    border-top: 2px solid var(--color-bronze);
+    box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.35);
+  }
+
+  .phone-nav__item {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 0 7px;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-faint);
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* The chosen section: lit, with a gold notch along the top edge like a tab pulled forward. */
+  .phone-nav__item::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: 18%;
+    right: 18%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: transparent;
+  }
+  .phone-nav__item--on {
+    color: var(--color-gold-light);
+  }
+  .phone-nav__item--on::before {
+    background: var(--color-gold);
+    box-shadow: 0 0 10px rgba(214, 164, 77, 0.7);
+  }
+  .phone-nav__item--legacy.phone-nav__item--on {
+    color: var(--color-ember-light);
+  }
+
+  .phone-nav__icon {
+    display: grid;
+    place-items: center;
+    filter: grayscale(0.75) brightness(0.7);
+    transition: filter 160ms ease, transform 160ms ease;
+  }
+  .phone-nav__item--on .phone-nav__icon {
+    filter: drop-shadow(0 0 6px rgba(255, 179, 71, 0.45));
+    transform: translateY(-1px) scale(1.08);
+  }
+
+  .phone-nav__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: clip;
+    white-space: nowrap;
+  }
+
+  .phone-nav__dot {
+    position: absolute;
+    top: 7px;
+    left: calc(50% + 10px);
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--color-ember-light);
+    box-shadow: 0 0 6px rgba(255, 179, 71, 0.9);
+  }
+
+  /* Reputation towards the next armory customer */
+  .phone-nav__bar {
+    position: absolute;
+    left: 22%;
+    right: 22%;
+    bottom: 4px;
+    height: 2px;
+    border-radius: 1px;
+    background: rgba(10, 6, 4, 0.7);
+    overflow: hidden;
+  }
+  .phone-nav__bar > span {
+    display: block;
+    height: 100%;
+    background: var(--color-gold);
+  }
+}
+
+/* Phones: a compact header, so the forge gets the room. */
+@media (max-width: 640px) and (min-height: 560px) {
+  .header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'balance actions'
+      'coins stats';
+    row-gap: 6px;
+    column-gap: 10px;
+    padding: 8px 12px;
+  }
+  .brand,
+  .balance__label,
+  .coins__label,
+  .stat--click {
+    display: none;
+  }
+  .balance {
+    gap: 8px;
+    min-width: 0;
+  }
+  .balance__icon svg {
+    width: 34px;
+    height: 34px;
+  }
+  .balance__value {
+    min-width: 0;
+    font-size: clamp(22px, 6.6vw, 29px);
+  }
+  .purses {
+    gap: 14px;
+    min-height: 24px;
+  }
+  .coins {
+    gap: 5px;
+    padding: 0;
+    border: 0;
+  }
+  .coins svg {
+    width: 22px;
+    height: 22px;
+  }
+  .coins__value {
+    font-size: 17px;
+  }
+  .stats {
+    display: flex;
+    justify-content: flex-end;
+    gap: 14px;
+    text-align: right;
+  }
+  .stat dt {
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .stat dd {
+    font-size: 15px;
+    line-height: 1.15;
+  }
+  .header__actions {
+    gap: 5px;
+  }
+  .header__actions .icon-button,
+  .header__saves {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+  }
+  .header__saves-glyph {
+    display: inline-grid;
+  }
+  .header__saves-label {
+    display: none;
+  }
+}
+
+/* A big count-up (jackpot, delivery): the number glows while it rolls. */
+[data-rolling='up'].balance__value,
+[data-rolling='up'].coins__value {
+  color: var(--color-gold-light);
+  text-shadow: 0 0 12px rgba(255, 200, 90, 0.55);
+}
+.stat dd[data-rolling='up'] {
+  color: var(--color-ember-light);
+}
+
+/* Short phones (iPhone SE and the like): the forge takes a bigger share, its footer keeps only the
+   combo meter, and the strike value moves up to the header. */
+@media (max-width: 1000px) and (min-height: 560px) and (max-height: 760px) {
+  .app {
+    grid-template-rows: auto minmax(0, 56fr) minmax(0, 44fr) auto;
+  }
+  .strike-value,
+  .combo__notch-label {
+    display: none;
+  }
+  .combo__track {
+    margin-bottom: 6px;
+  }
+  .combo__hint {
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 640px) and (min-height: 560px) and (max-height: 760px) {
+  .header .stat--click {
+    display: block;
+  }
+}
