@@ -6,6 +6,7 @@ import type { GameEngine, GameSnapshot } from '../systems/engine'
 import type { ActiveEffect, ComboView, SpawnedEvent } from '../types/game'
 import { formatDuration, formatNumber, formatRate } from '../utils/format'
 import { CRYSTAL_SONG, getAnvilForm } from '../systems/anvil'
+import { getToolLevel } from '../systems/tools'
 import { Anvil } from './Anvil'
 import { IMPACT_POINT } from './anvilGeometry'
 import { EmberField } from './EmberField'
@@ -478,6 +479,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
             anvilRef={anvilRef}
             ingotRef={ingotRef}
             form={getAnvilForm(snapshot.state.anvil).id}
+            hammer={getToolLevel(snapshot.state.tools, 'hammer')}
             bonus={strikeBonus}
             trailRef={trailRef}
           />

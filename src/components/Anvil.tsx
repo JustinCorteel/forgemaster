@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+import { AnvilBody, AnvilDefs, HammerArt, HammerDefs, OUT } from './anvilArt'
 
 interface AnvilProps {
   hammerRef: Ref<SVGGElement>
@@ -10,32 +11,23 @@ interface AnvilProps {
   bonus?: 'fire' | 'luck' | 'steady' | null
   /** The streak a swing leaves while a strike bonus runs, flashed on each strike. */
   trailRef?: Ref<SVGPathElement>
+  /** v0.8.3: level of the Hammer tool (0–6): the hammer gets bands, temper colours, a master's polish… */
+  hammer?: number
 }
 
-const OUT = '#120c08'
-
 /** The central illustration: stump, anvil, glowing bar and the hammer. */
-export function Anvil({ hammerRef, anvilRef, ingotRef, form = 'iron', bonus = null, trailRef }: AnvilProps) {
+export function Anvil({ hammerRef, anvilRef, ingotRef, form = 'iron', bonus = null, trailRef, hammer = 0 }: AnvilProps) {
   return (
     <svg
       className="anvil-art"
       data-form={form}
       data-bonus={bonus ?? undefined}
+      data-hammer={hammer}
       viewBox="0 -80 440 440"
       aria-hidden="true"
       focusable="false"
     >
       <defs>
-        <linearGradient id="av-iron" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style={{ stopColor: 'var(--anvil-a)' }} />
-          <stop offset="0.3" style={{ stopColor: 'var(--anvil-b)' }} />
-          <stop offset="1" style={{ stopColor: 'var(--anvil-c)' }} />
-        </linearGradient>
-        <linearGradient id="av-top" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" style={{ stopColor: 'var(--anvil-edge)' }} />
-          <stop offset="0.55" style={{ stopColor: 'var(--anvil-shine)' }} />
-          <stop offset="1" style={{ stopColor: 'var(--anvil-edge)' }} />
-        </linearGradient>
         <linearGradient id="av-wood" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#3f2515" />
           <stop offset="0.45" stopColor="#7a4a2b" />
@@ -61,16 +53,8 @@ export function Anvil({ hammerRef, anvilRef, ingotRef, form = 'iron', bonus = nu
           <stop offset="0.5" stopColor="rgba(255,130,40,.35)" />
           <stop offset="1" stopColor="rgba(255,110,30,0)" />
         </radialGradient>
-        <linearGradient id="av-head" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#4d5458" />
-          <stop offset="0.4" stopColor="#a9b1b5" />
-          <stop offset="1" stopColor="#3d4347" />
-        </linearGradient>
-        <linearGradient id="av-handle" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#a06a40" />
-          <stop offset="0.5" stopColor="#7a4a2b" />
-          <stop offset="1" stopColor="#4a2c18" />
-        </linearGradient>
+        <AnvilDefs p="av-" form={form} />
+        <HammerDefs p="av-" level={hammer} />
         {/* v0.8.1: the bonus glow, its colour from --bonus-glow (see components.css) */}
         <radialGradient id="av-bonus-halo" cx="0.5" cy="0.5" r="0.5">
           <stop offset="0" style={{ stopColor: 'var(--bonus-core)', stopOpacity: 0.9 }} />
@@ -108,28 +92,7 @@ export function Anvil({ hammerRef, anvilRef, ingotRef, form = 'iron', bonus = nu
       </g>
 
       <g ref={anvilRef} className="anvil-body">
-        {/* Body */}
-        <path
-          d="M52 131 C80 118 110 116 130 116 L382 116 L382 152 C360 152 330 156 302 168 C286 176 278 192 280 206 L292 226 C310 232 330 236 336 250 L336 262 L124 262 L124 250 C130 236 150 232 168 226 L180 206 C182 192 174 176 158 168 C138 160 100 150 52 131 Z"
-          fill="url(#av-iron)"
-          stroke={OUT}
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        {/* Top plane */}
-        <path
-          d="M52 131 C80 115 108 107 132 107 L378 107 L382 116 L130 116 C110 116 80 118 52 131 Z"
-          fill="url(#av-top)"
-          stroke={OUT}
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        <path d="M134 119 L380 119" stroke="rgba(255,255,255,.18)" strokeWidth="2" />
-        <rect x="346" y="109" width="16" height="5" rx="1" fill="#2a2e31" />
-        <circle cx="326" cy="111.5" r="2.6" fill="#2a2e31" />
-        {/* Waist shading and feet highlight */}
-        <path d="M168 226 L180 206 C182 192 174 176 158 168 L196 168 C202 182 202 200 196 226 Z" fill="rgba(0,0,0,.22)" />
-        <path d="M130 250 L330 250" stroke="rgba(255,255,255,.12)" strokeWidth="2" />
+        <AnvilBody p="av-" form={form} />
       </g>
 
       {/* The bar on the face: cold iron, red, then white hot, blended by --temp (set by ForgeClicker) */}
@@ -162,14 +125,7 @@ export function Anvil({ hammerRef, anvilRef, ingotRef, form = 'iron', bonus = nu
           <path className="hammer-flame" d="M222 24 C221 4 228 -6 233 -34 C237 -10 244 2 243 24 Z" />
           <path className="hammer-flame" d="M237 24 C238 10 243 2 247 -12 C250 0 254 10 254 24 Z" />
         </g>
-        <g stroke={OUT} strokeWidth="3" strokeLinejoin="round">
-          <rect x="246" y="42" width="190" height="15" rx="7" fill="url(#av-handle)" />
-          <path d="M392 44 L392 55 M404 44 L404 55 M416 44 L416 55" stroke="#2e1a0c" strokeWidth="2" />
-          <path d="M212 88 L252 88 L252 46 L246 22 L218 22 L212 46 Z" fill="url(#av-head)" />
-          <rect x="210" y="78" width="44" height="11" rx="2" fill="#5d6469" />
-          <rect x="248" y="44" width="9" height="11" rx="1.5" fill="#6d7479" strokeWidth="2" />
-          <path d="M224 30 L224 72" stroke="rgba(255,255,255,.35)" strokeWidth="2.5" strokeLinecap="round" />
-        </g>
+        <HammerArt p="av-" level={hammer} />
         {/* …and runes burning on it, with its edges lit */}
         <g className="anvil-hammer__epic anvil-hammer__runes" fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d="M212 88 L252 88 L252 46 L246 22 L218 22 L212 46 Z" strokeWidth="2.5" />

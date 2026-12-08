@@ -13,16 +13,12 @@ import {
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { getMaterialStock, isMaterialDiscovered } from '../systems/materials'
 import { formatCompact, formatNumber, formatRate } from '../utils/format'
+import { AnvilIcon } from './anvilArt'
 import { Icon } from './Icon'
 import { afterPaint, bounce, byTestId, dip, flash, shake } from './juice'
 
 const MATERIAL = Object.fromEntries(MILESTONES.map((m) => [m.id, m]))
 const pct = (v: number) => `${Math.round(v * 100)}%`
-
-/** Icon of the material a form is made of (iron for the first one). */
-function formIcon(material: string | null): string {
-  return material ? (MATERIAL[material]?.icon ?? 'iron') : 'iron'
-}
 
 const BLOCKER_TEXT: Record<Exclude<AnvilBlocker, 'max' | 'undiscovered'>, string> = {
   iron: 'Not enough iron yet.',
@@ -83,7 +79,7 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
 
       <div className="anvil-current" data-testid="anvil-current">
         <span className="slot" data-testid="anvil-current-icon">
-          <Icon id={formIcon(form.material)} size={44} />
+          <AnvilIcon form={form.id} width={50} />
         </span>
         <div className="anvil-current__body">
           <h3 className="anvil-current__name">{level === 0 ? 'Plain Iron Anvil' : form.name}</h3>
@@ -178,7 +174,7 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
               data-testid={`anvil-form-${f.id}`}
             >
               <span className="anvil-form__icon">
-                {discovered ? <Icon id={formIcon(f.material)} size={30} /> : <Icon id="lock" size={22} />}
+                {discovered ? <AnvilIcon form={f.id} width={54} /> : <Icon id="lock" size={22} />}
               </span>
               <span className="anvil-form__name">{discovered ? f.name.replace(' Anvil', '') : '?'}</span>
             </li>

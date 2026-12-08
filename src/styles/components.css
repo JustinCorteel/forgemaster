@@ -524,8 +524,10 @@
 }
 
 .anvil-hammer {
-  transform-box: fill-box;
-  transform-origin: 92.9% 40.3%;
+  /* The hand on the handle, in the drawing's own units (v0.8.3: was a share of the hammer's box,
+     which moved whenever something was added to the hammer) */
+  transform-box: view-box;
+  transform-origin: 420px 49px;
   transform: rotate(24deg);
 }
 
@@ -2286,62 +2288,84 @@
 
 /* ================================================================ Anvil forms (Anvil tab) */
 
-/* Metal of the anvil art, per form */
-.anvil-art {
-  --anvil-a: #7a8287;
-  --anvil-b: #525a5f;
-  --anvil-c: #25292c;
-  --anvil-edge: #8c9499;
-  --anvil-shine: #c4cbcf;
+/* Metal of the anvil art, per form: see ANVIL_PALETTE in anvilArt.tsx (v0.8.3) */
+
+/* What lives in some forms: crystal veins and adamantite seams glow, starmetal twinkles, a sheen
+   runs over the mithril, and an enchanted hammer breathes. */
+.anvil-glow--veins {
+  animation: anvil-breathe 2400ms ease-in-out infinite alternate;
 }
-.anvil-art[data-form='copper'] {
-  --anvil-a: #c98457;
-  --anvil-b: #8c4c28;
-  --anvil-c: #3d1c0c;
-  --anvil-edge: #b8764a;
-  --anvil-shine: #f2c09a;
+
+.anvil-glow--seams {
+  animation: anvil-breathe 1700ms ease-in-out infinite alternate;
 }
-.anvil-art[data-form='steel'] {
-  --anvil-a: #9fb0bb;
-  --anvil-b: #61727d;
-  --anvil-c: #28323a;
-  --anvil-edge: #a9bac4;
-  --anvil-shine: #e6eef3;
+
+@keyframes anvil-breathe {
+  from {
+    opacity: 0.62;
+  }
+  to {
+    opacity: 1;
+  }
 }
-.anvil-art[data-form='gilded'] {
-  --anvil-a: #d9b25a;
-  --anvil-b: #9c7426;
-  --anvil-c: #4a330d;
-  --anvil-edge: #caa04a;
-  --anvil-shine: #fbe7a6;
+
+.anvil-stars--a {
+  animation: anvil-twinkle 2600ms ease-in-out infinite alternate;
 }
-.anvil-art[data-form='crystal'] {
-  --anvil-a: #7fb9bd;
-  --anvil-b: #3f7c86;
-  --anvil-c: #173a42;
-  --anvil-edge: #8cc6c8;
-  --anvil-shine: #e3fbf8;
+
+.anvil-stars--b {
+  animation: anvil-twinkle 2600ms ease-in-out -1300ms infinite alternate;
 }
-.anvil-art[data-form='mithril'] {
-  --anvil-a: #c7d8ea;
-  --anvil-b: #7f99b4;
-  --anvil-c: #33465a;
-  --anvil-edge: #b9cde0;
-  --anvil-shine: #f6fbff;
+
+@keyframes anvil-twinkle {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
 }
-.anvil-art[data-form='adamantite'] {
-  --anvil-a: #5f9d74;
-  --anvil-b: #2f6046;
-  --anvil-c: #12291c;
-  --anvil-edge: #6aa982;
-  --anvil-shine: #c8efd5;
+
+.anvil-sheen {
+  transform-box: view-box;
+  animation: anvil-sheen 6500ms ease-in-out infinite;
 }
-.anvil-art[data-form='starmetal'] {
-  --anvil-a: #6b67a8;
-  --anvil-b: #3b3874;
-  --anvil-c: #16142e;
-  --anvil-edge: #7a76b8;
-  --anvil-shine: #d9d5ff;
+
+@keyframes anvil-sheen {
+  0% {
+    transform: translateX(0);
+  }
+  55%,
+  100% {
+    transform: translateX(470px);
+  }
+}
+
+.hammer-magic {
+  animation: anvil-breathe 1400ms ease-in-out infinite alternate;
+}
+
+.anvil-mini .anvil-glow,
+.anvil-mini .anvil-stars,
+.anvil-mini .anvil-sheen,
+.hammer-mini .hammer-magic {
+  animation: none;
+}
+
+.anvil-mini .anvil-sheen {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anvil-glow,
+  .anvil-stars,
+  .hammer-magic {
+    animation: none;
+  }
+  .anvil-sheen {
+    animation: none;
+    display: none;
+  }
 }
 
 .anvil-current {

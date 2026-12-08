@@ -1,6 +1,22 @@
-# FORGEMASTER — Prototype 0.8.2
+# FORGEMASTER — Prototype 0.8.3
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.8.3 — des enclumes et des marteaux qu'on reconnaît
+
+- **L'enclume redessinée** (`src/components/anvilArt.tsx`) : table d'acier rapportée avec sa soudure, marche entre la bigorne et la table, trou carré et trou rond, dessous de la bigorne et du talon dans l'ombre, dessus des pieds éclairé, usure sur l'arête de la table, et le feu de la forge qui réchauffe les arêtes de gauche. La silhouette et la hauteur de la table ne bougent pas : le marteau tombe toujours sur la barre.
+- **Chaque forme a son identité**, plus seulement sa couleur :
+  - Iron : fer brut, calamine et coups ;
+  - Copper-Banded : corps en fer, cerclages en cuivre rivetés autour de la taille, de la bigorne et du talon, un peu de vert-de-gris ;
+  - Steel : acier brossé et poinçon du maître sur la taille ;
+  - Gilded : fer noirci, filet d'or sur la soudure et à la base, pointe de bigorne dorée, rinceaux et médaillon avec un rubis ;
+  - Crystal-Veined : veines lumineuses qui respirent, cristaux qui sortent du pied et du talon ;
+  - Mithril : argent bleuté, gravure elfique en rinceau de feuilles, gemme, reflet qui glisse sur le métal ;
+  - Adamantite : plaques à facettes et joints incandescents (« never cools ») ;
+  - Starmetal : fer météorique avec le motif de Widmanstätten, nébuleuse et étoiles qui scintillent.
+- **Le marteau suit l'outil Hammer** : simple, puis cerclé de fer (Reinforced), couleurs de revenu bleu-violet-paille (Tempered), poli avec virole en laiton et poignée en cuir (Master's), lueur violette (Enchanted), runes qui brûlent (Rune-Etched), et manche en os avec une corne de dragon (Dragonbone).
+- Le pivot du marteau est maintenant donné en unités du dessin (`transform-box: view-box`, 420 px 49 px). Avant, c'était une part de la boîte du marteau, et elle bougeait dès qu'on ajoutait quelque chose au marteau, comme le halo de la 0.8.1.
+- **Onglets** : l'onglet Anvil montre chaque forme en petite enclume, et non plus le lingot de son matériau. Dans Tools, l'icône du marteau est ton marteau actuel.
 
 ## 0.8.2 — un Ember dépensé garde son bonus
 

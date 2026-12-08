@@ -798,6 +798,19 @@ with sync_playwright() as p:
     pgv.locator(".relics").screenshot(path=OUT + "/relics.png")
     check("Anvil powers: rhythm pips and the crystal are shown", pgv.locator("[data-testid=rhythm]").count() == 1
           and pgv.locator("[data-testid=crystal-charge]").count() == 1 and pgv.locator("[data-testid=crystal-gauge]").count() == 1)
+    # v0.8.3: the anvil is drawn in its form, the hammer as the Hammer tool's level, in the forge and the tabs.
+    check("Anvil art: the hammer shows the Hammer tool's level, in the forge and in Tools",
+          pgv.locator(".anvil-art").get_attribute("data-hammer") == "6"
+          and pgv.locator("[data-testid=tool-hammer] .hammer-mini").get_attribute("data-hammer") == "dragonbone")
+    check("Anvil art: the Crystal-Veined form has glowing veins", pgv.locator(".anvil-art .anvil-glow--veins").count() == 1)
+    pgv.locator("[data-testid=tab-anvil]").click()
+    pgv.wait_for_timeout(200)
+    check("Anvil tab: the forms are drawn as small anvils",
+          pgv.locator("[data-testid=anvil-current-icon] .anvil-mini").get_attribute("data-form") == "crystal"
+          and pgv.locator(".anvil-forms .anvil-mini").count() >= 5)
+    pgv.locator(".side-panel").screenshot(path=OUT + "/anvil_tab_forms.png")
+    pgv.locator("[data-testid=tab-tools]").click()
+    pgv.wait_for_timeout(200)
     gb = pgv.locator(".anvil-button").bounding_box()
     burst = False
     rang = False
@@ -918,7 +931,8 @@ with sync_playwright() as p:
     check("phone: a purchase vibrates", 40 in pp.evaluate("window.__vib"), str(pp.evaluate("window.__vib")))
     pp.wait_for_timeout(700)
     check("rolling counter: the value changes at once, the text catches up",
-          ing_value != ing_before and pp.locator("[data-testid=ingots]").inner_text() == pp.locator("[data-testid=ingots]").get_attribute("data-value"),
+          # Production keeps ticking between the two reads: within 2 ingots is caught up (a lagging roll is ~80 behind).
+          ing_value != ing_before and abs(num(pp.locator("[data-testid=ingots]").inner_text()) - num(pp.locator("[data-testid=ingots]").get_attribute("data-value"))) <= 2,
           f"{ing_before} -> {ing_value} / {pp.locator('[data-testid=ingots]').inner_text()}")
     n = len(pp.evaluate("window.__vib"))
     pp.locator(".anvil-button").tap()

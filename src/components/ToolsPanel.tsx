@@ -8,6 +8,7 @@ import { formatNumber } from '../utils/format'
 import { BALANCE } from '../data/balance'
 import { getMaterialStock, getMintableCoins, isMaterialDiscovered } from '../systems/materials'
 import { GuildHall } from './GuildHall'
+import { HammerIcon } from './anvilArt'
 import { Icon } from './Icon'
 import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
 
@@ -35,7 +36,7 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
           return (
             <li key={def.id} className={`tool${affordable ? ' tool--ready' : ''}${level === 0 ? ' tool--new' : ''}`} data-testid={`tool-${def.id}`}>
               <span className="slot">
-                <Icon id={def.icon} size={44} />
+                {def.id === 'hammer' ? <HammerIcon level={level} size={50} /> : <Icon id={def.icon} size={44} />}
                 <span className="tool__pips" aria-hidden="true">
                   {def.levels.map((_, i) => (
                     <span key={i} className={`tool__pip${i < level ? ' tool__pip--on' : ''}`} />
