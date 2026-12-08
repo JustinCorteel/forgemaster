@@ -1,3 +1,5 @@
+import { L } from '../i18n'
+
 // Copy of the save kept outside the browser (the player's Claude account when the
 // game runs as a published artifact). Framework-agnostic: the engine owns one
 // CloudSync once a RemoteSaveStore is available.
@@ -21,8 +23,12 @@ export interface CloudStatus {
 export const CLOUD_OFF: CloudStatus = { state: 'off', lastSyncedAt: null }
 
 /** Shown to viewers who may open the page but not write to it (e.g. friends on a public link). */
-export const CLOUD_NO_ACCESS =
-  'Not available with your access to this page. Your progress is saved in this browser; keep a save code to be safe.'
+export function cloudNoAccess(): string {
+  return L(
+    'Not available with your access to this page. Your progress is saved in this browser; keep a save code to be safe.',
+    'Indisponible avec votre accès à cette page. Votre progression est enregistrée dans ce navigateur ; gardez un code de sauvegarde par sécurité.',
+  )
+}
 
 /** At most one cloud write per this interval, except forced writes (manual save, leaving the page). */
 export const CLOUD_MIN_INTERVAL_MS = 30_000
@@ -50,9 +56,12 @@ function errorCode(e: unknown): string | undefined {
 
 function describeError(e: unknown): string {
   const code = errorCode(e)
-  if (code === 'quota_exceeded') return 'Cloud storage is full.'
-  if (code === 'revoked') return 'Cloud save is no longer available on this page.'
-  return 'Could not reach your cloud save. Your progress is still saved in this browser.'
+  if (code === 'quota_exceeded') return L('Cloud storage is full.', 'Le stockage en ligne est plein.')
+  if (code === 'revoked') return L('Cloud save is no longer available on this page.', 'La sauvegarde en ligne n’est plus disponible sur cette page.')
+  return L(
+    'Could not reach your cloud save. Your progress is still saved in this browser.',
+    'Impossible de joindre votre sauvegarde en ligne. Votre progression reste enregistrée dans ce navigateur.',
+  )
 }
 
 /**
@@ -122,7 +131,7 @@ export class CloudSync {
         // This viewer may play but not write here (view-only access): a normal situation, not an error.
         this.disabled = true
         this.pending = null
-        this.setStatus({ state: 'off', lastSyncedAt: null, message: CLOUD_NO_ACCESS })
+        this.setStatus({ state: 'off', lastSyncedAt: null, message: cloudNoAccess() })
       } else {
         this.setStatus({ state: 'error', lastSyncedAt: this.status.lastSyncedAt, message: describeError(e) })
       }

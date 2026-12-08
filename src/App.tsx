@@ -19,9 +19,12 @@ import { Toasts } from './components/Toasts'
 import { UpdateBanner } from './components/UpdateBanner'
 import { UpgradePanel } from './components/UpgradePanel'
 import { PATCH_NOTES } from './data/patchNotes'
+import { L, useLang } from './i18n'
 import { useGame, useHapticsSetting, useMusicSetting, usePatchNotes, useSoundSetting } from './hooks/useGame'
 
 export default function App() {
+  // v0.8.5: the whole game redraws in the other language at once.
+  useLang()
   const { snapshot, engine, takeOver } = useGame()
   const [soundOn, toggleSound] = useSoundSetting()
   const [musicOn, toggleMusic] = useMusicSetting()
@@ -69,8 +72,11 @@ export default function App() {
           haptics={hapticsSetting}
           onHapticsBlocked={() =>
             engine.notify(
-              'Vibration is blocked here',
-              'Phones only let a game vibrate when it is opened on its own page, not shown inside Claude. Open FORGEMASTER.html in Chrome to feel it. Silent mode turns it off too.',
+              L('Vibration is blocked here', 'Les vibrations sont bloquées ici'),
+              L(
+                'Phones only let a game vibrate when it is opened on its own page, not shown inside Claude. Open FORGEMASTER.html in Chrome to feel it. Silent mode turns it off too.',
+                'Les téléphones ne laissent un jeu vibrer que s’il est ouvert sur sa propre page, pas affiché dans Claude. Ouvrez FORGEMASTER.html dans Chrome pour le sentir. Le mode silencieux les coupe aussi.',
+              ),
               'lock',
             )
           }

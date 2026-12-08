@@ -1,6 +1,8 @@
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
 import { GUILD_UPGRADES } from '../data/guild'
+import { L } from '../i18n'
+import { tGuild } from '../i18n/data'
 import { canAfford } from '../systems/economy'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { describeGuild, describeGuildStep, getGuildCost, getGuildLevel } from '../systems/guild'
@@ -20,12 +22,15 @@ export function GuildHall({ snapshot, engine }: { snapshot: GameSnapshot; engine
     return (
       <section className="guild guild--locked" aria-labelledby="guild-title" data-testid="guild-locked">
         <h3 className="guild__title" id="guild-title">
-          <Icon id="lock" size={22} /> Guild Hall
+          <Icon id="lock" size={22} /> {L('Guild Hall', 'Maison de la guilde')}
         </h3>
         <p className="guild__intro">
-          Opens once every tool is fully upgraded: {owned} of {total} levels so far. Its upgrades never run out.
+          {L(
+            `Opens once every tool is fully upgraded: ${owned} of ${total} levels so far. Its upgrades never run out.`,
+            `Ouvre quand tous les outils sont au maximum : ${owned} niveaux sur ${total} pour l’instant. Ses améliorations ne s’épuisent jamais.`,
+          )}
         </p>
-        <span className="progress" role="progressbar" aria-label="Workshop" aria-valuemin={0} aria-valuemax={total} aria-valuenow={owned}>
+        <span className="progress" role="progressbar" aria-label={L('Workshop', 'Atelier')} aria-valuemin={0} aria-valuemax={total} aria-valuenow={owned}>
           <span className="progress__fill" style={{ width: `${(owned / total) * 100}%` }} />
         </span>
       </section>
@@ -49,12 +54,15 @@ export function GuildHall({ snapshot, engine }: { snapshot: GameSnapshot; engine
     <section className="guild" aria-labelledby="guild-title" data-testid="guild">
       <div className="guild__head">
         <h3 className="guild__title" id="guild-title">
-          Guild Hall
+          {L('Guild Hall', 'Maison de la guilde')}
         </h3>
-        <span className="guild__note">No last level. Starts over when the forge is passed on.</span>
+        <span className="guild__note">
+          {L('No last level. Starts over when the forge is passed on.', 'Pas de dernier niveau. Repart de zéro quand la forge est transmise.')}
+        </span>
       </div>
       <ul className="tool-list">
-        {GUILD_UPGRADES.map((def) => {
+        {GUILD_UPGRADES.map((entry) => {
+          const def = tGuild(entry)
           const level = getGuildLevel(state.guild, def.id)
           const cost = getGuildCost(def, level + 1, guild.discount)
           const affordable = canAfford(state.goldCoins, cost)
@@ -67,16 +75,16 @@ export function GuildHall({ snapshot, engine }: { snapshot: GameSnapshot; engine
                 <div className="tool__top">
                   <h3 className="tool__name">{def.name}</h3>
                   <span className="tool__level" data-testid={`guild-level-${def.id}`}>
-                    Level {level}
+                    {L(`Level ${level}`, `Niveau ${level}`)}
                   </span>
                 </div>
                 <p className="tool__role">{def.title}</p>
                 {level > 0 && <p className="tool__total">{describeGuild(def, level)}</p>}
-                <p className="tool__next">Next level: {describeGuildStep(def)}.</p>
+                <p className="tool__next">{L(`Next level: ${describeGuildStep(def)}.`, `Niveau suivant : ${describeGuildStep(def)}.`)}</p>
                 <div className="tool__buy">
                   <span
                     className={`price price--coins${affordable ? '' : ' price--short'}`}
-                    title={`${formatNumber(cost)} Gold Coins`}
+                    title={L(`${formatNumber(cost)} Gold Coins`, `${formatNumber(cost)} pièces d’or`)}
                   >
                     <Icon id="goldCoin" size={18} />
                     {formatCompact(cost)}
@@ -88,7 +96,7 @@ export function GuildHall({ snapshot, engine }: { snapshot: GameSnapshot; engine
                     onClick={() => buy(def.id)}
                     data-testid={`buy-guild-${def.id}`}
                   >
-                    {level === 0 ? 'Buy' : 'Upgrade'}
+                    {level === 0 ? L('Buy', 'Acheter') : L('Upgrade', 'Améliorer')}
                   </button>
                 </div>
               </div>

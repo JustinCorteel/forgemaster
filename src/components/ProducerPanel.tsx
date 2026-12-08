@@ -3,6 +3,8 @@ import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
 import { BALANCE } from '../data/balance'
 import { PRODUCERS } from '../data/producers'
+import { L } from '../i18n'
+import { tMaterial, tProducer } from '../i18n/data'
 import { canAfford, getPurchaseQuote } from '../systems/economy'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import {
@@ -21,10 +23,10 @@ import { ProducerCard } from './ProducerCard'
 import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
 import { UPGRADE_MAP } from '../data/upgrades'
 
-const MODES: { mode: BuyMode; label: string }[] = [
-  { mode: 1, label: '×1' },
-  { mode: 10, label: '×10' },
-  { mode: 'max', label: 'Max' },
+const MODES: { mode: BuyMode; label: () => string }[] = [
+  { mode: 1, label: () => '×1' },
+  { mode: 10, label: () => '×10' },
+  { mode: 'max', label: () => L('Max', 'Max') },
 ]
 
 const MATERIAL_INFO = Object.fromEntries(MILESTONES.map((m) => [m.id, m]))
@@ -74,8 +76,10 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
   return (
     <div className="side-panel__content" id="tab-workers" role="tabpanel" aria-labelledby="tab-button-workers">
       <div className="side-panel__toolbar">
-        <span className="side-panel__hint">Hire workers. Their upgrades appear under each card.</span>
-        <div className="segmented" role="radiogroup" aria-label="Quantity to buy">
+        <span className="side-panel__hint">
+          {L('Hire workers. Their upgrades appear under each card.', 'Embauchez des ouvriers. Leurs améliorations apparaissent sous chaque carte.')}
+        </span>
+        <div className="segmented" role="radiogroup" aria-label={L('Quantity to buy', 'Quantité à acheter')}>
           {MODES.map(({ mode, label }) => (
             <button
               key={String(mode)}
@@ -86,7 +90,7 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
               onClick={() => engine.setBuyMode(mode)}
               data-testid={`mode-${mode}`}
             >
-              {label}
+              {label()}
             </button>
           ))}
         </div>
@@ -128,7 +132,7 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
               offerAffordable={track.available !== null && canAfford(state.ingots, track.available.cost)}
               nextTierAt={track.nextLocked?.owned ?? null}
               byproductRate={byproductRate}
-              byproductName={material ? material.resource.toLowerCase() : null}
+              byproductName={material ? tMaterial(material).resource.toLowerCase() : null}
               byproductIcon={material?.icon ?? null}
               onBuy={onBuy}
               onBuyUpgrade={onBuyUpgrade}
@@ -141,10 +145,14 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
               <Icon id="lock" size={34} />
             </span>
             <div className="producer__body">
-              <h3 className="producer__name">Undiscovered worker</h3>
+              <h3 className="producer__name">{L('Undiscovered worker', 'Ouvrier inconnu')}</h3>
               <p className="producer__desc">
-                Appears at {formatNumber(teaser.baseCost * BALANCE.producerRevealShare)} ingots produced.{' '}
-                {available.length - revealed > 1 && `${available.length - revealed} workers left to discover.`}
+                {L(
+                  `Appears at ${formatNumber(teaser.baseCost * BALANCE.producerRevealShare)} ingots produced.`,
+                  `Apparaît à ${formatNumber(teaser.baseCost * BALANCE.producerRevealShare)} lingots produits.`,
+                )}{' '}
+                {available.length - revealed > 1 &&
+                  L(`${available.length - revealed} workers left to discover.`, `Encore ${available.length - revealed} ouvriers à découvrir.`)}
               </p>
             </div>
           </li>
@@ -155,8 +163,13 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
               <Icon id={heirTeaser.icon} size={40} />
             </span>
             <div className="producer__body">
-              <h3 className="producer__name">{heirTeaser.name}</h3>
-              <p className="producer__desc">Only an heir can light it. Pass the forge on in the Legacy tab to hire it.</p>
+              <h3 className="producer__name">{tProducer(heirTeaser).name}</h3>
+              <p className="producer__desc">
+                {L(
+                  'Only an heir can light it. Pass the forge on in the Legacy tab to hire it.',
+                  'Seul un héritier peut l’allumer. Transmettez la forge dans l’onglet Héritage pour l’embaucher.',
+                )}
+              </p>
             </div>
           </li>
         )}

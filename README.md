@@ -1,6 +1,18 @@
-# FORGEMASTER — Prototype 0.8.4
+# FORGEMASTER — Prototype 0.8.5
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.8.5 — anglais ou français
+
+- **Un bouton EN / FR** dans la barre d’outils, à côté du son et de la musique. Il affiche la langue en cours, et un clic passe à l’autre. L’anglais reste la langue par défaut. Le choix est gardé sur l’appareil (`forgemaster.lang`, ou `forgemaster-test.lang` sur le canal test), pas dans la sauvegarde, comme les réglages du son.
+- **Tout est traduit** : interface, avis, fenêtres, noms et descriptions des ouvriers (15), améliorations (109), outils (26 niveaux), succès, événements, matériaux, clients et objets, les 51 légendes, reliques, Anciens Maîtres, formes d’enclume, Maison de la guilde, parchemins du marchand et notes de version.
+- **Nombres à la française** : virgule décimale, espace fine pour les milliers (1 234), k / M / Md / Bn / Bd… en abrégé, « 4,1 milliards » en long (échelle longue : milliard = 10⁹, billion = 10¹²), espace insécable avant % et les deux-points, « j » pour les jours.
+- **Comment c’est construit** (`src/i18n`) :
+  - `L('Deliver', 'Livrer')` là où le texte est affiché ;
+  - le français des données est dans `src/i18n/fr.ts`, rangé par identifiant, et `src/i18n/data.ts` donne chaque entrée dans la langue en cours ;
+  - les espaces insécables de la typographie française sont ajoutées automatiquement ;
+  - `tests/i18n.test.ts` échoue si une entrée de données n’a pas son français, par exemple un nouvel ouvrier ajouté sans traduction.
+- Au passage, la Maison de la guilde affichait « Rare orders ×1 as likely » au lieu de ×1.08 : `formatCompact` arrondissait sous 10 000. Elle affiche maintenant deux décimales.
 
 ## 0.8.4 — les pièces légendaires ont un nom
 

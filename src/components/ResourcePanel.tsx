@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode } from 'react'
 import { MILESTONES } from '../data/milestones'
 import { isArmoryUnlocked } from '../systems/armory'
-import { producerPlural } from '../data/producers'
+import { L } from '../i18n'
+import { tMaterial, tProducerPlural } from '../i18n/data'
 import { BALANCE } from '../data/balance'
 import { MATERIAL_SOURCES } from '../systems/materials'
 import { isMilestoneReached } from '../systems/milestones'
@@ -30,11 +31,12 @@ export function ResourcePanel({
     <section className="panel resources" aria-labelledby="resources-title">
       <div className="panel__head">
         <h2 className="panel__title" id="resources-title">
-          Materials
+          {L('Materials', 'Matériaux')}
         </h2>
       </div>
       <ul className="materials">
-        {MILESTONES.map((m, index) => {
+        {MILESTONES.map((entry, index) => {
+          const m = tMaterial(entry)
           if (nextIndex >= 0 && index > nextIndex) return null
           const reached = isMilestoneReached(m, state.totalProduced)
           if (m.functional) {
@@ -42,16 +44,16 @@ export function ResourcePanel({
               <Fragment key={m.id}>
                 <StockRow
                   icon={m.icon}
-                  name={`${m.resource} ingots`}
-                  note="Spend them in the workshop"
+                  name={L(`${m.resource} ingots`, 'Lingots de fer')}
+                  note={L('Spend them in the workshop', 'À dépenser dans l’atelier')}
                   amount={state.ingots}
                 />
                 {(isArmoryUnlocked(state.totalProduced) || state.goldCoins > 0) && (
                   <StockRow
                     className="material--coins"
                     icon="goldCoin"
-                    name="Gold Coins"
-                    note="Earned at the armory, spent on tools"
+                    name={L('Gold Coins', 'Pièces d’or')}
+                    note={L('Earned at the armory, spent on tools', 'Gagnées à l’armurerie, dépensées en outils')}
                     amount={state.goldCoins}
                   />
                 )}
@@ -61,7 +63,7 @@ export function ResourcePanel({
           const sources = MATERIAL_SOURCES[m.id]
           if (reached && sources?.length) {
             const rate = materialRates[m.id] ?? 0
-            const names = sources.map(producerPlural).join(' and ')
+            const names = sources.map(tProducerPlural).join(L(' and ', ' et '))
             return (
               <StockRow
                 key={m.id}
@@ -71,8 +73,10 @@ export function ResourcePanel({
                 name={m.resource}
                 note={
                   <>
-                    {rate > 0 ? `+${formatRate(rate)}/s from ${names}` : `Made by ${names}`}
-                    {m.id === BALANCE.mint.material && ', minted in Tools'}
+                    {rate > 0
+                      ? L(`+${formatRate(rate)}/s from ${names}`, `+${formatRate(rate)}/s par les ${names}`)
+                      : L(`Made by ${names}`, `Produit par les ${names}`)}
+                    {m.id === BALANCE.mint.material && L(', minted in Tools', ', frappé en pièces dans Outils')}
                   </>
                 }
                 amount={Math.floor((state.materials[m.id] ?? 0) + 1e-9)}
@@ -87,8 +91,11 @@ export function ResourcePanel({
                 </span>
                 <div className="material__body">
                   <span className="material__name">{m.resource}</span>
-                  <span className="material__note" title="This material gets a use in a later version.">
-                    Discovered, used in a later version
+                  <span
+                    className="material__note"
+                    title={L('This material gets a use in a later version.', 'Ce matériau servira dans une prochaine version.')}
+                  >
+                    {L('Discovered, used in a later version', 'Découvert, servira plus tard')}
                   </span>
                 </div>
               </li>
@@ -102,7 +109,9 @@ export function ResourcePanel({
               </span>
               <div className="material__body">
                 <span className="material__name">{m.resource}</span>
-                <span className="material__note">At {formatNumber(m.threshold)} ingots produced</span>
+                <span className="material__note">
+                  {L(`At ${formatNumber(m.threshold)} ingots produced`, `À ${formatNumber(m.threshold)} lingots produits`)}
+                </span>
                 <span className="progress" aria-hidden="true">
                   <span className="progress__fill" style={{ width: `${ratio * 100}%` }} />
                 </span>
@@ -112,7 +121,9 @@ export function ResourcePanel({
         })}
         {hidden > 0 && (
           <li className="material material--more" data-testid="materials-more">
-            {hidden === 1 ? 'One more material to discover' : `${hidden} more materials to discover`}
+            {hidden === 1
+              ? L('One more material to discover', 'Encore un matériau à découvrir')
+              : L(`${hidden} more materials to discover`, `Encore ${hidden} matériaux à découvrir`)}
           </li>
         )}
       </ul>

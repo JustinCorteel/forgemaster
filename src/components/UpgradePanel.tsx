@@ -1,6 +1,8 @@
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
 import { GLOBAL_UPGRADES } from '../data/upgrades'
+import { L } from '../i18n'
+import { tUpgrade } from '../i18n/data'
 import { canAfford } from '../systems/economy'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { describeEffect, describeReveal, getUpgradeShelf } from '../systems/upgrades'
@@ -25,10 +27,13 @@ export function UpgradePanel({ snapshot, engine }: { snapshot: GameSnapshot; eng
     <section className="panel upgrades" aria-labelledby="upgrades-title" data-view="upgrades">
       <div className="panel__head">
         <h2 className="panel__title" id="upgrades-title">
-          Upgrades
+          {L('Upgrades', 'Améliorations')}
         </h2>
         <span className="panel__count">
-          {shelf.purchased.length} of {GLOBAL_UPGRADES.length} owned
+          {L(
+            `${shelf.purchased.length} of ${GLOBAL_UPGRADES.length} owned`,
+            `${shelf.purchased.length} sur ${GLOBAL_UPGRADES.length} achetées`,
+          )}
         </span>
       </div>
       <ul className="upgrade-row">
@@ -47,7 +52,9 @@ export function UpgradePanel({ snapshot, engine }: { snapshot: GameSnapshot; eng
             </span>
             <div className="upgrade__body">
               <h3 className="upgrade__name">
-                {shelf.available.length + shelf.purchased.length === 0 ? 'First upgrade' : 'Next upgrade'}
+                {shelf.available.length + shelf.purchased.length === 0
+                  ? L('First upgrade', 'Première amélioration')
+                  : L('Next upgrade', 'Prochaine amélioration')}
               </h3>
               <p className="upgrade__desc" data-testid="next-upgrade-hint">
                 {describeReveal(shelf.next.unlock, state)}
@@ -64,7 +71,7 @@ export function UpgradePanel({ snapshot, engine }: { snapshot: GameSnapshot; eng
 }
 
 function UpgradeTile({
-  def,
+  def: entry,
   status,
   onBuy,
 }: {
@@ -72,6 +79,7 @@ function UpgradeTile({
   status: 'affordable' | 'available' | 'owned'
   onBuy: (id: string) => void
 }) {
+  const def = tUpgrade(entry)
   return (
     <li className={`upgrade upgrade--${status}`} data-testid={`upgrade-${def.id}`}>
       <span className="slot">
@@ -83,11 +91,11 @@ function UpgradeTile({
         <p className="upgrade__desc">{def.description}</p>
         {status === 'owned' ? (
           <span className="upgrade__owned">
-            <UiGlyph name="check" size={16} /> Owned
+            <UiGlyph name="check" size={16} /> {L('Owned', 'Achetée')}
           </span>
         ) : (
           <div className="upgrade__buy">
-            <span className={`price${status === 'affordable' ? '' : ' price--short'}`} title={`${formatNumber(def.cost)} ingots`}>
+            <span className={`price${status === 'affordable' ? '' : ' price--short'}`} title={L(`${formatNumber(def.cost)} ingots`, `${formatNumber(def.cost)} lingots`)}>
               <Icon id="iron" size={18} />
               {formatCompact(def.cost)}
             </span>
@@ -98,7 +106,7 @@ function UpgradeTile({
               onClick={() => onBuy(def.id)}
               data-testid={`buy-upgrade-${def.id}`}
             >
-              Buy
+              {L('Buy', 'Acheter')}
             </button>
           </div>
         )}

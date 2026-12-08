@@ -1,6 +1,7 @@
 import { RELIC_MAP, RELICS } from '../data/relics'
 import type { LegacyState, RelicDef } from '../types/game'
-import { formatDuration } from '../utils/format'
+import { L } from '../i18n'
+import { formatDuration, formatPercent } from '../utils/format'
 import type { RandomFn } from './events'
 
 // Relics (v0.7): found by the lineage, kept forever, each a small bonus.
@@ -77,7 +78,7 @@ export function rollRelic(legacy: Pick<LegacyState, 'relics'>, chance: number, r
   return missing[Math.min(missing.length - 1, Math.floor(random() * missing.length))]
 }
 
-const pct = (x: number) => `${Math.round(x * 100)}%`
+const pct = (x: number) => formatPercent(x)
 
 /** What a relic does, in a few words. */
 export function describeRelic(def: RelicDef): string {
@@ -85,26 +86,32 @@ export function describeRelic(def: RelicDef): string {
     case 'production':
       return `+${pct(def.value)} production`
     case 'strike':
-      return `+${pct(def.value)} to your blow`
+      return L(`+${pct(def.value)} to your blow`, `+${pct(def.value)} à votre frappe`)
     case 'luck':
-      return `Golden Sparks and Starfalls ${pct(def.value)} more likely`
+      return L(
+        `Golden Sparks and Starfalls ${pct(def.value)} more likely`,
+        `Étincelles dorées et Étoiles filantes ${pct(def.value)} plus probables`,
+      )
     case 'jackpotPayout':
-      return `Golden Sparks and Starfalls pay ${pct(def.value)} more`
+      return L(
+        `Golden Sparks and Starfalls pay ${pct(def.value)} more`,
+        `Étincelles dorées et Étoiles filantes rapportent ${pct(def.value)} de plus`,
+      )
     case 'orderCoins':
-      return `+${pct(def.value)} Gold Coins from orders`
+      return L(`+${pct(def.value)} Gold Coins from orders`, `+${pct(def.value)} de pièces d’or des commandes`)
     case 'rarity':
-      return `Rare orders ${pct(def.value)} more likely`
+      return L(`Rare orders ${pct(def.value)} more likely`, `Commandes rares ${pct(def.value)} plus probables`)
     case 'materials':
-      return `+${pct(def.value)} materials`
+      return L(`+${pct(def.value)} materials`, `+${pct(def.value)} de matériaux`)
     case 'workerPrice':
-      return `Workers ${pct(def.value)} cheaper`
+      return L(`Workers ${pct(def.value)} cheaper`, `Ouvriers ${pct(def.value)} moins chers`)
     case 'offlineSeconds':
-      return `+${formatDuration(def.value)} offline limit`
+      return L(`+${formatDuration(def.value)} offline limit`, `+${formatDuration(def.value)} de limite hors ligne`)
     case 'guildPrice':
-      return `Guild Hall ${pct(def.value)} cheaper`
+      return L(`Guild Hall ${pct(def.value)} cheaper`, `Maison de la guilde ${pct(def.value)} moins chère`)
     case 'anvilIron':
-      return `Reforging the anvil takes ${pct(def.value)} less iron`
+      return L(`Reforging the anvil takes ${pct(def.value)} less iron`, `Reforger l’enclume demande ${pct(def.value)} de fer en moins`)
     case 'emberBonus':
-      return `Each Ember +${pct(def.value)} more`
+      return L(`Each Ember +${pct(def.value)} more`, `Chaque Braise +${pct(def.value)} de plus`)
   }
 }

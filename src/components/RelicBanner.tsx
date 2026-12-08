@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { RELIC_MAP } from '../data/relics'
+import { L } from '../i18n'
+import { tRelic } from '../i18n/data'
 import { describeRelic } from '../systems/relics'
 import { Icon } from './Icon'
 
@@ -33,8 +35,8 @@ export function RelicBanner({ found }: { found: { id: string; seq: number } | nu
       <span className="relic-banner__icon">
         <Icon id={def.icon} size={92} />
       </span>
-      <span className="relic-banner__label">Relic found</span>
-      <span className="relic-banner__name">{def.name}</span>
+      <span className="relic-banner__label">{L('Relic found', 'Relique trouvée')}</span>
+      <span className="relic-banner__name">{tRelic(def).name}</span>
       <span className="relic-banner__effect">{describeRelic(def)}</span>
     </button>
   )

@@ -1,4 +1,5 @@
 import { GUILD_UPGRADES } from '../data/guild'
+import { L } from '../i18n'
 import { MASTERS } from '../data/legacy'
 import { TOOLS } from '../data/tools'
 import { PRODUCER_UPGRADES } from '../data/upgrades'
@@ -35,13 +36,28 @@ export function getSideTabs(snapshot: GameSnapshot): SideTabInfo[] {
   const legacyReady = snapshot.legacy.canRetire || MASTERS.some((m) => canBuyMaster(state.legacy, m))
 
   const tabs: SideTabInfo[] = [
-    { id: 'workers', label: 'Workers', ready: workerUpgradeReady, hint: 'You can afford a worker upgrade' },
-    { id: 'armory', label: 'Armory', ready: orderReady, hint: 'An order is ready to deliver' },
-    { id: 'tools', label: 'Tools', ready: toolReady, hint: 'You can afford a tool or Guild Hall upgrade' },
-    { id: 'anvil', label: 'Anvil', ready: anvilReady, hint: 'You can reforge the anvil' },
+    {
+      id: 'workers',
+      label: L('Workers', 'Ouvriers'),
+      ready: workerUpgradeReady,
+      hint: L('You can afford a worker upgrade', 'Vous pouvez payer une amélioration d’ouvrier'),
+    },
+    { id: 'armory', label: L('Armory', 'Armurerie'), ready: orderReady, hint: L('An order is ready to deliver', 'Une commande est prête à livrer') },
+    {
+      id: 'tools',
+      label: L('Tools', 'Outils'),
+      ready: toolReady,
+      hint: L('You can afford a tool or Guild Hall upgrade', 'Vous pouvez payer un outil ou une amélioration de la guilde'),
+    },
+    { id: 'anvil', label: L('Anvil', 'Enclume'), ready: anvilReady, hint: L('You can reforge the anvil', 'Vous pouvez reforger l’enclume') },
   ]
   if (snapshot.legacy.revealed) {
-    tabs.push({ id: 'legacy', label: 'Legacy', ready: legacyReady, hint: 'You can pass the forge on or learn from an Old Master' })
+    tabs.push({
+      id: 'legacy',
+      label: L('Legacy', 'Héritage'),
+      ready: legacyReady,
+      hint: L('You can pass the forge on or learn from an Old Master', 'Vous pouvez transmettre la forge ou apprendre d’un Ancien Maître'),
+    })
   }
   return tabs
 }

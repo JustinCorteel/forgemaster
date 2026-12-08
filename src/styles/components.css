@@ -4046,3 +4046,17 @@ p.save-notice {
     animation: none;
   }
 }
+
+/* ================================================================ Language (v0.8.5) */
+/* EN / FR in the toolbar: the language in use, a tap switches. Letters, so it reads at a glance. */
+.icon-button--lang {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* The header's stat labels stay on one line in either language. */
+.stats dt {
+  white-space: nowrap;
+}

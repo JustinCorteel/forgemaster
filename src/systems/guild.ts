@@ -1,7 +1,8 @@
 import { GUILD_UPGRADES } from '../data/guild'
 import { TOOLS } from '../data/tools'
 import type { GameState, GuildUpgradeDef } from '../types/game'
-import { formatCompact } from '../utils/format'
+import { L } from '../i18n'
+import { formatDecimal, formatPercent } from '../utils/format'
 import { getToolLevel } from './tools'
 
 // The Guild Hall (v0.7): endless upgrades bought with Gold Coins once the workshop is complete.
@@ -82,22 +83,28 @@ export function getGuildEffects(guild: Readonly<Record<string, number>>): GuildE
   return fx
 }
 
-const pct = (x: number) => `${Math.round(x * 100)}%`
+const pct = (x: number) => formatPercent(x)
 
 /** What an upgrade gives at a level, in a few words. */
 export function describeGuild(def: GuildUpgradeDef, level: number): string {
-  if (level <= 0) return 'Nothing yet'
+  if (level <= 0) return L('Nothing yet', 'Rien pour l’instant')
   switch (def.effect) {
     case 'production':
       return `+${pct(def.value * level)} production`
     case 'strike':
-      return `+${pct(def.value * level)} to your blow`
+      return L(`+${pct(def.value * level)} to your blow`, `+${pct(def.value * level)} à votre frappe`)
     case 'customers':
-      return `Customers come ${pct(1 - 1 / (1 + def.value * level))} sooner`
-    case 'rarity':
-      return `Rare orders ×${formatCompact(Math.round((1 + def.value * level) * 100) / 100)} as likely`
+      return L(
+        `Customers come ${pct(1 - 1 / (1 + def.value * level))} sooner`,
+        `Les clients viennent ${pct(1 - 1 / (1 + def.value * level))} plus tôt`,
+      )
+    case 'rarity': {
+      // v0.8.5: two decimals (it showed "×1" through formatCompact, which drops them under 10,000)
+      const times = `×${formatDecimal(1 + def.value * level, 2)}`
+      return L(`Rare orders ${times} as likely`, `Commandes rares ${times} plus probables`)
+    }
     case 'materials':
-      return `+${pct(def.value * level)} materials`
+      return L(`+${pct(def.value * level)} materials`, `+${pct(def.value * level)} de matériaux`)
   }
 }
 
@@ -107,12 +114,12 @@ export function describeGuildStep(def: GuildUpgradeDef): string {
     case 'production':
       return `+${pct(def.value)} production`
     case 'strike':
-      return `+${pct(def.value)} to your blow`
+      return L(`+${pct(def.value)} to your blow`, `+${pct(def.value)} à votre frappe`)
     case 'customers':
-      return 'Customers come a little sooner'
+      return L('Customers come a little sooner', 'Les clients viennent un peu plus tôt')
     case 'rarity':
-      return 'Rarer orders a little more often'
+      return L('Rarer orders a little more often', 'Des commandes plus rares un peu plus souvent')
     case 'materials':
-      return `+${pct(def.value)} materials`
+      return L(`+${pct(def.value)} materials`, `+${pct(def.value)} de matériaux`)
   }
 }

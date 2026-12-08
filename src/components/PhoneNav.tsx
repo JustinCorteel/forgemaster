@@ -1,3 +1,4 @@
+import { L } from '../i18n'
 import { canAfford } from '../systems/economy'
 import type { GameSnapshot } from '../systems/engine'
 import { getUpgradeShelf } from '../systems/upgrades'
@@ -33,14 +34,20 @@ export function PhoneNav({ snapshot, tab, view, onPick }: Props) {
 
   const items: { id: PhoneNavId; label: string; ready: boolean; hint: string }[] = [
     sideTabs[0],
-    { id: 'upgrades', label: 'Upgrades', ready: upgradesReady, hint: 'You can afford an upgrade' },
+    {
+      id: 'upgrades',
+      // A short word: the bar has seven buttons on a phone.
+      label: L('Upgrades', 'Amélios'),
+      ready: upgradesReady,
+      hint: L('You can afford an upgrade', 'Vous pouvez payer une amélioration'),
+    },
     ...sideTabs.slice(1),
-    { id: 'stock', label: 'Stock', ready: false, hint: '' },
+    { id: 'stock', label: L('Stock', 'Stock'), ready: false, hint: '' },
   ]
   const current: PhoneNavId = view === 'side' ? side : view
 
   return (
-    <nav className="phone-nav" aria-label="Forge sections">
+    <nav className="phone-nav" aria-label={L('Forge sections', 'Sections de la forge')}>
       {items.map((item) => {
         const on = item.id === current
         return (

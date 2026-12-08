@@ -3,7 +3,9 @@ import { MERCHANT, SCROLLS } from '../data/merchant'
 import { MILESTONES } from '../data/milestones'
 import { PRODUCERS } from '../data/producers'
 import type { GameState, IconId, ProducerDef, ScrollDef, ScrollRarity } from '../types/game'
-import { formatCompact, formatDuration, formatNumber } from '../utils/format'
+import { L } from '../i18n'
+import { tMaterial, tProducer, tProducerPlural } from '../i18n/data'
+import { formatCompact, formatDuration, formatNumber, formatPercent } from '../utils/format'
 import { getAnvilLevelCost } from './anvil'
 import type { RandomFn } from './events'
 import { isMaterialDiscovered } from './materials'
@@ -143,32 +145,58 @@ export function describeScroll(
   const e = def.effect
   switch (e.type) {
     case 'productionFrenzy':
-      return `Production ×${e.multiplier} for ${secs(e.seconds)}`
+      return L(`Production ×${e.multiplier} for ${secs(e.seconds)}`, `Production ×${e.multiplier} pendant ${secs(e.seconds)}`)
     case 'clickFrenzy':
-      return `Strikes ×${e.multiplier} for ${secs(e.seconds)}`
-    case 'ingots':
-      return `+${formatCompact(scrollIngots(state, e.minutes))} ingots now (${e.minutes} min of production)`
-    case 'coins':
-      return `+${formatNumber(scrollCoins(state, e.customers))} Gold Coins now`
+      return L(`Strikes ×${e.multiplier} for ${secs(e.seconds)}`, `Coups ×${e.multiplier} pendant ${secs(e.seconds)}`)
+    case 'ingots': {
+      const amount = formatCompact(scrollIngots(state, e.minutes))
+      return L(
+        `+${amount} ingots now (${e.minutes} min of production)`,
+        `+${amount} lingots tout de suite (${e.minutes} min de production)`,
+      )
+    }
+    case 'coins': {
+      const amount = formatNumber(scrollCoins(state, e.customers))
+      return L(`+${amount} Gold Coins now`, `+${amount} pièces d’or tout de suite`)
+    }
     case 'material': {
       const m = scrollMaterial(state, rates, e.minutes)
-      const name = MILESTONES.find((x) => x.id === m?.id)?.resource.toLowerCase() ?? 'material'
-      return m ? `+${formatNumber(m.amount)} ${name} now` : 'Nothing to bring yet'
+      const def = MILESTONES.find((x) => x.id === m?.id)
+      const name = def ? tMaterial(def).resource.toLowerCase() : L('material', 'matériau')
+      return m
+        ? L(`+${formatNumber(m.amount)} ${name} now`, `+${formatNumber(m.amount)} ${name} tout de suite`)
+        : L('Nothing to bring yet', 'Rien à apporter pour l’instant')
     }
     case 'workers': {
       const w = scrollWorkers(state, e.gain)
-      if (!w) return 'No workers to send yet'
-      return `+${w.count} ${w.count > 1 ? (w.def.plural ?? `${w.def.name}s`) : w.def.name}, free: production +${Math.round(w.gain * 100)}%`
+      if (!w) return L('No workers to send yet', 'Pas encore d’ouvriers à envoyer')
+      const who = w.count > 1 ? tProducerPlural(w.def) : tProducer(w.def).name
+      return L(
+        `+${w.count} ${who}, free: production +${formatPercent(w.gain)}`,
+        `+${w.count} ${who}, gratuits : production +${formatPercent(w.gain)}`,
+      )
     }
     case 'comboLock':
-      return `Your combo stays at its peak for ${secs(e.seconds)}`
+      return L(`Your combo stays at its peak for ${secs(e.seconds)}`, `Votre combo reste au sommet pendant ${secs(e.seconds)}`)
     case 'luck':
-      return `Golden Sparks ${e.multiplier}× more likely for ${secs(e.seconds)}`
+      return L(
+        `Golden Sparks ${e.multiplier}× more likely for ${secs(e.seconds)}`,
+        `Étincelles dorées ${e.multiplier} fois plus probables pendant ${secs(e.seconds)}`,
+      )
     case 'wager':
-      return `Heads: production ×${e.multiplier} for ${secs(e.seconds)}. Tails: nothing.`
+      return L(
+        `Heads: production ×${e.multiplier} for ${secs(e.seconds)}. Tails: nothing.`,
+        `Pile : production ×${e.multiplier} pendant ${secs(e.seconds)}. Face : rien.`,
+      )
     case 'anvilDiscount':
-      return `Your next anvil level costs ${Math.round(e.share * 100)}% less iron`
+      return L(
+        `Your next anvil level costs ${formatPercent(e.share)} less iron`,
+        `Votre prochain niveau d’enclume coûte ${formatPercent(e.share)} de fer en moins`,
+      )
     case 'blessing':
-      return `+${Math.round(e.value * 100)}% production until you pass the forge on (${state.merchant.blessings + 1} of ${e.max})`
+      return L(
+        `+${formatPercent(e.value)} production until you pass the forge on (${state.merchant.blessings + 1} of ${e.max})`,
+        `+${formatPercent(e.value)} de production jusqu’à la transmission de la forge (${state.merchant.blessings + 1} sur ${e.max})`,
+      )
   }
 }

@@ -2,6 +2,8 @@ import { memo } from 'react'
 import type { BuyMode, ProducerDef, PurchaseQuote, UpgradeDef } from '../types/game'
 import type { TierStatus } from '../systems/upgrades'
 import { describeEffect, isWideEffect, shortEffect } from '../systems/upgrades'
+import { L, useLang } from '../i18n'
+import { tProducer, tUpgrade } from '../i18n/data'
 import { formatCompact, formatNumber, formatRate } from '../utils/format'
 import { Icon } from './Icon'
 
@@ -38,14 +40,15 @@ interface Props {
 }
 
 function buyLabel(mode: BuyMode, quote: PurchaseQuote): string {
-  if (mode === 1) return 'Buy'
-  if (mode === 10) return 'Buy 10'
-  return quote.quantity > 0 ? `Buy ${quote.quantity}` : 'Buy max'
+  if (mode === 1) return L('Buy', 'Acheter')
+  if (mode === 10) return L('Buy 10', 'Acheter 10')
+  return quote.quantity > 0 ? L(`Buy ${quote.quantity}`, `Acheter ${quote.quantity}`) : L('Buy max', 'Acheter max')
 }
 
 function tierTitle(tier: TierView): string {
-  if (tier.status === 'locked') return `${tier.def.name}: revealed at ${tier.owned} owned`
-  return `${tier.def.name}: ${describeEffect(tier.def.effect)}${tier.status === 'owned' ? ' (owned)' : ''}`
+  const name = tUpgrade(tier.def).name
+  if (tier.status === 'locked') return L(`${name}: revealed at ${tier.owned} owned`, `${name} : apparaît à ${tier.owned} possédés`)
+  return `${name}: ${describeEffect(tier.def.effect)}${tier.status === 'owned' ? L(' (owned)', ' (achetée)') : ''}`
 }
 
 /** Re-render only when something shown on the card changed (the panel re-renders 10 times a second). */
@@ -60,7 +63,7 @@ function sameCard(a: Props, b: Props): boolean {
 }
 
 export const ProducerCard = memo(function ProducerCard({
-  def,
+  def: entry,
   owned,
   quote,
   mode,
@@ -68,7 +71,7 @@ export const ProducerCard = memo(function ProducerCard({
   totalRate,
   shareOfProduction,
   tiers,
-  offer,
+  offer: offerEntry,
   offerAffordable,
   nextTierAt,
   byproductRate,
@@ -77,6 +80,10 @@ export const ProducerCard = memo(function ProducerCard({
   onBuy,
   onBuyUpgrade,
 }: Props) {
+  // v0.8.5: memo keeps the card still between ticks; the language still redraws it.
+  useLang()
+  const def = tProducer(entry)
+  const offer = offerEntry ? tUpgrade(offerEntry) : null
   const striker = Boolean(def.clickBonus)
   return (
     <li
@@ -89,7 +96,7 @@ export const ProducerCard = memo(function ProducerCard({
       <div className="producer__body">
         <div className="producer__top">
           <h3 className="producer__name">{def.name}</h3>
-          <span className="producer__owned" title={`${owned} owned`} aria-label={`${owned} owned`}>
+          <span className="producer__owned" title={L(`${owned} owned`, `${owned} possédés`)} aria-label={L(`${owned} owned`, `${owned} possédés`)}>
             {owned}
           </span>
         </div>
@@ -98,17 +105,24 @@ export const ProducerCard = memo(function ProducerCard({
           <p className="producer__rate">
             {striker ? (
               <>
-                <span>+{formatRate(unitRate)} per strike each</span>
-                {owned > 0 && <span className="producer__total">+{formatRate(totalRate)} per strike total</span>}
+                <span>{L(`+${formatRate(unitRate)} per strike each`, `+${formatRate(unitRate)} par coup chacun`)}</span>
+                {owned > 0 && (
+                  <span className="producer__total">
+                    {L(`+${formatRate(totalRate)} per strike total`, `+${formatRate(totalRate)} par coup au total`)}
+                  </span>
+                )}
               </>
             ) : (
               <>
-                <span>{formatRate(unitRate)}/s each</span>
+                <span>{L(`${formatRate(unitRate)}/s each`, `${formatRate(unitRate)}/s chacun`)}</span>
                 {owned > 0 && (
                   <span className="producer__total">
-                    {formatRate(totalRate)}/s total
+                    {L(`${formatRate(totalRate)}/s total`, `${formatRate(totalRate)}/s au total`)}
                     {shareOfProduction > 0 &&
-                      ` (${shareOfProduction < 0.01 ? '<1' : Math.round(shareOfProduction * 100)}%)`}
+                      L(
+                        ` (${shareOfProduction < 0.01 ? '<1' : Math.round(shareOfProduction * 100)}%)`,
+                        ` (${shareOfProduction < 0.01 ? '<1' : Math.round(shareOfProduction * 100)} %)`,
+                      )}
                   </span>
                 )}
                 {byproductRate > 0 && byproductName && (
@@ -121,7 +135,7 @@ export const ProducerCard = memo(function ProducerCard({
           </p>
           <span
             className={`price${quote.affordable ? '' : ' price--short'}`}
-            title={`${formatNumber(quote.cost)} ingots`}
+            title={L(`${formatNumber(quote.cost)} ingots`, `${formatNumber(quote.cost)} lingots`)}
           >
             <Icon id="iron" size={20} />
             {formatCompact(quote.cost)}
@@ -137,7 +151,7 @@ export const ProducerCard = memo(function ProducerCard({
               <>
                 {/* Holds the width of the widest label, so the button never changes size. */}
                 <span className="button__fit" aria-hidden="true">
-                  Buy max
+                  {L('Buy max', 'Acheter max')}
                 </span>
                 <span className="button__text">{buyLabel(mode, quote)}</span>
               </>
@@ -152,7 +166,7 @@ export const ProducerCard = memo(function ProducerCard({
           className={`worker-upgrades${offer ? ' worker-upgrades--offer' : ''}${offerAffordable ? ' worker-upgrades--ready' : ''}`}
           data-testid={`worker-upgrades-${def.id}`}
         >
-          <ol className="tiers" aria-label={`${def.name} upgrades`}>
+          <ol className="tiers" aria-label={L(`${def.name} upgrades`, `Améliorations : ${def.name}`)}>
             {tiers.map((tier) => (
               <li
                 key={tier.def.id}
@@ -178,7 +192,7 @@ export const ProducerCard = memo(function ProducerCard({
               </span>
               <span
                 className={`price price--small${offerAffordable ? '' : ' price--short'}`}
-                title={`${formatNumber(offer.cost)} ingots`}
+                title={L(`${formatNumber(offer.cost)} ingots`, `${formatNumber(offer.cost)} lingots`)}
               >
                 <Icon id="iron" size={16} />
                 {formatCompact(offer.cost)}
@@ -190,12 +204,14 @@ export const ProducerCard = memo(function ProducerCard({
                 onClick={() => onBuyUpgrade(offer.id)}
                 data-testid={`buy-upgrade-${offer.id}`}
               >
-                Upgrade
+                {L('Upgrade', 'Améliorer')}
               </button>
             </div>
           ) : (
             <span className="worker-upgrades__hint">
-              {nextTierAt !== null ? `Next upgrade at ${nextTierAt} owned` : 'All upgrades bought'}
+              {nextTierAt !== null
+                ? L(`Next upgrade at ${nextTierAt} owned`, `Prochaine amélioration à ${nextTierAt} possédés`)
+                : L('All upgrades bought', 'Toutes les améliorations achetées')}
             </span>
           )}
         </div>

@@ -1,7 +1,8 @@
 import type { GameSnapshot } from '../systems/engine'
 import { GAME_VERSION } from '../systems/saveSystem'
 import { useSyncExternalStore } from 'react'
-import { formatAgo, formatRate, formatSteadyNumber, formatSteadyRate, formatSteadyShort } from '../utils/format'
+import { getLang, L, setLang } from '../i18n'
+import { formatAgo, formatPercent, formatRate, formatSteadyNumber, formatSteadyRate, formatSteadyShort } from '../utils/format'
 import { Icon, UiGlyph } from './Icon'
 import { RollingNumber } from './RollingNumber'
 
@@ -51,9 +52,9 @@ export function Header({
     <header className="panel header">
       <div className="brand">
         <h1 className="brand__title">FORGEMASTER</h1>
-        <button type="button" className="brand__version" onClick={onOpenNotes} title="What's new" data-testid="open-notes">
-          Prototype {GAME_VERSION}
-          {snapshot.legacy.generation > 1 && `, generation ${snapshot.legacy.generation}`}
+        <button type="button" className="brand__version" onClick={onOpenNotes} title={L("What's new", 'Nouveautés')} data-testid="open-notes">
+          {L('Prototype', 'Prototype')} {GAME_VERSION}
+          {snapshot.legacy.generation > 1 && L(`, generation ${snapshot.legacy.generation}`, `, génération ${snapshot.legacy.generation}`)}
         </button>
       </div>
 
@@ -63,13 +64,13 @@ export function Header({
         </span>
         <div>
           <RollingNumber as="div" className="balance__value" testId="ingots" value={state.ingots} format={big} />
-          <div className="balance__label">iron ingots</div>
+          <div className="balance__label">{L('iron ingots', 'lingots de fer')}</div>
         </div>
       </div>
 
       <div className="purses">
         {(snapshot.armory.unlocked || state.goldCoins > 0) && (
-          <div className="coins" title="Gold Coins: earned at the armory, spent on tools">
+          <div className="coins" title={L('Gold Coins: earned at the armory, spent on tools', 'Pièces d’or : gagnées à l’armurerie, dépensées en outils')}>
             <Icon id="goldCoin" size={34} />
             <div>
               <RollingNumber
@@ -79,7 +80,7 @@ export function Header({
                 value={state.goldCoins}
                 format={formatSteadyNumber}
               />
-              <div className="coins__label">gold coins</div>
+              <div className="coins__label">{L('gold coins', 'pièces d’or')}</div>
             </div>
           </div>
         )}
@@ -87,7 +88,10 @@ export function Header({
         {state.legacy.totalEmbers > 0 && (
           <div
             className="coins coins--embers"
-            title={`Legendary Embers to spend. Each one your line has earned adds ${Math.round(snapshot.legacy.boosts.perEmber * 100)}% to production and to your blow, spent or not`}
+            title={L(
+              `Legendary Embers to spend. Each one your line has earned adds ${formatPercent(snapshot.legacy.boosts.perEmber)} to production and to your blow, spent or not`,
+              `Braises légendaires à dépenser. Chaque Braise gagnée par votre lignée ajoute ${formatPercent(snapshot.legacy.boosts.perEmber)} à la production et à votre frappe, dépensée ou non`,
+            )}
           >
             <Icon id="ember" size={34} />
             <div>
@@ -98,7 +102,7 @@ export function Header({
                 value={state.legacy.embers}
                 format={formatSteadyNumber}
               />
-              <div className="coins__label">embers</div>
+              <div className="coins__label">{L('embers', 'braises')}</div>
             </div>
           </div>
         )}
@@ -106,15 +110,15 @@ export function Header({
 
       <dl className="stats">
         <div className="stat stat--total">
-          <dt>Total produced</dt>
+          <dt>{L('Total produced', 'Total produit')}</dt>
           <RollingNumber as="dd" testId="total-produced" value={state.totalProduced} format={big} />
         </div>
         <div className={`stat stat--rate${boosted ? ' stat--boosted' : ''}`}>
-          <dt>Per second</dt>
+          <dt>{L('Per second', 'Par seconde')}</dt>
           <RollingNumber as="dd" testId="per-second" value={effectiveProduction} format={formatSteadyRate} />
         </div>
         <div className="stat stat--click">
-          <dt>Click power</dt>
+          <dt>{L('Click power', 'Par coup')}</dt>
           <dd data-testid="click-power">{formatRate(strikeValue)}</dd>
         </div>
       </dl>
@@ -126,8 +130,12 @@ export function Header({
           className="icon-button"
           onClick={onToggleSound}
           aria-pressed={soundOn}
-          aria-label={soundOn ? 'Mute sound effects' : 'Turn sound effects on'}
-          title={soundOn ? 'Mute sound effects (the music has its own button)' : 'Turn sound effects on'}
+          aria-label={soundOn ? L('Mute sound effects', 'Couper les effets sonores') : L('Turn sound effects on', 'Activer les effets sonores')}
+          title={
+            soundOn
+              ? L('Mute sound effects (the music has its own button)', 'Couper les effets sonores (la musique a son propre bouton)')
+              : L('Turn sound effects on', 'Activer les effets sonores')
+          }
           data-testid="toggle-sound"
         >
           <UiGlyph name={soundOn ? 'soundOn' : 'soundOff'} />
@@ -137,8 +145,8 @@ export function Header({
           className="icon-button"
           onClick={onToggleMusic}
           aria-pressed={musicOn}
-          aria-label={musicOn ? 'Turn music off' : 'Turn music on'}
-          title={musicOn ? 'Turn music off' : 'Turn music on'}
+          aria-label={musicOn ? L('Turn music off', 'Couper la musique') : L('Turn music on', 'Activer la musique')}
+          title={musicOn ? L('Turn music off', 'Couper la musique') : L('Turn music on', 'Activer la musique')}
           data-testid="toggle-music"
         >
           <UiGlyph name={musicOn ? 'music' : 'musicOff'} />
@@ -148,8 +156,8 @@ export function Header({
             type="button"
             className="icon-button icon-button--blocked"
             onClick={onHapticsBlocked}
-            aria-label="Vibration is blocked here: tap to see why"
-            title="Vibration is blocked here"
+            aria-label={L('Vibration is blocked here: tap to see why', 'Les vibrations sont bloquées ici : touchez pour savoir pourquoi')}
+            title={L('Vibration is blocked here', 'Les vibrations sont bloquées ici')}
             data-testid="toggle-haptics"
             data-blocked="true"
           >
@@ -162,27 +170,46 @@ export function Header({
             className="icon-button"
             onClick={haptics.toggle}
             aria-pressed={haptics.enabled}
-            aria-label={haptics.enabled ? 'Turn vibration off' : 'Turn vibration on'}
-            title={haptics.enabled ? 'Turn vibration off' : 'Turn vibration on'}
+            aria-label={haptics.enabled ? L('Turn vibration off', 'Couper les vibrations') : L('Turn vibration on', 'Activer les vibrations')}
+            title={haptics.enabled ? L('Turn vibration off', 'Couper les vibrations') : L('Turn vibration on', 'Activer les vibrations')}
             data-testid="toggle-haptics"
           >
             <UiGlyph name={haptics.enabled ? 'vibrate' : 'vibrateOff'} />
           </button>
         )}
+        <LanguageButton />
         <button
           type="button"
           className="button button--quiet header__saves"
           onClick={onOpenSaves}
-          aria-label="Save and load"
+          aria-label={L('Save and load', 'Sauvegarde')}
           data-testid="open-saves"
         >
           <span className="header__saves-glyph">
             <UiGlyph name="save" />
           </span>
-          <span className="header__saves-label">Save &amp; load</span>
+          <span className="header__saves-label">{L('Save & load', 'Sauvegarde')}</span>
         </button>
       </div>
     </header>
+  )
+}
+
+/** v0.8.5: English or French. Shows the language in use; a tap switches to the other one. */
+function LanguageButton() {
+  const fr = getLang() === 'fr'
+  return (
+    <button
+      type="button"
+      className="icon-button icon-button--lang"
+      onClick={() => setLang(fr ? 'en' : 'fr')}
+      aria-label={fr ? 'Langue : français. Passer en anglais' : 'Language: English. Switch to French'}
+      title={fr ? 'Langue : français. Passer en anglais (English)' : 'Language: English. Switch to French (Français)'}
+      data-testid="toggle-language"
+      data-lang={fr ? 'fr' : 'en'}
+    >
+      {fr ? 'FR' : 'EN'}
+    </button>
   )
 }
 
@@ -196,10 +223,10 @@ function SaveIndicator({ snapshot }: { snapshot: GameSnapshot }) {
         className={`save-indicator__cloud save-indicator__cloud--${cloud.state}`}
         title={
           cloudOn
-            ? 'Also saved to your Claude account'
+            ? L('Also saved to your Claude account', 'Aussi enregistré sur votre compte Claude')
             : cloud.state === 'connecting'
-              ? 'Connecting to your Claude account'
-              : (cloud.message ?? 'Cloud save unavailable')
+              ? L('Connecting to your Claude account', 'Connexion à votre compte Claude')
+              : (cloud.message ?? L('Cloud save unavailable', 'Sauvegarde en ligne indisponible'))
         }
       >
         <UiGlyph name={cloudOn || cloud.state === 'connecting' ? 'cloud' : 'cloudOff'} size={18} />
@@ -209,7 +236,7 @@ function SaveIndicator({ snapshot }: { snapshot: GameSnapshot }) {
     return (
       <span className="save-indicator save-indicator--warn">
         {cloudMark}
-        Not saved in this browser
+        {L('Not saved in this browser', 'Non enregistré dans ce navigateur')}
       </span>
     )
   }
@@ -217,7 +244,7 @@ function SaveIndicator({ snapshot }: { snapshot: GameSnapshot }) {
     return (
       <span className="save-indicator save-indicator--warn" title={saveStatus.error}>
         {cloudMark}
-        Last save failed
+        {L('Last save failed', 'Échec de la dernière sauvegarde')}
       </span>
     )
   }
@@ -225,7 +252,7 @@ function SaveIndicator({ snapshot }: { snapshot: GameSnapshot }) {
   return (
     <span className="save-indicator" data-testid="save-indicator">
       {cloudMark}
-      {at === null ? 'Not saved yet' : `Saved ${formatAgo(now - at)}`}
+      {at === null ? L('Not saved yet', 'Pas encore enregistré') : L(`Saved ${formatAgo(now - at)}`, `Enregistré ${formatAgo(now - at)}`)}
     </span>
   )
 }

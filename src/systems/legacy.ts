@@ -2,7 +2,8 @@ import { BALANCE } from '../data/balance'
 import { LEGACY, MASTERS } from '../data/legacy'
 import type { GameState, LegacyState, MasterDef } from '../types/game'
 import { getRelicBoosts } from './relics'
-import { formatCompact, formatDuration } from '../utils/format'
+import { L } from '../i18n'
+import { formatCompact, formatDuration, formatPercent } from '../utils/format'
 
 export function createLegacy(now: number): LegacyState {
   return {
@@ -146,27 +147,33 @@ export function getLegacyBoosts(legacy: LegacyState): LegacyBoosts {
   }
 }
 
-const pct = (x: number) => `${Math.round(x * 100)}%`
+const pct = (x: number) => formatPercent(x)
 
 /** What a master gives at a level, in a few words ("+75% production"). */
 export function describeMaster(def: MasterDef, level: number): string {
-  if (level <= 0 && def.effect !== 'offlineSeconds') return 'Nothing yet'
+  if (level <= 0 && def.effect !== 'offlineSeconds') return L('Nothing yet', 'Rien pour l’instant')
   switch (def.effect) {
     case 'production':
       return `+${pct(def.value * level)} production`
     case 'strike':
-      return `+${pct(def.value * level)} to your blow`
+      return L(`+${pct(def.value * level)} to your blow`, `+${pct(def.value * level)} à votre frappe`)
     case 'workerPrice':
-      return `Workers ${pct(1 - (1 - def.value) ** level)} cheaper`
+      return L(`Workers ${pct(1 - (1 - def.value) ** level)} cheaper`, `Ouvriers ${pct(1 - (1 - def.value) ** level)} moins chers`)
     case 'startIngots':
-      return `Heirs start with ${formatCompact(def.value * 10 ** (level - 1))} ingots`
+      return L(
+        `Heirs start with ${formatCompact(def.value * 10 ** (level - 1))} ingots`,
+        `Les héritiers commencent avec ${formatCompact(def.value * 10 ** (level - 1))} lingots`,
+      )
     case 'offlineSeconds':
-      return `Offline limit ${formatDuration(BALANCE.offline.maxSeconds + def.value * level)}`
+      return L(
+        `Offline limit ${formatDuration(BALANCE.offline.maxSeconds + def.value * level)}`,
+        `Limite hors ligne ${formatDuration(BALANCE.offline.maxSeconds + def.value * level)}`,
+      )
     case 'materials':
-      return `+${pct(def.value * level)} materials`
+      return L(`+${pct(def.value * level)} materials`, `+${pct(def.value * level)} de matériaux`)
     case 'orderCoins':
-      return `+${pct(def.value * level)} Gold Coins from orders`
+      return L(`+${pct(def.value * level)} Gold Coins from orders`, `+${pct(def.value * level)} de pièces d’or des commandes`)
     case 'emberBonus':
-      return `Each Ember +${pct(LEGACY.emberBonus + def.value * level)}`
+      return L(`Each Ember +${pct(LEGACY.emberBonus + def.value * level)}`, `Chaque Braise +${pct(LEGACY.emberBonus + def.value * level)}`)
   }
 }

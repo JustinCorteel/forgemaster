@@ -1209,6 +1209,47 @@ with sync_playwright() as p:
     check("workshop: no errors", not ws_errors, "; ".join(ws_errors)[:200])
     cws.close()
 
+    # --- v0.8.5: English or French, from the EN / FR button in the toolbar
+    lang_save = dict(saved_v2)
+    lang_save["lastSavedAt"] = int(time.time() * 1000)  # no offline report over the toolbar
+    cl = b.new_context(viewport={"width": 1600, "height": 920})
+    cl.add_init_script("""if (!sessionStorage.getItem('l')) { sessionStorage.setItem('l','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(lang_save)))
+    pl = cl.new_page()
+    l_errors = []
+    pl.on("pageerror", lambda e: l_errors.append(str(e)))
+    pl.goto(URL)
+    pl.wait_for_timeout(900)
+    lang_btn = pl.locator("[data-testid=toggle-language]")
+    check("language: English by default", lang_btn.get_attribute("data-lang") == "en"
+          and pl.locator("[data-testid=tab-workers]").inner_text().strip() == "Workers"
+          and pl.evaluate("document.documentElement.lang") == "en")
+    lang_btn.click()
+    pl.wait_for_timeout(300)
+    check("language: the button switches the whole game to French",
+          lang_btn.get_attribute("data-lang") == "fr"
+          and pl.locator("[data-testid=tab-workers]").inner_text().strip() == "Ouvriers"
+          and "lingots de fer" in pl.locator(".balance").inner_text()
+          and pl.evaluate("document.documentElement.lang") == "fr",
+          pl.locator("[data-testid=tab-workers]").inner_text())
+    first_card = pl.locator(".producer").first.inner_text()
+    check("language: game data is in French too (workers, buttons)", "Acheter" in first_card, first_card[:80])
+    pl.locator("[data-testid=tab-tools]").click()
+    pl.wait_for_timeout(200)
+    tools_text = pl.locator("#tab-tools").inner_text()
+    check("language: the Tools tab and its tools in French", "pièces d’or" in tools_text and "Chaque coup frappe plus fort" in tools_text,
+          tools_text[:120])
+    pl.screenshot(path=OUT + "/language_fr.png")
+    pl.reload()
+    pl.wait_for_timeout(900)
+    check("language: the choice is kept on this device", pl.locator("[data-testid=toggle-language]").get_attribute("data-lang") == "fr"
+          and pl.locator("[data-testid=tab-workers]").inner_text().strip() == "Ouvriers")
+    pl.locator("[data-testid=toggle-language]").click()
+    pl.wait_for_timeout(300)
+    check("language: and back to English", pl.locator("[data-testid=tab-workers]").inner_text().strip() == "Workers")
+    check("language: no errors", not l_errors, "; ".join(l_errors)[:200])
+    cl.close()
+
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)
     print(f"\n{passed}/{len(results)} checks passed")

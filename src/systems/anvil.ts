@@ -1,6 +1,8 @@
 import { ANVIL, ANVIL_FORMS, ANVIL_MAX_LEVEL, type AnvilFormDef, type AnvilPerk } from '../data/anvil'
 import { BALANCE } from '../data/balance'
+import { L } from '../i18n'
 import type { ActiveEffect, GameState, LegacyState, MerchantState } from '../types/game'
+import { formatPercent } from '../utils/format'
 import { roundPrice } from './armory'
 import { isMaterialDiscovered } from './materials'
 import { getRelicBoosts } from './relics'
@@ -175,25 +177,40 @@ export function getOrderReward(reward: number, anvilLevel: number, legacyBonus =
   return Math.round(reward * (1 + getAnvilEffects(anvilLevel).orderCoins + legacyBonus))
 }
 
-const pct = (v: number) => `${Math.round(v * 100)}%`
+const pct = (v: number) => formatPercent(v)
 
 export function describeAnvilPerk(perk: AnvilPerk): string {
   switch (perk.type) {
     case 'share':
-      return `Each strike adds ${pct(perk.value)} of your production`
+      return L(`Each strike adds ${pct(perk.value)} of your production`, `Chaque coup ajoute ${pct(perk.value)} de votre production`)
     case 'critical':
-      return `Critical strikes: ${pct(perk.chance)} more chance, they hit ×${perk.multiplier}`
+      return L(
+        `Critical strikes: ${pct(perk.chance)} more chance, they hit ×${perk.multiplier}`,
+        `Coups critiques : ${pct(perk.chance)} de chances en plus, ils frappent ×${perk.multiplier}`,
+      )
     case 'orderCoins':
-      return `Armory orders pay ${pct(perk.value)} more Gold Coins`
+      return L(`Armory orders pay ${pct(perk.value)} more Gold Coins`, `Les commandes de l’armurerie rapportent ${pct(perk.value)} de pièces d’or en plus`)
     case 'autoStrike':
-      return `Strikes on its own ${perk.perSecond}× per second at ${pct(perk.power)} power (while the forge is open)`
+      return L(
+        `Strikes on its own ${perk.perSecond}× per second at ${pct(perk.power)} power (while the forge is open)`,
+        `Frappe toute seule ${perk.perSecond} fois par seconde à ${pct(perk.power)} de puissance (quand la forge est ouverte)`,
+      )
     case 'strike':
-      return `Your blow ×${perk.value}`
+      return L(`Your blow ×${perk.value}`, `Votre frappe ×${perk.value}`)
     case 'rhythm':
-      return `Every ${perk.every}th strike of a combo rings true: ×${perk.multiplier}`
+      return L(
+        `Every ${perk.every}th strike of a combo rings true: ×${perk.multiplier}`,
+        `Chaque ${perk.every}e coup d’un combo sonne juste : ×${perk.multiplier}`,
+      )
     case 'song':
-      return `Every ${perk.strikes} strikes the crystal sings: your workers produce ×${perk.multiplier} for ${perk.seconds} s`
+      return L(
+        `Every ${perk.strikes} strikes the crystal sings: your workers produce ×${perk.multiplier} for ${perk.seconds} s`,
+        `Tous les ${perk.strikes} coups, le cristal chante : vos ouvriers produisent ×${perk.multiplier} pendant ${perk.seconds}\u00a0s`,
+      )
     case 'comboFloor':
-      return 'Once your combo is hot, it never cools below its first tier'
+      return L(
+        'Once your combo is hot, it never cools below its first tier',
+        'Une fois votre combo chaud, il ne redescend jamais sous son premier palier',
+      )
   }
 }

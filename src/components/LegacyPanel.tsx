@@ -4,13 +4,15 @@ import { sound } from '../audio/sound'
 import { LEGACY, MASTERS } from '../data/legacy'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { describeMaster, getMasterCost, getMasterLevel, isMasterMaxed } from '../systems/legacy'
-import { formatCompact, formatDuration, formatNumber } from '../utils/format'
+import { L, plural } from '../i18n'
+import { tMaster } from '../i18n/data'
+import { formatCompact, formatDuration, formatFixed, formatNumber, formatPercent } from '../utils/format'
 import { Icon } from './Icon'
 import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
 import { Modal } from './Modal'
 
-const pct = (x: number) => `${Math.round(x * 100)}%`
-const mult = (x: number) => (x >= 100 ? formatCompact(x) : x >= 10 ? x.toFixed(1) : x.toFixed(2))
+const pct = (x: number) => formatPercent(x)
+const mult = (x: number) => (x >= 100 ? formatCompact(x) : x >= 10 ? formatFixed(x, 1) : formatFixed(x, 2))
 
 /** Legacy tab: pass the forge on for Legendary Embers, spend them on the Old Masters. */
 export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engine: GameEngine }) {
@@ -57,8 +59,10 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
   return (
     <div className="side-panel__content side-panel__body" id="tab-legacy" role="tabpanel" aria-labelledby="tab-button-legacy">
       <p className="side-panel__intro">
-        Pass the forge on to an heir. Everything this run built starts over, but every Legendary Ember your line has
-        earned adds {pct(perEmber)} to production and to your blow, even once spent.
+        {L(
+          `Pass the forge on to an heir. Everything this run built starts over, but every Legendary Ember your line has earned adds ${pct(perEmber)} to production and to your blow, even once spent.`,
+          `Transmettez la forge à un héritier. Tout ce que cette partie a bâti repart de zéro, mais chaque Braise légendaire gagnée par votre lignée ajoute ${pct(perEmber)} à la production et à votre frappe, même une fois dépensée.`,
+        )}
       </p>
 
       <section className="legacy-hero" data-testid="legacy-hero">
@@ -67,15 +71,20 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
         </span>
         <div className="legacy-hero__body">
           <p className="legacy-hero__generation">
-            Generation {view.generation}
-            {runTime && <span className="legacy-hero__run">, this run {runTime}</span>}
+            {L(`Generation ${view.generation}`, `Génération ${view.generation}`)}
+            {runTime && <span className="legacy-hero__run">{L(`, this run ${runTime}`, `, cette partie ${runTime}`)}</span>}
           </p>
           <p className="legacy-hero__embers">
             <strong data-testid="embers-earned">{formatNumber(legacy.totalEmbers)}</strong>{' '}
-            {legacy.totalEmbers === 1 ? 'Ember' : 'Embers'} earned,{' '}
-            <strong data-testid="embers">{formatNumber(legacy.embers)}</strong> to spend
+            {L(
+              `${legacy.totalEmbers === 1 ? 'Ember' : 'Embers'} earned, `,
+              `${plural(legacy.totalEmbers, 'Braise gagnée', 'Braises gagnées')}, `,
+            )}
+            <strong data-testid="embers">{formatNumber(legacy.embers)}</strong> {L('to spend', 'à dépenser')}
           </p>
-          <p className="legacy-hero__bonus">×{mult(view.boosts.embers)} production and blow</p>
+          <p className="legacy-hero__bonus">
+            {L(`×${mult(view.boosts.embers)} production and blow`, `×${mult(view.boosts.embers)} production et frappe`)}
+          </p>
         </div>
       </section>
 
@@ -83,31 +92,41 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
         {view.runProduced < LEGACY.unlockAt ? (
           <>
             <p className="legacy-retire__text">
-              The forge can be passed on once this run has produced {formatCompact(LEGACY.unlockAt)} ingots.
+              {L(
+                `The forge can be passed on once this run has produced ${formatCompact(LEGACY.unlockAt)} ingots.`,
+                `La forge pourra être transmise quand cette partie aura produit ${formatCompact(LEGACY.unlockAt)} lingots.`,
+              )}
             </p>
             <div className="progress progress--legacy" aria-hidden="true">
               <span className="progress__fill" style={{ width: `${Math.min(1, view.runProduced / LEGACY.unlockAt) * 100}%` }} />
             </div>
             <p className="legacy-retire__hint">
-              {formatCompact(view.runProduced)} of {formatCompact(LEGACY.unlockAt)}
+              {L(
+                `${formatCompact(view.runProduced)} of ${formatCompact(LEGACY.unlockAt)}`,
+                `${formatCompact(view.runProduced)} sur ${formatCompact(LEGACY.unlockAt)}`,
+              )}
             </p>
           </>
         ) : view.pending < 1 ? (
           <p className="legacy-retire__text">
-            Embers count every ingot your line has ever made, so an heir has to go further than you did. Produce{' '}
-            {formatCompact(toNextEmber)} more ingots to earn the next one.
+            {L(
+              `Embers count every ingot your line has ever made, so an heir has to go further than you did. Produce ${formatCompact(toNextEmber)} more ingots to earn the next one.`,
+              `Les Braises comptent chaque lingot jamais produit par votre lignée : un héritier doit aller plus loin que vous. Produisez encore ${formatCompact(toNextEmber)} lingots pour gagner la suivante.`,
+            )}
           </p>
         ) : (
           <>
             <p className="legacy-retire__text">
-              Passing the forge on now gives{' '}
+              {L('Passing the forge on now gives ', 'Transmettre la forge maintenant donne ')}
               <strong className="legacy-retire__gain" data-testid="legacy-pending">
-                +{formatNumber(view.pending)} Embers
+                {L(`+${formatNumber(view.pending)} Embers`, `+${formatNumber(view.pending)} ${plural(view.pending, 'Braise', 'Braises')}`)}
               </strong>
             </p>
             <p className="legacy-retire__hint">
-              Your heir starts at ×{mult(heirMultiplier)} production and blow, against ×{mult(view.boosts.embers)}{' '}
-              today. The next Ember comes in {formatCompact(toNextEmber)} ingots.
+              {L(
+                `Your heir starts at ×${mult(heirMultiplier)} production and blow, against ×${mult(view.boosts.embers)} today. The next Ember comes in ${formatCompact(toNextEmber)} ingots.`,
+                `Votre héritier démarre à ×${mult(heirMultiplier)} en production et en frappe, contre ×${mult(view.boosts.embers)} aujourd’hui. La prochaine Braise vient dans ${formatCompact(toNextEmber)} lingots.`,
+              )}
             </p>
           </>
         )}
@@ -118,22 +137,27 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
           onClick={() => setConfirming(true)}
           data-testid="open-retire"
         >
-          Pass the forge on
+          {L('Pass the forge on', 'Transmettre la forge')}
         </button>
       </section>
 
       <p className="legacy-note" data-testid="legacy-rule">
-        Embers count everything your line has ever made: {LEGACY.embersPerDecade} when it reaches{' '}
-        {formatCompact(LEGACY.emberBase * 10)}, then {LEGACY.embersPerDecade} more each time it grows tenfold.
+        {L(
+          `Embers count everything your line has ever made: ${LEGACY.embersPerDecade} when it reaches ${formatCompact(LEGACY.emberBase * 10)}, then ${LEGACY.embersPerDecade} more each time it grows tenfold.`,
+          `Les Braises comptent tout ce que votre lignée a produit : ${LEGACY.embersPerDecade} quand elle atteint ${formatCompact(LEGACY.emberBase * 10)}, puis ${LEGACY.embersPerDecade} de plus chaque fois que ce total est multiplié par dix.`,
+        )}
       </p>
 
-      <h3 className="legacy-heading">Old Masters</h3>
+      <h3 className="legacy-heading">{L('Old Masters', 'Anciens Maîtres')}</h3>
       <p className="legacy-note">
-        Spend Embers to learn from the smiths who came before. Their gifts are permanent, and a spent Ember keeps its{' '}
-        {pct(perEmber)}.
+        {L(
+          `Spend Embers to learn from the smiths who came before. Their gifts are permanent, and a spent Ember keeps its ${pct(perEmber)}.`,
+          `Dépensez des Braises pour apprendre des forgerons qui vous ont précédé. Leurs dons sont permanents, et une Braise dépensée garde ses ${pct(perEmber)}.`,
+        )}
       </p>
       <ul className="master-list">
-        {MASTERS.map((def) => {
+        {MASTERS.map((entry) => {
+          const def = tMaster(entry)
           const level = getMasterLevel(legacy, def.id)
           const maxed = isMasterMaxed(def, level)
           const cost = maxed ? null : getMasterCost(def, level + 1)
@@ -156,10 +180,10 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
                   </span>
                 </div>
                 <p className="master__title">{def.title}</p>
-                <p className="master__effect">{level > 0 ? describeMaster(def, level) : 'Not learned yet'}</p>
+                <p className="master__effect">{level > 0 ? describeMaster(def, level) : L('Not learned yet', 'Pas encore appris')}</p>
                 {cost !== null ? (
                   <div className="master__buy">
-                    <span className="master__next">Next: {describeMaster(def, level + 1)}</span>
+                    <span className="master__next">{L(`Next: ${describeMaster(def, level + 1)}`, `Ensuite : ${describeMaster(def, level + 1)}`)}</span>
                     <span className={`price price--embers${affordable ? '' : ' price--short'}`}>
                       <Icon id="ember" size={18} />
                       {formatNumber(cost)}
@@ -171,11 +195,11 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
                       onClick={() => learn(def.id)}
                       data-testid={`learn-${def.id}`}
                     >
-                      Learn
+                      {L('Learn', 'Apprendre')}
                     </button>
                   </div>
                 ) : (
-                  <p className="master__max">Mastered.</p>
+                  <p className="master__max">{L('Mastered.', 'Maîtrisé.')}</p>
                 )}
               </div>
             </li>
@@ -185,7 +209,10 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
 
       {legacy.retirements > 0 && (
         <p className="legacy-stats" data-testid="legacy-stats">
-          Best run: {formatCompact(legacy.bestRun)} ingots. Embers earned in all: {formatNumber(legacy.totalEmbers)}.
+          {L(
+            `Best run: ${formatCompact(legacy.bestRun)} ingots. Embers earned in all: ${formatNumber(legacy.totalEmbers)}.`,
+            `Meilleure partie : ${formatCompact(legacy.bestRun)} lingots. Braises gagnées en tout : ${formatNumber(legacy.totalEmbers)}.`,
+          )}
         </p>
       )}
 
@@ -215,38 +242,45 @@ function ConfirmRetireDialog({
 }) {
   return (
     <Modal
-      title="Pass the forge on?"
+      title={L('Pass the forge on?', 'Transmettre la forge ?')}
       onEscape={onCancel}
       actions={
         <>
           <button type="button" className="button button--quiet-dark" onClick={onCancel} data-autofocus>
-            Keep forging
+            {L('Keep forging', 'Continuer à forger')}
           </button>
           <button type="button" className="button button--legacy" onClick={onConfirm} data-testid="confirm-retire">
-            Pass it on for {formatNumber(pending)} Embers
+            {L(`Pass it on for ${formatNumber(pending)} Embers`, `Transmettre pour ${formatNumber(pending)} ${plural(pending, 'Braise', 'Braises')}`)}
           </button>
         </>
       }
     >
       <p>
-        Your heir takes over as generation {generation}, with <strong>{formatNumber(pending)} new Legendary Embers</strong>.
+        {L(`Your heir takes over as generation ${generation}, with `, `Votre héritier reprend la forge en génération ${generation}, avec `)}
+        <strong>
+          {L(
+            `${formatNumber(pending)} new Legendary Embers`,
+            `${formatNumber(pending)} ${plural(pending, 'nouvelle Braise légendaire', 'nouvelles Braises légendaires')}`,
+          )}
+        </strong>
+        .
       </p>
       <div className="retire-lists">
         <div>
-          <h4>Starts over</h4>
+          <h4>{L('Starts over', 'Repart de zéro')}</h4>
           <ul>
-            <li>Iron ingots and Gold Coins</li>
-            <li>Workers and their upgrades</li>
-            <li>Upgrades, tools and the anvil</li>
-            <li>Materials and armory orders</li>
+            <li>{L('Iron ingots and Gold Coins', 'Lingots de fer et pièces d’or')}</li>
+            <li>{L('Workers and their upgrades', 'Ouvriers et leurs améliorations')}</li>
+            <li>{L('Upgrades, tools and the anvil', 'Améliorations, outils et enclume')}</li>
+            <li>{L('Materials and armory orders', 'Matériaux et commandes de l’armurerie')}</li>
           </ul>
         </div>
         <div>
-          <h4>Stays</h4>
+          <h4>{L('Stays', 'Reste')}</h4>
           <ul>
-            <li>Legendary Embers</li>
-            <li>Old Masters</li>
-            <li>Achievements</li>
+            <li>{L('Legendary Embers', 'Braises légendaires')}</li>
+            <li>{L('Old Masters', 'Anciens Maîtres')}</li>
+            <li>{L('Achievements', 'Succès')}</li>
           </ul>
         </div>
       </div>
@@ -265,8 +299,13 @@ function Ceremony({ generation, embers, onDone }: { generation: number; embers: 
     <div className="ceremony" role="status" data-testid="ceremony" onClick={onDone}>
       <div className="ceremony__card">
         <Icon id="ember" size={72} />
-        <p className="ceremony__title">Generation {generation}</p>
-        <p className="ceremony__text">The forge is yours now. {formatNumber(embers)} Embers glow in the hearth.</p>
+        <p className="ceremony__title">{L(`Generation ${generation}`, `Génération ${generation}`)}</p>
+        <p className="ceremony__text">
+          {L(
+            `The forge is yours now. ${formatNumber(embers)} Embers glow in the hearth.`,
+            `La forge est à vous désormais. ${formatNumber(embers)} ${plural(embers, 'Braise rougeoie', 'Braises rougeoient')} dans le foyer.`,
+          )}
+        </p>
       </div>
     </div>
   )

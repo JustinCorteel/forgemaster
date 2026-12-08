@@ -4,6 +4,8 @@ import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
 import { ORDER_CLIENT_MAP, ORDER_RARITY_MAP } from '../data/orders'
 import { MILESTONES } from '../data/milestones'
+import { L } from '../i18n'
+import { tClient, tItem, tLegend, tMaterial, tRareItem, tRarity } from '../i18n/data'
 import { getOrderReward } from '../systems/anvil'
 import { ARMORY_UNLOCK_AT, canDeliverOrder } from '../systems/armory'
 import { canAfford } from '../systems/economy'
@@ -32,8 +34,12 @@ export function ArmoryPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
           <Icon id="sword" size={40} />
         </span>
         <p>
-          The armory opens at <strong>{formatNumber(ARMORY_UNLOCK_AT)} ingots produced</strong>. Customers will order
-          weapons and armor, paid in Gold Coins.
+          {L('The armory opens at ', 'L’armurerie ouvre à ')}
+          <strong>{L(`${formatNumber(ARMORY_UNLOCK_AT)} ingots produced`, `${formatNumber(ARMORY_UNLOCK_AT)} lingots produits`)}</strong>
+          {L(
+            '. Customers will order weapons and armor, paid in Gold Coins.',
+            '. Des clients commanderont des armes et des armures, payées en pièces d’or.',
+          )}
         </p>
         <span className="progress" aria-hidden="true">
           <span className="progress__fill" style={{ width: `${ratio * 100}%` }} />
@@ -69,15 +75,17 @@ export function ArmoryPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
   return content(
     <>
       <p className="side-panel__intro">
-        Customers come as your forge works: every ingot your workers produce brings the next one closer, and each
-        strike on the anvil adds a little more. From the Soldier on, they want their items made of copper, steel,
-        gold and rarer metals, which your workers make once you discover them.
+        {L(
+          'Customers come as your forge works: every ingot your workers produce brings the next one closer, and each strike on the anvil adds a little more. From the Soldier on, they want their items made of copper, steel, gold and rarer metals, which your workers make once you discover them.',
+          'Les clients viennent au rythme de votre forge : chaque lingot produit par vos ouvriers rapproche le suivant, et chaque coup sur l’enclume y ajoute un peu. À partir du Soldat, ils veulent des objets en cuivre, en acier, en or et en métaux plus rares, que vos ouvriers produisent une fois découverts.',
+        )}
       </p>
       <ul className="order-list">
         {orders.map((order) => {
           const ironOk = canAfford(state.ingots, order.cost)
           const ready = canDeliverOrder(order, state.ingots, state.materials)
-          const material = order.material ? MATERIAL_INFO[order.material] : undefined
+          const materialDef = order.material ? MATERIAL_INFO[order.material] : undefined
+          const material = materialDef ? tMaterial(materialDef) : undefined
           const have = order.material ? getMaterialStock(state.materials, order.material) : 0
           const materialOk = !order.material || have >= (order.materialAmount ?? 0)
           const rarity = ORDER_RARITY_MAP[order.rarity ?? 'common']
@@ -95,26 +103,31 @@ export function ArmoryPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
               </span>
               <div className="order__body">
                 <span className="order__client">
-                  {ORDER_CLIENT_MAP[order.clientId]?.name ?? 'Customer'}
+                  {ORDER_CLIENT_MAP[order.clientId]
+                    ? tClient(order.clientId, ORDER_CLIENT_MAP[order.clientId].name)
+                    : L('Customer', 'Client')}
                   {rarity.id !== 'common' && (
                     <span className={`order__rarity order__rarity--${rarity.id}`}>
-                      {legend ? `${rarity.name} ${order.itemName}` : rarity.name}
+                      {legend ? tRareItem(rarity.id, rarity.name, order.itemName) : tRarity(rarity.id, rarity.name)}
                     </span>
                   )}
                 </span>
                 <h3 className="order__item" data-testid={legend ? `order-legend-${order.id}` : undefined}>
-                  {legend ? legend.name : order.itemName}
+                  {legend ? tLegend(legend).name : tItem(order.itemName)}
                 </h3>
-                {legend && <p className="order__lore">{legend.lore}</p>}
+                {legend && <p className="order__lore">{tLegend(legend).lore}</p>}
                 <div className="order__terms">
-                  <span className={`price${ironOk ? '' : ' price--short'}`} title={`${formatNumber(order.cost)} iron ingots`}>
+                  <span className={`price${ironOk ? '' : ' price--short'}`} title={L(`${formatNumber(order.cost)} iron ingots`, `${formatNumber(order.cost)} lingots de fer`)}>
                     <Icon id="iron" size={18} />
                     {formatCompact(order.cost)}
                   </span>
                   {material && (
                     <span
                       className={`price price--material${materialOk ? '' : ' price--short'}`}
-                      title={`${formatNumber(order.materialAmount ?? 0)} ${material.resource.toLowerCase()} (you have ${formatNumber(have)})`}
+                      title={L(
+                        `${formatNumber(order.materialAmount ?? 0)} ${material.resource.toLowerCase()} (you have ${formatNumber(have)})`,
+                        `${formatNumber(order.materialAmount ?? 0)} ${material.resource.toLowerCase()} (vous en avez ${formatNumber(have)})`,
+                      )}
                       data-testid={`order-material-${order.id}`}
                     >
                       <Icon id={material.icon} size={18} />
@@ -122,9 +135,12 @@ export function ArmoryPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
                     </span>
                   )}
                   <span className="order__arrow" aria-hidden="true">
-                    for
+                    {L('for', 'pour')}
                   </span>
-                  <span className="price price--coins" title={`${getOrderReward(order.reward, state.anvil, snapshot.legacy.boosts.orderCoins)} Gold Coins`}>
+                  <span className="price price--coins" title={L(
+                      `${getOrderReward(order.reward, state.anvil, snapshot.legacy.boosts.orderCoins)} Gold Coins`,
+                      `${getOrderReward(order.reward, state.anvil, snapshot.legacy.boosts.orderCoins)} pièces d’or`,
+                    )}>
                     <Icon id="goldCoin" size={18} />
                     {getOrderReward(order.reward, state.anvil, snapshot.legacy.boosts.orderCoins)}
                   </span>
@@ -137,7 +153,7 @@ export function ArmoryPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
                 onClick={() => deliver(order)}
                 data-testid={`deliver-${order.id}`}
               >
-                Deliver
+                {L('Deliver', 'Livrer')}
               </button>
             </li>
           )
@@ -147,12 +163,13 @@ export function ArmoryPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
             {i === 0 ? (
               <>
                 <span className="order__waiting">
-                  Next customer <strong data-testid="reputation">{Math.floor(progress * 100)}%</strong>
+                  {L('Next customer ', 'Prochain client ')}
+                  <strong data-testid="reputation">{L(`${Math.floor(progress * 100)}%`, `${Math.floor(progress * 100)} %`)}</strong>
                 </span>
                 <span
                   className="progress progress--reputation"
                   role="progressbar"
-                  aria-label="Next customer"
+                  aria-label={L('Next customer', 'Prochain client')}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.floor(progress * 100)}
@@ -161,20 +178,31 @@ export function ArmoryPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
                 </span>
               </>
             ) : (
-              <span className="order__waiting">Free slot</span>
+              <span className="order__waiting">{L('Free slot', 'Place libre')}</span>
             )}
           </li>
         ))}
       </ul>
       <p className="side-panel__footnote">
         {free > 0
-          ? `Your workers keep bringing customers while you are away, up to ${
-              ['three', 'four', 'five'][snapshot.armory.capacity - 3] ?? snapshot.armory.capacity
-            } orders.`
+          ? L(
+              `Your workers keep bringing customers while you are away, up to ${
+                ['three', 'four', 'five'][snapshot.armory.capacity - 3] ?? snapshot.armory.capacity
+              } orders.`,
+              `Vos ouvriers continuent d’attirer des clients pendant votre absence, jusqu’à ${
+                ['trois', 'quatre', 'cinq'][snapshot.armory.capacity - 3] ?? snapshot.armory.capacity
+              } commandes.`,
+            )
           : customerWaiting
-            ? 'The board is full and a customer is waiting outside: deliver an order to let them in.'
-            : 'The board is full. Deliver an order to make room for the next customer.'}{' '}
-        {delivered > 0 && `${delivered} delivered so far.`}
+            ? L(
+                'The board is full and a customer is waiting outside: deliver an order to let them in.',
+                'Le tableau est plein et un client attend dehors : livrez une commande pour le faire entrer.',
+              )
+            : L(
+                'The board is full. Deliver an order to make room for the next customer.',
+                'Le tableau est plein. Livrez une commande pour faire de la place au prochain client.',
+              )}{' '}
+        {delivered > 0 && L(`${delivered} delivered so far.`, `${delivered} livrées jusqu’ici.`)}
       </p>
     </>,
   )

@@ -1,5 +1,8 @@
 import { MILESTONES } from '../data/milestones'
-import { PRODUCER_MAP, producerPlural } from '../data/producers'
+import { PRODUCER_MAP } from '../data/producers'
+import { L } from '../i18n'
+import { tMaterial, tProducerPlural } from '../i18n/data'
+import { formatDecimal, formatInteger, formatPercent } from '../utils/format'
 import { GLOBAL_UPGRADES, UPGRADE_MAP, UPGRADES_BY_PRODUCER } from '../data/upgrades'
 import type { GameState, UnlockCondition, UpgradeDef, UpgradeEffect } from '../types/game'
 import { canAfford } from './economy'
@@ -139,23 +142,33 @@ export function unlockProgress(c: UnlockCondition, state: ProgressFields): numbe
 
 function pluralOf(producerId: string): string {
   const def = PRODUCER_MAP[producerId]
-  return def ? producerPlural(def) : producerId
+  return def ? tProducerPlural(def) : producerId
 }
+
+function materialName(id: string): string {
+  const def = MILESTONES.find((m) => m.id === id)
+  return def ? tMaterial(def).resource : id
+}
+
+const x = (v: number) => `×${formatDecimal(v, 2)}`
 
 export function describeEffect(effect: UpgradeEffect): string {
   switch (effect.type) {
     case 'clickMultiplier':
-      return `Click power ×${effect.value}`
+      return L(`Click power ${x(effect.value)}`, `Puissance de frappe ${x(effect.value)}`)
     case 'productionMultiplier':
-      return `All production ×${effect.value}`
+      return L(`All production ${x(effect.value)}`, `Toute la production ${x(effect.value)}`)
     case 'producerMultiplier':
       return PRODUCER_MAP[effect.producerId]?.clickBonus
-        ? `${pluralOf(effect.producerId)} add ×${effect.value} strike power`
-        : `${pluralOf(effect.producerId)} produce ×${effect.value}`
+        ? L(`${pluralOf(effect.producerId)} add ${x(effect.value)} strike power`, `${pluralOf(effect.producerId)} : bonus de frappe ${x(effect.value)}`)
+        : L(`${pluralOf(effect.producerId)} produce ${x(effect.value)}`, `${pluralOf(effect.producerId)} : production ${x(effect.value)}`)
     case 'clickProductionShare':
-      return `Strikes also yield ${Math.round(effect.value * 100)}% of ingots/s`
+      return L(
+        `Strikes also yield ${formatPercent(effect.value)} of ingots/s`,
+        `Chaque coup rapporte aussi ${formatPercent(effect.value)} des lingots/s`,
+      )
     case 'materialMultiplier':
-      return `${MILESTONES.find((m) => m.id === effect.material)?.resource ?? effect.material} made ×${effect.value}`
+      return L(`${materialName(effect.material)} made ${x(effect.value)}`, `${materialName(effect.material)} produit ${x(effect.value)}`)
   }
 }
 
@@ -163,15 +176,15 @@ export function describeEffect(effect: UpgradeEffect): string {
 export function shortEffect(effect: UpgradeEffect): string {
   switch (effect.type) {
     case 'producerMultiplier':
-      return `×${effect.value}`
+      return x(effect.value)
     case 'productionMultiplier':
-      return `All ×${effect.value}`
+      return L(`All ${x(effect.value)}`, `Tout ${x(effect.value)}`)
     case 'clickMultiplier':
-      return `Strike ×${effect.value}`
+      return L(`Strike ${x(effect.value)}`, `Frappe ${x(effect.value)}`)
     case 'clickProductionShare':
-      return `Strike +${Math.round(effect.value * 100)}%/s`
+      return L(`Strike +${formatPercent(effect.value)}/s`, `Frappe +${formatPercent(effect.value)}/s`)
     case 'materialMultiplier':
-      return `${MILESTONES.find((m) => m.id === effect.material)?.resource ?? effect.material} ×${effect.value}`
+      return `${materialName(effect.material)} ${x(effect.value)}`
   }
 }
 
@@ -184,14 +197,20 @@ export function isWideEffect(effect: UpgradeEffect): boolean {
 export function describeReveal(condition: UnlockCondition, state: ProgressFields): string {
   switch (condition.type) {
     case 'always':
-      return 'Available now.'
+      return L('Available now.', 'Disponible maintenant.')
     case 'totalProduced':
-      return `Revealed at ${condition.value.toLocaleString('en-US')} ingots produced.`
+      return L(
+        `Revealed at ${formatInteger(condition.value)} ingots produced.`,
+        `Apparaît à ${formatInteger(condition.value)} lingots produits.`,
+      )
     case 'totalClicks':
-      return `Revealed after ${condition.value.toLocaleString('en-US')} strikes.`
+      return L(`Revealed after ${formatInteger(condition.value)} strikes.`, `Apparaît après ${formatInteger(condition.value)} coups.`)
     case 'producerOwned': {
       const owned = state.producers[condition.producerId] ?? 0
-      return `Revealed when you own ${condition.value} ${pluralOf(condition.producerId)} (${owned} so far).`
+      return L(
+        `Revealed when you own ${condition.value} ${pluralOf(condition.producerId)} (${owned} so far).`,
+        `Apparaît quand vous avez ${condition.value} ${pluralOf(condition.producerId)} (${owned} pour l’instant).`,
+      )
     }
   }
 }

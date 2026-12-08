@@ -1,12 +1,19 @@
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
+import { SCROLL_MAP } from '../data/merchant'
+import { L } from '../i18n'
+import { tScroll } from '../i18n/data'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
 
 type Offer = NonNullable<GameSnapshot['merchant']['offer']>
 
-const RARITY_LABEL = { common: 'Common', rare: 'Rare', epic: 'Epic' } as const
+const RARITY_LABEL = {
+  common: () => L('Common', 'Commun'),
+  rare: () => L('Rare', 'Rare'),
+  epic: () => L('Epic', 'Épique'),
+} as const
 
 /** The wandering merchant's table: three scrolls, take one. */
 export function MerchantDialog({ offer, engine, onClose }: { offer: Offer; engine: GameEngine; onClose: () => void }) {
@@ -20,16 +27,21 @@ export function MerchantDialog({ offer, engine, onClose }: { offer: Offer; engin
   }
   return (
     <Modal
-      title="The wandering merchant"
+      title={L('The wandering merchant', 'Le marchand ambulant')}
       wide
       onEscape={onClose}
       actions={
         <button type="button" className="button button--quiet-dark" onClick={onClose}>
-          Decide later
+          {L('Decide later', 'Décider plus tard')}
         </button>
       }
     >
-      <p>Three scrolls on your workbench. Take one: the merchant packs up the others and moves on.</p>
+      <p>
+        {L(
+          'Three scrolls on your workbench. Take one: the merchant packs up the others and moves on.',
+          'Trois parchemins sur votre établi. Prenez-en un : le marchand remballe les autres et reprend la route.',
+        )}
+      </p>
       <ul className="scroll-cards">
         {offer.map((s) => (
           <li key={s.id}>
@@ -39,11 +51,11 @@ export function MerchantDialog({ offer, engine, onClose }: { offer: Offer; engin
               onClick={() => take(s.id)}
               data-testid={`scroll-${s.id}`}
             >
-              <span className="scroll-card__rarity">{RARITY_LABEL[s.rarity]}</span>
+              <span className="scroll-card__rarity">{RARITY_LABEL[s.rarity]()}</span>
               <span className="scroll-card__icon">
                 <Icon id={s.icon} size={44} />
               </span>
-              <span className="scroll-card__name">{s.name}</span>
+              <span className="scroll-card__name">{SCROLL_MAP[s.id] ? tScroll(SCROLL_MAP[s.id]).name : s.name}</span>
               <span className="scroll-card__text">{s.text}</span>
             </button>
           </li>

@@ -4,7 +4,9 @@ import { sound } from '../audio/sound'
 import { EVENTS } from '../data/events'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import type { ActiveEffect, ComboView, SpawnedEvent } from '../types/game'
-import { formatDuration, formatNumber, formatRate } from '../utils/format'
+import { L } from '../i18n'
+import { tComboTier, tEffectName, tEvent } from '../i18n/data'
+import { formatDuration, formatNumber, formatPercent, formatRate } from '../utils/format'
 import { CRYSTAL_SONG, getAnvilForm } from '../systems/anvil'
 import { getToolLevel } from '../systems/tools'
 import { Anvil } from './Anvil'
@@ -375,7 +377,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
 
     if (result.isCritical) {
       // A perfect strike (anvil perk): big gold number, a burst of sparks, a jolt.
-      addFloat(x, y - 10, `Critical! +${formatRate(result.gain)}`, 'crit', 1 + hotness * 0.2)
+      addFloat(x, y - 10, L(`Critical! +${formatRate(result.gain)}`, `Critique ! +${formatRate(result.gain)}`), 'crit', 1 + hotness * 0.2)
       spawnSparks(impact.x, impact.y, 18, 1)
       shake(stageRef.current, 3.5)
       pop(byTestId('ingots'), 1.6)
@@ -388,7 +390,8 @@ export function ForgeClicker({ snapshot, engine }: Props) {
     if (result.jackpot) {
       // v0.6 jackpots: a Golden Spark (1 in 800) or a Starfall (1 in 15,000).
       const star = result.jackpot === 'starfall'
-      addFloat(impact.x, impact.y - (star ? 60 : 45), `${star ? 'Starfall!' : 'Golden Spark!'} +${formatRate(result.gain)}`, star ? 'starfall' : 'jackpot')
+      const label = star ? L('Starfall!', 'Étoile filante !') : L('Golden Spark!', 'Étincelle dorée !')
+      addFloat(impact.x, impact.y - (star ? 60 : 45), `${label} +${formatRate(result.gain)}`, star ? 'starfall' : 'jackpot')
       spawnSparks(impact.x, impact.y, star ? 60 : 30, 1)
       flash(stageRef.current, star ? 'rgba(255, 244, 200, 0.95)' : 'rgba(255, 214, 110, 0.8)')
       shake(stageRef.current, star ? 9 : 5)
@@ -397,7 +400,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
     }
     if (result.ringing) {
       // Steel anvil (v0.7): the tenth strike of the rhythm rings true.
-      addFloat(impact.x - 110, impact.y - 70, `Rings true! +${formatRate(result.gain)}`, 'ring')
+      addFloat(impact.x - 110, impact.y - 70, L(`Rings true! +${formatRate(result.gain)}`, `Sonne juste ! +${formatRate(result.gain)}`), 'ring')
       spawnSparks(impact.x, impact.y, 14, 1)
       shake(stageRef.current, 2.5)
       sound.ring()
@@ -405,7 +408,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
     }
     if (result.song) {
       // Crystal anvil (v0.7.4): the crystal is full, it sings and the workshop works to it.
-      addFloat(impact.x + 110, impact.y - 70, 'The crystal sings!', 'song')
+      addFloat(impact.x + 110, impact.y - 70, L('The crystal sings!', 'Le cristal chante !'), 'song')
       flash(stageRef.current, 'rgba(150, 230, 230, 0.7)')
       pop(byTestId('per-second'), 1.6)
       sound.crystalSong()
@@ -413,7 +416,12 @@ export function ForgeClicker({ snapshot, engine }: Props) {
     }
     if (result.coins > 0) {
       // Coin Mold: a drop of gold fell into the mold.
-      addFloat(impact.x + 50, impact.y - 70, `+${result.coins} Gold Coin${result.coins > 1 ? 's' : ''}`, 'coin')
+      addFloat(
+        impact.x + 50,
+        impact.y - 70,
+        L(`+${result.coins} Gold Coin${result.coins > 1 ? 's' : ''}`, `+${result.coins} pièce${result.coins > 1 ? 's' : ''} d’or`),
+        'coin',
+      )
       sound.coin()
       if (!result.jackpot) haptics.play('coin')
       pop(byTestId('gold-coins'), 1.6)
@@ -427,7 +435,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
     haptics.play('collect')
     const stage = stageRef.current?.getBoundingClientRect()
     if (!stage) return
-    const text = outcome.reward > 0 ? `+${formatNumber(outcome.reward)}` : outcome.name
+    const text = outcome.reward > 0 ? `+${formatNumber(outcome.reward)}` : tEvent(EVENTS[event.kind]).name
     addFloat(outcome.x * stage.width, outcome.y * stage.height, text, 'event')
     if (outcome.reward > 0) pop(byTestId('ingots'), 1.4)
   }
@@ -451,7 +459,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
           ref={artRef}
           type="button"
           className="anvil-button"
-          aria-label={`Strike the anvil for ${formatRate(snapshot.strikeValue)} ingots`}
+          aria-label={L(`Strike the anvil for ${formatRate(snapshot.strikeValue)} ingots`, `Frapper l’enclume pour ${formatRate(snapshot.strikeValue)} lingots`)}
           onPointerDown={(e) => {
             if (e.button !== 0) return
             e.preventDefault()
@@ -524,8 +532,8 @@ export function ForgeClicker({ snapshot, engine }: Props) {
           >
             <Icon id="scroll" size={34} />
             <span>
-              <strong>A merchant is here</strong>
-              <span className="merchant-badge__hint">Three scrolls, take one</span>
+              <strong>{L('A merchant is here', 'Un marchand est là')}</strong>
+              <span className="merchant-badge__hint">{L('Three scrolls, take one', 'Trois parchemins, prenez-en un')}</span>
             </span>
           </button>
         )}
@@ -536,7 +544,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
 
       <div className="forge__footer">
         <p className="strike-value">
-          <span className="strike-value__num">+{formatRate(snapshot.strikeValue)}</span> ingots per strike
+          <span className="strike-value__num">+{formatRate(snapshot.strikeValue)}</span> {L('ingots per strike', 'lingots par coup')}
           {snapshot.anvil.rhythmEvery > 0 && (
             <RhythmPips every={snapshot.anvil.rhythmEvery} streak={combo.draining ? 0 : snapshot.anvil.streak} />
           )}
@@ -556,20 +564,23 @@ export function ForgeClicker({ snapshot, engine }: Props) {
   )
 }
 
-const percent = (bonus: number) => `+${Math.round(bonus * 100)}%`
+const percent = (bonus: number) => `+${formatPercent(bonus)}`
 
 function ComboMeter({ combo }: { combo: ComboView }) {
   // The tiers as they pay now: the bellows add to every tier (v0.7.2).
   const tiers = combo.tiers
   const top = tiers[tiers.length - 1].threshold
   const hint = combo.tierName
-    ? `${combo.tierName}: strikes ${percent(combo.multiplier - 1)}`
-    : `Keep striking: ${tiers[0].threshold} in a row gives ${percent(tiers[0].bonus)}`
+    ? L(`${combo.tierName}: strikes ${percent(combo.multiplier - 1)}`, `${tComboTier(combo.tierName)} : coups ${percent(combo.multiplier - 1)}`)
+    : L(
+        `Keep striking: ${tiers[0].threshold} in a row gives ${percent(tiers[0].bonus)}`,
+        `Continuez : ${tiers[0].threshold} coups d’affilée donnent ${percent(tiers[0].bonus)}`,
+      )
   return (
     <div className={`combo${combo.draining ? ' combo--draining' : ''}${combo.tierName ? ' combo--active' : ''}`}>
       <div className="combo__labels">
         <span className="combo__count">
-          Combo <strong>{combo.count}</strong>
+          {L('Combo', 'Combo')} <strong>{combo.count}</strong>
         </span>
         <span className="combo__hint">{hint}</span>
       </div>
@@ -587,11 +598,18 @@ function ComboMeter({ combo }: { combo: ComboView }) {
             key={t.threshold}
             className={`combo__notch${combo.floor === t.threshold ? ' combo__notch--floor' : ''}`}
             style={{ left: `${(t.threshold / top) * 100}%` }}
-            title={combo.floor === t.threshold ? 'Adamantite anvil: once reached, the combo never falls below this' : undefined}
+            title={
+              combo.floor === t.threshold
+                ? L(
+                    'Adamantite anvil: once reached, the combo never falls below this',
+                    'Enclume d’adamantite : une fois atteint, le combo ne redescend jamais sous ce palier',
+                  )
+                : undefined
+            }
           >
             <span className="combo__notch-label">
               {percent(t.bonus)}
-              {combo.floor === t.threshold && ' held'}
+              {combo.floor === t.threshold && L(' held', ' tenu')}
             </span>
           </span>
         ))}
@@ -604,7 +622,12 @@ function ComboMeter({ combo }: { combo: ComboView }) {
 function RhythmPips({ every, streak }: { every: number; streak: number }) {
   const lit = streak % every
   return (
-    <span className="rhythm" role="img" aria-label={`Rhythm: ${lit} of ${every}, the ${every}th strike rings true`} data-testid="rhythm">
+    <span
+      className="rhythm"
+      role="img"
+      aria-label={L(`Rhythm: ${lit} of ${every}, the ${every}th strike rings true`, `Rythme : ${lit} sur ${every}, le ${every}e coup sonne juste`)}
+      data-testid="rhythm"
+    >
       {Array.from({ length: every }, (_, i) => (
         <span key={i} className={`rhythm__pip${i < lit ? ' rhythm__pip--on' : ''}${i === every - 1 ? ' rhythm__pip--bell' : ''}`} />
       ))}
@@ -633,8 +656,14 @@ function CrystalGauge({
   const singing = song > 0
   const level = singing ? song : charge
   const label = singing
-    ? `The crystal sings: workers ×${multiplier}, ${Math.ceil(song * seconds)} s left`
-    : `Crystal: ${Math.round(charge * strikes)} of ${strikes} strikes, then it sings (workers ×${multiplier} for ${seconds} s)`
+    ? L(
+        `The crystal sings: workers ×${multiplier}, ${Math.ceil(song * seconds)} s left`,
+        `Le cristal chante : ouvriers ×${multiplier}, encore ${Math.ceil(song * seconds)} s`,
+      )
+    : L(
+        `Crystal: ${Math.round(charge * strikes)} of ${strikes} strikes, then it sings (workers ×${multiplier} for ${seconds} s)`,
+        `Cristal : ${Math.round(charge * strikes)} coups sur ${strikes}, puis il chante (ouvriers ×${multiplier} pendant ${seconds} s)`,
+      )
   return (
     <span
       className={`crystal-gauge${singing ? ' crystal-gauge--singing' : ''}`}
@@ -670,14 +699,14 @@ function BuffBar({ effects, now }: { effects: ActiveEffect[]; now: number }) {
           <div key={`${e.kind}-${e.name}`} className={`buff buff--${e.kind}`}>
             <Icon id={e.icon} size={28} />
             <div className="buff__text">
-              <span className="buff__name">{e.name}</span>
+              <span className="buff__name">{tEffectName(e.name)}</span>
               <span className="buff__detail">
                 {e.kind === 'comboLock'
-                  ? 'Combo held'
+                  ? L('Combo held', 'Combo tenu')
                   : e.kind === 'luck'
-                    ? `Golden Sparks ×${e.multiplier}`
-                    : `${e.kind === 'clickFrenzy' ? 'Strikes' : 'Production'} ×${e.multiplier}`}
-                , {formatDuration(Math.ceil(remaining / 1000))} left
+                    ? L(`Golden Sparks ×${e.multiplier}`, `Étincelles ×${e.multiplier}`)
+                    : `${e.kind === 'clickFrenzy' ? L('Strikes', 'Coups') : 'Production'} ×${e.multiplier}`}
+                {L(`, ${formatDuration(Math.ceil(remaining / 1000))} left`, `, encore ${formatDuration(Math.ceil(remaining / 1000))}`)}
               </span>
             </div>
             <span className="buff__bar" style={{ transform: `scaleX(${ratio})` }} />
@@ -697,7 +726,7 @@ function EventCollectible({
   now: number
   onCollect: (e: SpawnedEvent) => void
 }) {
-  const def = EVENTS[event.kind]
+  const def = tEvent(EVENTS[event.kind])
   const life = event.expiresAt - event.spawnedAt
   const ratio = Math.max(0, (event.expiresAt - now) / life)
   const circumference = 2 * Math.PI * 34

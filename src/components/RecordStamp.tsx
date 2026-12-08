@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
+import { L } from '../i18n'
 import { formatRate } from '../utils/format'
 
 interface Record {
@@ -35,8 +36,8 @@ export function RecordStamp({ record }: { record: Record | null }) {
       role="status"
       data-testid="record-stamp"
     >
-      <span className="record-stamp__label">New record</span>
-      <span className="record-stamp__value">{formatRate(shown.step)} per second</span>
+      <span className="record-stamp__label">{L('New record', 'Nouveau record')}</span>
+      <span className="record-stamp__value">{L(`${formatRate(shown.step)} per second`, `${formatRate(shown.step)} par seconde`)}</span>
     </div>
   )
 }

@@ -1,4 +1,20 @@
 import { BALANCE } from '../data/balance'
+import { L, plural } from '../i18n'
+import { formatInteger } from '../utils/format'
+import {
+  tAchievement,
+  tAnvilForm,
+  tClient,
+  tEvent,
+  tItem,
+  tLegend,
+  tMaterial,
+  tMaterialFound,
+  tProducerPlural,
+  tRareItem,
+  tRelic,
+  tScroll,
+} from '../i18n/data'
 import { getOrderLegend } from '../data/legends'
 import { EVENTS } from '../data/events'
 import { MASTER_MAP } from '../data/legacy'
@@ -87,7 +103,6 @@ import {
 } from './anvil'
 import { getJackpotGain, getRecordStep, isMajorRecord, rollJackpot } from './luck'
 import { describeScroll, drawOffer, scrollCoins, scrollIcon, scrollIngots, scrollMaterial, scrollWorkers } from './merchant'
-import { producerPlural } from '../data/producers'
 import {
   ARMORY_CAPACITY,
   canDeliverOrder,
@@ -430,18 +445,23 @@ export class GameEngine {
         ...this.state.unlockedAchievements,
         ...newAchievements.map((a) => a.id),
       ]
-      for (const a of newAchievements) this.pushToast('achievement', a.name, a.description, a.icon, now)
+      for (const a of newAchievements) {
+        const t = tAchievement(a)
+        this.pushToast('achievement', t.name, t.description, a.icon, now)
+      }
     }
     const reached = getReachedMilestones(this.state.totalProduced).length
     if (reached > this.milestonesReached) {
       for (const m of MILESTONES.slice(this.milestonesReached, reached)) {
         const sources = MATERIAL_SOURCES[m.id]
+        const description = tMaterial(m).description
+        const makers = sources?.map(tProducerPlural).join(L(' and ', ' et ')) ?? ''
         const text = m.functional
-          ? m.description
+          ? description
           : sources?.length
-            ? `${m.description} Your ${sources.map(producerPlural).join(' and ')} now make it.`
-            : `${m.description} Its use arrives in a later version.`
-        this.pushToast('milestone', `${m.resource} discovered`, text, m.icon, now)
+            ? L(`${description} Your ${makers} now make it.`, `${description} Vos ${makers} en produisent désormais.`)
+            : L(`${description} Its use arrives in a later version.`, `${description} Son usage arrivera dans une prochaine version.`)
+        this.pushToast('milestone', tMaterialFound(m), text, m.icon, now)
       }
       const firstMaterial = this.milestonesReached < 2 && reached >= 2
       const discovered = reached > Math.max(1, this.milestonesReached)
@@ -454,8 +474,11 @@ export class GameEngine {
       this.legacyRevealed = true
       this.pushToast(
         'info',
-        'A new tab: Legacy',
-        'Your forge will soon be ready to pass on to an heir, who starts over with Legendary Embers.',
+        L('A new tab: Legacy', 'Un nouvel onglet : Héritage'),
+        L(
+          'Your forge will soon be ready to pass on to an heir, who starts over with Legendary Embers.',
+          'Votre forge sera bientôt prête à passer à un héritier, qui repartira avec des Braises légendaires.',
+        ),
         'ember',
         now,
       )
@@ -514,8 +537,11 @@ export class GameEngine {
       if (jackpot === 'starfall') {
         this.pushToast(
           'jackpot',
-          'Starfall!',
-          `A falling star hit your anvil: +${Math.floor(gain).toLocaleString('en-US')} ingots.`,
+          L('Starfall!', 'Étoile filante !'),
+          L(
+            `A falling star hit your anvil: +${formatInteger(gain)} ingots.`,
+            `Une étoile filante a frappé votre enclume : +${formatInteger(gain)} lingots.`,
+          ),
           'starmetal',
           now,
         )
@@ -586,7 +612,8 @@ export class GameEngine {
         endsAt: now + def.effect.durationMs * this.toolFx.events.duration,
         icon: def.icon,
       })
-      this.pushToast('event', def.name, def.description, def.icon, now)
+      const t = tEvent(def)
+      this.pushToast('event', t.name, t.description, def.icon, now)
     } else {
       reward = computeBlessedReward(
         this.state.productionPerSecond,
@@ -594,7 +621,7 @@ export class GameEngine {
         this.toolFx.events.rewardMultiplier,
       )
       this.addIngots(reward)
-      this.pushToast('event', def.name, `+${Math.floor(reward).toLocaleString('en-US')} ingots`, def.icon, now)
+      this.pushToast('event', tEvent(def).name, L(`+${formatInteger(reward)} ingots`, `+${formatInteger(reward)} lingots`), def.icon, now)
     }
     this.spawned = null
     this.nextEventAt = scheduleNextEvent(now, this.random, false, this.toolFx.events.frequency)
@@ -644,7 +671,10 @@ export class GameEngine {
       this.state.records = { ...this.state.records, legendaryOrders: this.state.records.legendaryOrders + 1 }
       // The named piece leaves the forge with its story (v0.8.4).
       const legend = getOrderLegend(order)
-      if (legend) this.pushToast('legend', legend.name, legend.lore, order.icon, now, 'legendary')
+      if (legend) {
+        const t = tLegend(legend)
+        this.pushToast('legend', t.name, t.lore, order.icon, now, 'legendary')
+      }
       // A legendary customer may leave a relic behind (v0.7).
       this.findRelic(RELIC_DROPS.legendaryOrder, now)
     }
@@ -691,7 +721,7 @@ export class GameEngine {
     this.state.anvil = next.level
     this.recalculate()
     if (next.newForm) {
-      const form = getAnvilForm(next.level)
+      const form = tAnvilForm(getAnvilForm(next.level))
       this.pushToast('anvil', form.name, form.description, 'runicAnvil', now)
     }
     this.checkProgression(now)
@@ -795,7 +825,7 @@ export class GameEngine {
     this.state.legacy = { ...this.state.legacy, relics: [...this.state.legacy.relics, relic.id] }
     this.recalculate()
     this.relicFound = { id: relic.id, seq: this.nextId() }
-    this.pushToast('relic', relic.name, describeRelic(relic), relic.icon, now)
+    this.pushToast('relic', tRelic(relic).name, describeRelic(relic), relic.icon, now)
     return relic.id
   }
 
@@ -819,15 +849,15 @@ export class GameEngine {
       const known = new Set(before.orders.map((o) => o.id))
       for (const o of after.orders) {
         if (known.has(o.id)) continue
-        const client = ORDER_CLIENT_MAP[o.clientId]?.name ?? 'A customer'
+        const clientDef = ORDER_CLIENT_MAP[o.clientId]
+        const client = clientDef ? tClient(clientDef.id, clientDef.name) : L('A customer', 'Un client')
         const reward = getOrderReward(o.reward, this.state.anvil, this.legacyFx.orderCoins)
         // Rare and better say so in the title: "Epic Kite Shield"; a legendary piece has its own name (v0.8.4).
         const rarity = o.rarity && o.rarity !== 'common' && o.rarity !== 'uncommon' ? ORDER_RARITY_MAP[o.rarity] : null
         const legend = getOrderLegend(o)
-        const title = legend ? legend.name : rarity ? `${rarity.name} ${o.itemName}` : o.itemName
-        const text = legend
-          ? `Legendary ${o.itemName}. ${client} will pay ${reward} Gold Coins.`
-          : `${client} will pay ${reward} Gold Coins.`
+        const title = legend ? tLegend(legend).name : rarity ? tRareItem(rarity.id, rarity.name, o.itemName) : tItem(o.itemName)
+        const pays = L(`${client} will pay ${reward} Gold Coins.`, `${client} paiera ${reward} ${plural(reward, 'pièce', 'pièces')} d’or.`)
+        const text = legend ? `${tRareItem('legendary', 'Legendary', o.itemName)}. ${pays}` : pays
         this.pushToast('order', title, text, o.icon, now, o.rarity)
       }
     }
@@ -912,8 +942,11 @@ export class GameEngine {
     // Last, so a burst of achievement toasts can't push it out.
     this.pushToast(
       'legacy',
-      `Generation ${generation}`,
-      `Your heir takes over the forge with ${gained.toLocaleString('en-US')} new Embers.`,
+      L(`Generation ${generation}`, `Génération ${generation}`),
+      L(
+        `Your heir takes over the forge with ${formatInteger(gained)} new Embers.`,
+        `Votre héritier reprend la forge avec ${formatInteger(gained)} nouvelles Braises.`,
+      ),
       'ember',
       now,
     )
@@ -1035,7 +1068,13 @@ export class GameEngine {
     // while the cloud was answering can never overwrite a more advanced forge from another device.
     if (remote && remote.lastSavedAt > this.localBaselineAt) {
       this.adoptState(remote, now)
-      this.pushToast('info', 'Cloud save loaded', 'Your forge was restored from your Claude account.', 'iron', now)
+      this.pushToast(
+        'info',
+        L('Cloud save loaded', 'Sauvegarde en ligne chargée'),
+        L('Your forge was restored from your Claude account.', 'Votre forge a été restaurée depuis votre compte Claude.'),
+        'iron',
+        now,
+      )
     }
     this.save(now, 'force')
     this.emit(now)
@@ -1053,18 +1092,27 @@ export class GameEngine {
   previewImport = (text: string): ImportPreview => {
     const { state, error } = decodeSaveText(text)
     if (state) return { ok: true, state }
-    if (error === 'empty') return { ok: false, error: 'Paste a save code first.' }
+    if (error === 'empty') return { ok: false, error: L('Paste a save code first.', 'Collez d’abord un code de sauvegarde.') }
     if (error?.startsWith('save is from a newer version')) {
-      return { ok: false, error: 'This save comes from a newer version of the game.' }
+      return { ok: false, error: L('This save comes from a newer version of the game.', 'Cette sauvegarde vient d’une version plus récente du jeu.') }
     }
-    return { ok: false, error: "This isn't a valid FORGEMASTER save. Nothing was changed." }
+    return {
+      ok: false,
+      error: L("This isn't a valid FORGEMASTER save. Nothing was changed.", 'Ce n’est pas une sauvegarde FORGEMASTER valide. Rien n’a été modifié.'),
+    }
   }
 
   /** Replaces the current game with an imported save (offline progress since that save applies). */
   importSave = (state: GameState): void => {
     const now = this.now()
     this.adoptState(state, now)
-    this.pushToast('info', 'Save loaded', 'Your forge was restored from the save code.', 'iron', now)
+    this.pushToast(
+      'info',
+      L('Save loaded', 'Sauvegarde chargée'),
+      L('Your forge was restored from the save code.', 'Votre forge a été restaurée depuis le code de sauvegarde.'),
+      'iron',
+      now,
+    )
     this.save(now, 'force')
     this.emit(now)
   }
@@ -1189,7 +1237,13 @@ export class GameEngine {
     const offer = drawOffer(this.random, this.state, this.materialRates)
     if (!offer.length) return
     this.state.merchant = { ...this.state.merchant, offer, nextVisitIn: MERCHANT.visitEverySeconds }
-    this.pushToast('merchant', 'A wandering merchant', 'He lays three scrolls on your workbench. Take one.', 'scroll', now)
+    this.pushToast(
+      'merchant',
+      L('A wandering merchant', 'Un marchand ambulant'),
+      L('He lays three scrolls on your workbench. Take one.', 'Il pose trois parchemins sur votre établi. Prenez-en un.'),
+      'scroll',
+      now,
+    )
   }
 
   /** Takes one of the merchant's scrolls; the other two leave with him. */
@@ -1256,18 +1310,19 @@ export class GameEngine {
         won = this.random() < e.odds
         if (won) timed('productionFrenzy', e.multiplier, e.seconds)
         text = won
-          ? `Heads! Production ×${e.multiplier} for ${e.seconds} s.`
-          : 'Tails. The merchant shrugs and pockets the coin.'
+          ? L(`Heads! Production ×${e.multiplier} for ${e.seconds} s.`, `Pile ! Production ×${e.multiplier} pendant ${e.seconds}\u00a0s.`)
+          : L('Tails. The merchant shrugs and pockets the coin.', 'Face. Le marchand hausse les épaules et empoche la pièce.')
         break
     }
     this.state.merchant = merchant
     this.state.records = { ...this.state.records, scrolls: this.state.records.scrolls + 1 }
     this.recalculate()
-    this.pushToast('merchant', def.name, text, def.icon, now)
+    const name = tScroll(def).name
+    this.pushToast('merchant', name, text, def.icon, now)
     this.checkProgression(now)
     this.save(now)
     this.emit(now)
-    return { name: def.name, text, won }
+    return { name, text, won }
   }
 
   /** The crystal's song (v0.7.4), while it plays. */

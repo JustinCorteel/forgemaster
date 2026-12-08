@@ -1,6 +1,8 @@
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
 import { TOOLS } from '../data/tools'
+import { L, plural } from '../i18n'
+import { tTool } from '../i18n/data'
 import { canAfford } from '../systems/economy'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { describeToolEffect, describeToolTotal, getNextToolLevel, getToolLevel } from '../systems/tools'
@@ -17,17 +19,18 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
   return (
     <div className="side-panel__content side-panel__body" id="tab-tools" role="tabpanel" aria-labelledby="tab-button-tools">
       <p className="side-panel__intro">
-        Better tools make every strike count. You have{' '}
+        {L('Better tools make every strike count. You have ', 'De meilleurs outils rendent chaque coup plus fort. Vous avez ')}
         <strong className="coin-amount">
-          <Icon id="goldCoin" size={18} /> {formatNumber(state.goldCoins)} Gold Coins
+          <Icon id="goldCoin" size={18} /> {L(`${formatNumber(state.goldCoins)} Gold Coins`, `${formatNumber(state.goldCoins)} ${plural(state.goldCoins, 'pièce', 'pièces')} d’or`)}
         </strong>
-        {!snapshot.armory.unlocked && ', earned from armory orders'}.
+        {!snapshot.armory.unlocked && L(', earned from armory orders', ', gagnées avec les commandes de l’armurerie')}.
       </p>
       {isMaterialDiscovered(BALANCE.mint.material, state.totalProduced) && (
         <MintBox snapshot={snapshot} engine={engine} />
       )}
       <ul className="tool-list">
-        {TOOLS.map((def) => {
+        {TOOLS.map((entry) => {
+          const def = tTool(entry)
           const level = getToolLevel(state.tools, def.id)
           const next = getNextToolLevel(def, level)
           const current = level > 0 ? def.levels[level - 1] : null
@@ -55,7 +58,8 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
                 {next ? (
                   <>
                     <p className="tool__next">
-                      Next: <strong>{next.name}</strong>. {describeToolEffect(next.effect)}.
+                      {L('Next: ', 'Ensuite : ')}
+                      <strong>{next.name}</strong>. {describeToolEffect(next.effect)}.
                     </p>
                     <div className="tool__buy">
                       <span className={`price price--coins${affordable ? '' : ' price--short'}`}>
@@ -81,12 +85,15 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
                         }}
                         data-testid={`upgrade-tool-${def.id}`}
                       >
-                        {level === 0 ? 'Buy' : 'Upgrade'}
+                        {level === 0 ? L('Buy', 'Acheter') : L('Upgrade', 'Améliorer')}
                       </button>
                     </div>
                   </>
                 ) : (
-                  <p className="tool__max">Fully upgraded. {current?.description}</p>
+                  <p className="tool__max">
+                    {L('Fully upgraded. ', 'Au maximum. ')}
+                    {current?.description}
+                  </p>
                 )}
               </div>
             </li>
@@ -119,16 +126,21 @@ function MintBox({ snapshot, engine }: { snapshot: GameSnapshot; engine: GameEng
         <Icon id="gold" size={34} />
       </span>
       <div className="mint__body">
-        <h3 className="mint__title">Gold Mint</h3>
+        <h3 className="mint__title">{L('Gold Mint', 'Hôtel des monnaies')}</h3>
         <p className="mint__text">
-          {BALANCE.mint.perCoin} gold makes 1 Gold Coin. You have <strong>{formatNumber(gold)} gold</strong>
-          {rate > 0 ? '.' : ': hire Master Blacksmiths to make some.'} Nobles want gold too.
+          {L(
+            `${BALANCE.mint.perCoin} gold makes 1 Gold Coin. You have `,
+            `${BALANCE.mint.perCoin} or font 1 pièce d’or. Vous avez `,
+          )}
+          <strong>{L(`${formatNumber(gold)} gold`, `${formatNumber(gold)} or`)}</strong>
+          {rate > 0 ? '.' : L(': hire Master Blacksmiths to make some.', ' : embauchez des Maîtres forgerons pour en produire.')}{' '}
+          {L('Nobles want gold too.', 'Les nobles veulent de l’or aussi.')}
         </p>
       </div>
       <div className="mint__buttons">
         {mintable >= 2 && (
           <button type="button" className="button button--quiet button--small" onClick={() => mint(1)} data-testid="mint-one">
-            Mint 1
+            {L('Mint 1', 'Frapper 1')}
           </button>
         )}
         <button
@@ -138,7 +150,7 @@ function MintBox({ snapshot, engine }: { snapshot: GameSnapshot; engine: GameEng
           onClick={() => mint('all')}
           data-testid="mint-all"
         >
-          Mint {mintable >= 1 ? formatNumber(mintable) : ''}
+          {L('Mint', 'Frapper')} {mintable >= 1 ? formatNumber(mintable) : ''}
         </button>
       </div>
     </div>

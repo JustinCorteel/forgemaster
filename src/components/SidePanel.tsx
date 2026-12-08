@@ -1,3 +1,4 @@
+import { L } from '../i18n'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { AnvilPanel } from './AnvilPanel'
 import { LegacyPanel } from './LegacyPanel'
@@ -22,7 +23,7 @@ export function SidePanel({ snapshot, engine, tab, onTab }: Props) {
   const shown = shownSideTab(tab, tabs)
 
   return (
-    <section className="panel producers side-panel" aria-label="Workers, armory, tools, anvil and legacy" data-view="side">
+    <section className="panel producers side-panel" aria-label={L('Workers, armory, tools, anvil and legacy', 'Ouvriers, armurerie, outils, enclume et héritage')} data-view="side">
       <div className={`side-panel__tabs${tabs.length > 4 ? ' side-panel__tabs--five' : ''}`} role="tablist">
         {tabs.map((t) => (
           <button
