@@ -24,7 +24,7 @@ import { getUnitPrice } from '../src/systems/economy'
 import { getNextToolLevel, getToolEffects, getToolLevel, type ToolEffects } from '../src/systems/tools'
 import type { ArmoryState, ProducerDef, ScrollDef, UpgradeDef } from '../src/types/game'
 import { JACKPOTS } from '../src/data/luck'
-import { MERCHANT, SCROLL_MAP } from '../src/data/merchant'
+import { MERCHANT, SCROLL_MAP, SCROLLS } from '../src/data/merchant'
 import { getReachedMilestones } from '../src/systems/milestones'
 import { createLegacy } from '../src/systems/legacy'
 import { drawOffer, scrollCoins, scrollMaterial, scrollWorkers } from '../src/systems/merchant'
@@ -64,6 +64,20 @@ export interface SimOptions {
   stopWhen?: (s: { t: number; total: number; pps: number; income: number }) => boolean
   /** v0.7: relics the lineage already has when the run starts. */
   relics?: string[]
+  /** Exploration (v0.7.6): at each merchant visit, what the Guild Workers scroll would give. */
+  onMerchant?: (visit: MerchantProbe) => void
+}
+
+export interface MerchantProbe {
+  t: number
+  total: number
+  bank: number
+  pps: number
+  clicking: number
+  /** The workers the scroll gives, their price and how much production they add (0.05 = +5%). */
+  workers: { id: string; count: number; cost: number; gain: number } | null
+  /** What the bot reckons each scroll is worth, in ingots (workers excepted: see `workers`). */
+  worth: Record<string, number>
 }
 
 /** The parts of systems/legacy.ts LegacyBoosts the bot plays with. */
@@ -610,6 +624,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
           merchant: { offer: null, nextVisitIn: 0, blessings, anvilDiscount },
           legacy: createLegacy(0),
           materials,
+          purchasedUpgrades: [...bought],
         }
         const nextAnvil = getAnvilLevelCost(anvilLevel + 1)
         // What each scroll is worth to the bot, in ingots.
@@ -623,7 +638,8 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
             case 'ingots':
               return e.pps * f.minutes * 60
             case 'workers':
-              return e.pps * f.minutes * 60 * 1.5
+              // A lasting gain, diluted as production grows: about an hour of it.
+              return e.pps * f.gain * 3600
             case 'comboLock':
               return profile.comboBonus > 0 ? 0 : e.clicking * (0.5 + toolFx.combo.bonus) * f.seconds
             case 'luck':
@@ -642,6 +658,22 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
               return 0
           }
         }
+        if (options.onMerchant) {
+          const guild = SCROLL_MAP.guild_workers?.effect
+          const w = guild?.type === 'workers' ? scrollWorkers(view, guild.gain) : null
+          let probe: MerchantProbe['workers'] = null
+          if (w) {
+            const n = owned[w.def.id] ?? 0
+            let cost = 0
+            for (let i = 0; i < w.count; i++) cost += getUnitPrice(baseCostOf(w.def), n + i)
+            owned[w.def.id] = n + w.count
+            const gain = evaluate().pps / e.pps - 1
+            owned[w.def.id] = n
+            probe = { id: w.def.id, count: w.count, cost, gain }
+          }
+          const worthAll = Object.fromEntries(SCROLLS.map((d) => [d.id, worth(d)]))
+          options.onMerchant({ t, total, bank: ingots, pps: e.pps, clicking: e.clicking, workers: probe, worth: worthAll })
+        }
         const offer = drawOffer(random, view, rates).map((id) => SCROLL_MAP[id])
         const pickScroll = offer.reduce<ScrollDef | null>((a, b) => (!a || worth(b) > worth(a) ? b : a), null)
         if (pickScroll) {
@@ -650,7 +682,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
           if (f.type === 'blessing') blessings += 1
           else if (f.type === 'anvilDiscount') anvilDiscount = f.share
           else if (f.type === 'workers') {
-            const w = scrollWorkers(view, f.minutes)
+            const w = scrollWorkers(view, f.gain)
             if (w) owned[w.def.id] = (owned[w.def.id] ?? 0) + w.count
           } else if (f.type === 'coins') coins += scrollCoins(view, f.customers)
           else if (f.type === 'material') {

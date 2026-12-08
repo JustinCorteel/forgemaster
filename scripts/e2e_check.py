@@ -684,7 +684,7 @@ with sync_playwright() as p:
     rec = dict(saved_v2)
     rec.update({"producers": {"apprentice": 24}, "purchasedUpgrades": [], "ingots": 1000, "totalProduced": 5000,
                 "lastSavedAt": int(time.time() * 1000),
-                "merchant": {"offer": ["bountiful_ore", "forge_frenzy", "rune_chalk"], "nextVisitIn": 1800, "blessings": 0, "anvilDiscount": 0}})
+                "merchant": {"offer": ["bountiful_ore", "forge_frenzy", "guild_workers"], "nextVisitIn": 1800, "blessings": 0, "anvilDiscount": 0}})
     cr = b.new_context(viewport={"width": 1600, "height": 920})
     cr.add_init_script("""if (!sessionStorage.getItem('r')) { sessionStorage.setItem('r','1');
       localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(rec)))
@@ -706,6 +706,9 @@ with sync_playwright() as p:
     pr.wait_for_timeout(300)
     check("three scrolls on the table", pr.locator(".scroll-card").count() == 3)
     check("scrolls show real numbers", "ingots now (3 min of production)" in pr.locator("[data-testid=scroll-bountiful_ore]").inner_text())
+    # v0.7.6: Guild Workers says what it adds to production (25 Apprentices: 2 more is +8%).
+    check("Guild Workers shows the production it adds", "+2 Apprentices, free: production +8%" in pr.locator("[data-testid=scroll-guild_workers]").inner_text(),
+          pr.locator("[data-testid=scroll-guild_workers]").inner_text())
     pr.screenshot(path=OUT + "/merchant_table.png")
     ing_before = float(pr.locator("[data-testid=ingots]").get_attribute("data-value").replace(",", ""))
     pr.locator("[data-testid=scroll-bountiful_ore]").click()

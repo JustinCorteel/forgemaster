@@ -273,7 +273,8 @@ export type ScrollEffect =
   /** This many minutes of one material's production, now. */
   | { type: 'material'; minutes: number }
   /** Your newest worker, as many as this many minutes of production would buy. */
-  | { type: 'workers'; minutes: number }
+  /** v0.7.6: workers of your newest kind, enough to raise production by `gain` (0.1 = +10%). */
+  | { type: 'workers'; gain: number }
   | { type: 'comboLock'; seconds: number }
   | { type: 'luck'; multiplier: number; seconds: number }
   /** A coin toss: production ×multiplier for `seconds`, or nothing. */

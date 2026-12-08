@@ -131,11 +131,23 @@ describe('the wandering merchant', () => {
     const state = { ...createInitialState(0), productionPerSecond: 100, producers: { blacksmith: 10 }, totalProduced: 5e4 }
     expect(scrollIngots(state, 3)).toBe(18_000)
     expect(describeScroll(SCROLL_MAP.bountiful_ore, state, {})).toBe('+18K ingots now (3 min of production)')
-    const w = scrollWorkers(state, 6)
+    const w = scrollWorkers(state, 0.08)
     expect(w?.def.id).toBe('blacksmith')
-    expect(w?.count).toBeGreaterThan(1)
+    expect(w?.count).toBe(1) // 10 blacksmiths, so one more is +10%, the closest to +8%
+    expect(describeScroll(SCROLL_MAP.guild_workers, state, {})).toBe('+1 Blacksmith, free: production +10%')
     expect(scrollMaterial(state, { copper: 2 }, 10)).toEqual({ id: 'copper', amount: 1200 })
     expect(describeScroll(SCROLL_MAP.forge_blessing, state, {})).toContain('(1 of 3)')
+  })
+
+  it('Guild Workers raise production by about 8% at any stage (v0.7.6)', () => {
+    // Late game: plenty of older workers, a single unit of the newest and most expensive kind.
+    const producers = { apprentice: 200, blacksmith: 120, forge_golem: 80, enchanted_forge: 30, dwarven_foundry: 1 }
+    const state = { ...createInitialState(0), productionPerSecond: 1e5, producers, totalProduced: 2e9 }
+    const w = scrollWorkers(state, 0.08)!
+    expect(w.def.id).toBe('dwarven_foundry')
+    expect(w.count).toBeGreaterThan(1) // it used to be a single foundry here
+    // As close to +8% as whole foundries allow: within half a foundry.
+    expect(Math.abs(w.gain - 0.08)).toBeLessThanOrEqual(w.gain / w.count / 2 + 1e-9)
   })
 
   it('comes with the first new material, and leaves after one scroll', () => {

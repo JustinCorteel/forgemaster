@@ -1,6 +1,22 @@
-# FORGEMASTER — Prototype 0.7.5
+# FORGEMASTER — Prototype 0.7.6
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.7.6 — le parchemin Guild Workers vaut enfin un rare
+
+- **Guild Workers** donnait des ouvriers pour 6 minutes de production, de ton type d'ouvrier le plus récent, et au moins un. Dès qu'une unité coûtait plus que ces 6 minutes, ça faisait un seul ouvrier : entre 100 M et 1 B produits, environ +2 à +5 % de production. C'était moins que deux des parchemins communs, et très irrégulier.
+- **Maintenant**, il donne autant d'ouvriers de ce type qu'il en faut pour augmenter ta production d'environ **8 %**, arrondi à l'ouvrier le plus proche (au moins un). La carte affiche le gain : « +5 Enchanted Forges, free: production +8% ». Au simulateur, entre 50 M et 2 B produits, c'est en moyenne +8 % de production, soit 12 à 14 minutes de production en valeur d'ouvriers.
+- **Mother Lode** (épique) passe de 15 à 20 minutes de production, pour rester au-dessus d'un rare.
+- Valeur des parchemins entre 50 M et 2 B produits, en minutes de production (moyenne du simulateur ; bot actif / occasionnel / idle) :
+
+  | | |
+  |---|---|
+  | communs | Forge Frenzy 2, Bountiful Ore 3, Rune Chalk 6 / 0,7 / 0, Material Cart 10 (en matériau) |
+  | rares | **Guild Workers 14 / 12 / 12** (avant : 4 / 5 / 5), Light Hammer 5 / 3 / 3, Smith's Wager 2,3, Lucky Horseshoe 2 / 0,5 / 0, Steady Rhythm 0 / 0,4 / 0 |
+  | épiques | **Mother Lode 20** (avant : 15), Forge Blessing environ 12 et plus (permanent) |
+
+- **Rythme** : rien ne change pour l'actif et l'occasionnel (1 T en 8 h 51 et 17 h 00, au bruit du simulateur près). Le joueur idle atteint 1 T environ 2 h plus tôt (vers 19 h au lieu de 21 h 30), parce qu'il prend souvent ce parchemin.
+- Le simulateur sait maintenant mesurer ce que donne chaque visite du marchand (`onMerchant` dans `scripts/balance-model.ts`).
 
 ## 0.7.5 — passer d'un appareil à l'autre
 

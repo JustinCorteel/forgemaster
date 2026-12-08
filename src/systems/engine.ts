@@ -1234,7 +1234,7 @@ export class GameEngine {
         break
       }
       case 'workers': {
-        const w = scrollWorkers(this.state, e.minutes)
+        const w = scrollWorkers(this.state, e.gain)
         if (w) this.state.producers = { ...this.state.producers, [w.def.id]: (this.state.producers[w.def.id] ?? 0) + w.count }
         break
       }

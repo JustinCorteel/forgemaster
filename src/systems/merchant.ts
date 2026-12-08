@@ -5,16 +5,15 @@ import { PRODUCERS } from '../data/producers'
 import type { GameState, ProducerDef, ScrollDef, ScrollRarity } from '../types/game'
 import { formatCompact, formatDuration, formatNumber } from '../utils/format'
 import { getAnvilLevelCost } from './anvil'
-import { getUnitPrice } from './economy'
 import type { RandomFn } from './events'
-import { getLegacyBoosts } from './legacy'
 import { isMaterialDiscovered } from './materials'
 import { getUnlockedClients, isArmoryUnlocked } from './armory'
-import { isProducerAvailable } from './production'
+import { getProducerUnitRate, isProducerAvailable } from './production'
+import { aggregateEffects } from './upgrades'
 
 type MerchantView = Pick<
   GameState,
-  'productionPerSecond' | 'producers' | 'totalProduced' | 'anvil' | 'merchant' | 'legacy' | 'materials'
+  'productionPerSecond' | 'producers' | 'totalProduced' | 'anvil' | 'merchant' | 'legacy' | 'materials' | 'purchasedUpgrades'
 >
 
 /** Ingots for `minutes` of current production. */
@@ -47,25 +46,27 @@ export function scrollMaterial(
   return null
 }
 
-/** Your newest producing worker, and how many `minutes` of production would buy. */
-export function scrollWorkers(state: MerchantView, minutes: number): { def: ProducerDef; count: number } | null {
-  const budget = scrollIngots(state, minutes)
-  if (!(budget > 0)) return null
+/**
+ * Guild Workers (v0.7.6): units of your newest producing worker, as many as come closest to raising
+ * your production by `gain` (0.08 = +8%), at least one. Measured on production, not on price, so it
+ * is worth about the same at every stage of the game (it used to be 6 minutes' worth, often a
+ * single unit).
+ */
+export function scrollWorkers(
+  state: MerchantView,
+  gain: number,
+): { def: ProducerDef; count: number; gain: number } | null {
   const owned = [...PRODUCERS]
     .reverse()
     .find((p) => (state.producers[p.id] ?? 0) > 0 && p.baseProduction > 0 && isProducerAvailable(p, state))
   if (!owned) return null
-  const factor = getLegacyBoosts(state.legacy).workerPrice
-  const n = state.producers[owned.id] ?? 0
-  let count = 0
-  let spent = 0
-  for (;;) {
-    const price = getUnitPrice(owned.baseCost * factor, n + count)
-    if (spent + price > budget || count >= 1000) break
-    spent += price
-    count++
-  }
-  return { def: owned, count: Math.max(1, count) }
+  const effects = aggregateEffects(state.purchasedUpgrades)
+  let production = 0
+  for (const def of PRODUCERS) production += (state.producers[def.id] ?? 0) * getProducerUnitRate(def, effects)
+  const unit = getProducerUnitRate(owned, effects)
+  if (!(production > 0) || !(unit > 0)) return null
+  const count = Math.min(1000, Math.max(1, Math.round((gain * production) / unit)))
+  return { def: owned, count, gain: (count * unit) / production }
 }
 
 /** Whether a scroll makes sense right now (no cart without materials, no coins before the armory…). */
@@ -80,7 +81,7 @@ export function isScrollAvailable(
     case 'material':
       return scrollMaterial(state, rates, def.effect.minutes) !== null
     case 'workers':
-      return scrollWorkers(state, def.effect.minutes) !== null
+      return scrollWorkers(state, def.effect.gain) !== null
     case 'anvilDiscount':
       return state.anvil < ANVIL_MAX_LEVEL && state.merchant.anvilDiscount === 0
     case 'blessing':
@@ -138,9 +139,9 @@ export function describeScroll(
       return m ? `+${formatNumber(m.amount)} ${name} now` : 'Nothing to bring yet'
     }
     case 'workers': {
-      const w = scrollWorkers(state, e.minutes)
+      const w = scrollWorkers(state, e.gain)
       if (!w) return 'No workers to send yet'
-      return `+${w.count} ${w.count > 1 ? (w.def.plural ?? `${w.def.name}s`) : w.def.name}, free`
+      return `+${w.count} ${w.count > 1 ? (w.def.plural ?? `${w.def.name}s`) : w.def.name}, free: production +${Math.round(w.gain * 100)}%`
     }
     case 'comboLock':
       return `Your combo stays at its peak for ${secs(e.seconds)}`
