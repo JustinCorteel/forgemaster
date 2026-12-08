@@ -630,7 +630,7 @@ with sync_playwright() as p:
     check("the run starts over at 0 ingots", pl.locator("[data-testid=ingots]").get_attribute("data-value") == "0")
     check("Gold Coins start over", pl.locator("[data-testid=gold-coins]").count() == 0
           or pl.locator("[data-testid=gold-coins]").get_attribute("data-value") == "0")
-    check("strikes are stronger: 46 Embers = ×5.6", pl.locator("[data-testid=click-power]").inner_text() == "5.6",
+    check("strikes are stronger: 46 Embers × 3% = ×2.38", pl.locator("[data-testid=click-power]").inner_text() == "2.38",
           pl.locator("[data-testid=click-power]").inner_text())
     pl.locator("[data-testid=learn-foreman]").click()
     pl.wait_for_timeout(200)
@@ -638,6 +638,11 @@ with sync_playwright() as p:
     pl.wait_for_timeout(300)
     check("learning from Old Masters spends Embers", pl.locator("[data-testid=header-embers]").get_attribute("data-value") == "44")
     check("Aldric is level 1", pl.locator("[data-testid=master-level-foreman]").inner_text().startswith("1"))
+    check("spent Embers keep their bonus: Brann's +50% on top of ×2.38 = 3.57",
+          pl.locator("[data-testid=click-power]").inner_text() == "3.57", pl.locator("[data-testid=click-power]").inner_text())
+    hero = pl.locator("[data-testid=legacy-hero]").inner_text()
+    check("the Legacy tab shows Embers earned and Embers to spend",
+          "46 Embers earned" in hero and "44 to spend" in hero and "×2.38" in hero, hero.replace("\n", " | "))
     pl.locator(".side-panel").screenshot(path=OUT + "/legacy_tab_gen2.png")
     saved_l = pl.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
     lg = saved_l.get("legacy", {})

@@ -58,7 +58,7 @@ export interface SimOptions {
   maxSeconds: number
   /** Print every upgrade and every first worker as it is bought. */
   timeline?: boolean
-  /** Legacy boosts of this run (Embers in hand and Old Masters); neutral by default. */
+  /** Legacy boosts of this run (Embers earned and Old Masters); neutral by default. */
   legacy?: Partial<SimLegacy>
   /** Ends the run early (the bot passes the forge on). Checked every simulated second. */
   stopWhen?: (s: { t: number; total: number; pps: number; income: number }) => boolean

@@ -18,8 +18,13 @@ export const LEGACY = {
   unlockAt: 1e9,
   /** The Legacy tab appears once a run reaches this share of unlockAt. */
   revealShare: 0.1,
-  /** Each Ember in hand adds this much to production and to your blow. */
-  emberBonus: 0.1,
+  /**
+   * Each Ember ever earned adds this much to production and to your blow, spent or not (v0.8.2).
+   * Until 0.8.1 only the Embers in hand counted (+10% each): a spent Ember lost its bonus, so most
+   * Old Master levels cost more than they gave and the best play was not to spend. 3% of every
+   * Ember earned keeps the pace of a player who kept the right share (scripts/simulate-legacy.ts).
+   */
+  emberBonus: 0.03,
 }
 
 export const MASTERS: MasterDef[] = [

@@ -23,7 +23,7 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
   const perEmber = view.boosts.perEmber
   const runTime = legacy.runStartedAt > 0 ? formatDuration((now - legacy.runStartedAt) / 1000) : null
   const toNextEmber = Math.max(0, view.nextEmberAt - state.totalProduced)
-  const heirMultiplier = 1 + perEmber * (legacy.embers + view.pending)
+  const heirMultiplier = 1 + perEmber * (legacy.totalEmbers + view.pending)
 
   const retire = () => {
     setConfirming(false)
@@ -34,6 +34,7 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
     haptics.play('record')
     setCeremony({ generation, embers })
     afterPaint(() => {
+      pop(byTestId('embers-earned'), 1.6)
       pop(byTestId('embers'), 1.6)
       pop(byTestId('header-embers'), 1.6)
     })
@@ -56,8 +57,8 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
   return (
     <div className="side-panel__content side-panel__body" id="tab-legacy" role="tabpanel" aria-labelledby="tab-button-legacy">
       <p className="side-panel__intro">
-        Pass the forge on to an heir. Everything this run built starts over, but every Legendary Ember you hold adds{' '}
-        {pct(perEmber)} to production and to your blow.
+        Pass the forge on to an heir. Everything this run built starts over, but every Legendary Ember your line has
+        earned adds {pct(perEmber)} to production and to your blow, even once spent.
       </p>
 
       <section className="legacy-hero" data-testid="legacy-hero">
@@ -70,7 +71,9 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
             {runTime && <span className="legacy-hero__run">, this run {runTime}</span>}
           </p>
           <p className="legacy-hero__embers">
-            <strong data-testid="embers">{formatNumber(legacy.embers)}</strong> Embers in hand
+            <strong data-testid="embers-earned">{formatNumber(legacy.totalEmbers)}</strong>{' '}
+            {legacy.totalEmbers === 1 ? 'Ember' : 'Embers'} earned,{' '}
+            <strong data-testid="embers">{formatNumber(legacy.embers)}</strong> to spend
           </p>
           <p className="legacy-hero__bonus">×{mult(view.boosts.embers)} production and blow</p>
         </div>
@@ -126,8 +129,8 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
 
       <h3 className="legacy-heading">Old Masters</h3>
       <p className="legacy-note">
-        Spend Embers to learn from the smiths who came before. Their gifts are permanent, but a spent Ember no longer
-        adds its {pct(perEmber)}.
+        Spend Embers to learn from the smiths who came before. Their gifts are permanent, and a spent Ember keeps its{' '}
+        {pct(perEmber)}.
       </p>
       <ul className="master-list">
         {MASTERS.map((def) => {

@@ -1,6 +1,13 @@
-# FORGEMASTER — Prototype 0.8.1
+# FORGEMASTER — Prototype 0.8.2
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.8.2 — un Ember dépensé garde son bonus
+
+- **Nouvelle règle** : chaque Ember gagné donne +3 % de production et de frappe pour toujours, qu'il soit dépensé ou non. Avant, seuls les Embers en main comptaient (+10 % chacun). Dépenser faisait donc perdre du bonus, et la plupart des niveaux des Old Masters coûtaient plus qu'ils ne rapportaient : passé les premiers niveaux, le niveau 6 d'Aldric ne devenait rentable qu'avec plus de 30 Embers en main. Maintenant, apprendre d'un maître est toujours un gain, et la seule question est lequel choisir.
+- **Pourquoi 3 %** : avec 10 % par Ember gagné, les générations tombaient vers une heure. À 3 %, le rythme simulé (`npm run simulate:legacy`, politique `decade`) est quasi celui d'un joueur qui gardait la bonne part de ses Embers : 19 h 24 → 19 h 00 pour le profil casual sur 6 générations, 10 h 01 → 9 h 07 pour l'actif, 19 h 59 → 19 h 52 pour l'idle.
+- Un joueur qui avait tout dépensé gagne beaucoup : avec 21 Embers gagnés, Aldric 5 et Brann 5, la production passe de ×2,48 à ×3,67 et la frappe de ×3,85 à ×5,7. Un joueur qui gardait ses Embers perd du bonus tant qu'il ne les dépense pas.
+- L'onglet Legacy affiche « 21 Embers earned, 1 to spend », puis le multiplicateur. Le texte des Old Masters dit maintenant qu'un Ember dépensé garde ses 3 %. L'Ember Keeper (+1 % par Ember et par niveau) et la relique Ember of the First Forge s'appliquent aussi à tous les Embers gagnés.
 
 ## 0.8.1 — les bonus se voient
 
@@ -335,8 +342,8 @@ Inspiré de l'ascension de Clicker Heroes. Une fois qu'une partie a produit **1 
 - **Ce qui repart de zéro** : lingots et Gold Coins, ouvriers et leurs paliers, améliorations, outils, enclume, matériaux et armurerie.
 - **Ce qui reste** : les Embers, les Vieux Maîtres, les succès et les statistiques (clics, meilleure partie).
 - **Embers** : 20 quand tout ce que ta lignée a produit atteint 1 B, puis 20 de plus chaque fois que ce total est multiplié par 10 (`floor(20 × log10(total / 100 M))`). Le total compte toutes les parties : un héritier ne gagne de nouvelles Embers qu'en allant plus loin que ses prédécesseurs, et enchaîner des petites parties ne rapporte rien de plus qu'une longue.
-- **Chaque Ember en poche** donne **+10 % à la production et à ta frappe** (pas aux Strikers). Avec 46 Embers, tout est ×5,6.
-- **Vieux Maîtres** : on y dépense les Embers. Leurs bonus sont permanents, mais une Ember dépensée ne donne plus ses +10 %. C'est le dilemme de Clicker Heroes : garder ou investir.
+- **Chaque Ember gagné** donne **+3 % à la production et à ta frappe** (pas aux Strikers), même une fois dépensé (0.8.2 ; jusqu'à la 0.8.1 : +10 % par Ember en main seulement). Avec 46 Embers gagnés, tout est ×2,38.
+- **Vieux Maîtres** : on y dépense les Embers. Leurs bonus sont permanents et s'ajoutent à celui des Embers. Le dilemme de Clicker Heroes (garder ou investir) a été retiré en 0.8.2 : il rendait la plupart des niveaux perdants.
 
   | Maître | Effet par niveau | Coût (Embers) |
   |---|---|---|

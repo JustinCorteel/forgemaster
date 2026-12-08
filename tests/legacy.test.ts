@@ -11,6 +11,7 @@ import {
   describeMaster,
   getLegacyBoosts,
   getMasterCost,
+  getMasterLevel,
   getNextEmberAt,
   getPendingEmbers,
   getRunProduced,
@@ -129,7 +130,7 @@ describe('Old Masters', () => {
     })
   })
 
-  it('Embers in hand and each master add up as described', () => {
+  it('every Ember earned and each master add up as described', () => {
     const legacy: LegacyState = {
       ...createLegacy(0),
       embers: 10,
@@ -137,15 +138,35 @@ describe('Old Masters', () => {
       masters: { foreman: 2, iron_fist: 1, haggler: 2, purse: 3, watchman: 2, alchemist: 1, guildmaster: 2, keeper: 1 },
     }
     const b = getLegacyBoosts(legacy)
-    expect(b.perEmber).toBeCloseTo(0.11)
-    expect(b.embers).toBeCloseTo(2.1)
-    expect(b.production).toBeCloseTo(2.1 * 1.5)
-    expect(b.strike).toBeCloseTo(2.1 * 1.5)
+    // 3% per Ember + 1% from the Ember Keeper, on all 100 Embers earned (10 in hand, 90 spent).
+    expect(b.perEmber).toBeCloseTo(0.04)
+    expect(b.embers).toBeCloseTo(5)
+    expect(b.production).toBeCloseTo(5 * 1.5)
+    expect(b.strike).toBeCloseTo(5 * 1.5)
     expect(b.workerPrice).toBeCloseTo(0.92 ** 2)
     expect(b.startIngots).toBe(100_000)
     expect(b.offlineSeconds).toBe(BALANCE.offline.maxSeconds + 2 * 3600)
     expect(b.materials).toBeCloseTo(1.5)
     expect(b.orderCoins).toBeCloseTo(0.4)
+  })
+
+  it('a spent Ember keeps its bonus: learning from a master never weakens the forge', () => {
+    let legacy: LegacyState = { ...createLegacy(0), embers: 21, totalEmbers: 21 }
+    const before = getLegacyBoosts(legacy)
+    expect(before.embers).toBeCloseTo(1 + 21 * LEGACY.emberBonus)
+    for (const id of ['foreman', 'foreman', 'iron_fist', 'haggler', 'purse', 'alchemist']) {
+      const def = MASTER_MAP[id]
+      if (!canBuyMaster(legacy, def)) continue
+      const level = getMasterLevel(legacy, id) + 1
+      const next = { ...legacy, embers: legacy.embers - getMasterCost(def, level), masters: { ...legacy.masters, [id]: level } }
+      const a = getLegacyBoosts(legacy)
+      const b = getLegacyBoosts(next)
+      expect(b.production).toBeGreaterThanOrEqual(a.production - 1e-9)
+      expect(b.strike).toBeGreaterThanOrEqual(a.strike - 1e-9)
+      legacy = next
+    }
+    expect(legacy.embers).toBeLessThan(21)
+    expect(getLegacyBoosts(legacy).embers).toBeCloseTo(before.embers)
   })
 
   it('cost more each level and some stop at a maximum', () => {
@@ -167,7 +188,7 @@ describe('Old Masters', () => {
     expect(describeMaster(MASTER_MAP.haggler, 1)).toBe('Workers 8% cheaper')
     expect(describeMaster(MASTER_MAP.purse, 2)).toContain('10')
     expect(describeMaster(MASTER_MAP.watchman, 1).replace(/ /g, ' ')).toBe('Offline limit 3 h')
-    expect(describeMaster(MASTER_MAP.keeper, 2)).toBe('Each Ember +12%')
+    expect(describeMaster(MASTER_MAP.keeper, 2)).toBe('Each Ember +5%')
   })
 
   it('their bonuses reach orders and materials', () => {
@@ -241,7 +262,8 @@ describe('passing the forge on', () => {
     expect(engine.buyMaster('iron_fist')).toBe(true)
     let s = live(engine)
     expect(s.legacy.embers).toBe(PER_DECADE - 1)
-    expect(s.clickPower).toBeCloseTo((1 + (PER_DECADE - 1) * LEGACY.emberBonus) * 1.5)
+    // The spent Ember still counts.
+    expect(s.clickPower).toBeCloseTo((1 + PER_DECADE * LEGACY.emberBonus) * 1.5)
     expect(engine.buyMaster('haggler')).toBe(true)
     expect(engine.buyMaster('purse')).toBe(true)
     expect(engine.buyMaster('nobody')).toBe(false)

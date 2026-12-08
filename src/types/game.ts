@@ -207,7 +207,7 @@ export type MasterEffect =
   | 'materials'
   /** Armory orders pay +value Gold Coins per level (added up). */
   | 'orderCoins'
-  /** Each Ember in hand gives +value more per level. */
+  /** Each Ember earned gives +value more per level. */
   | 'emberBonus'
 
 export interface MasterDef {
@@ -225,9 +225,9 @@ export interface MasterDef {
 }
 
 export interface LegacyState {
-  /** Embers in hand: each one adds to production and to your blow. */
+  /** Embers in hand, to spend on the Old Masters. */
   embers: number
-  /** Every Ember ever earned, spent or not. */
+  /** Every Ember ever earned, spent or not: each one adds to production and to your blow. */
   totalEmbers: number
   /** Ingots produced in all previous runs (this run is GameState.totalProduced). */
   pastProduced: number
@@ -537,7 +537,7 @@ export type RelicEffect =
   | 'guildPrice'
   /** Anvil iron × (1 − value). */
   | 'anvilIron'
-  /** Each Ember in hand gives +value more. */
+  /** Each Ember earned gives +value more. */
   | 'emberBonus'
 
 export interface RelicDef {

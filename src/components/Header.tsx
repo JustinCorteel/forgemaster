@@ -87,7 +87,7 @@ export function Header({
         {state.legacy.totalEmbers > 0 && (
           <div
             className="coins coins--embers"
-            title={`Legendary Embers: each one in hand adds ${Math.round(snapshot.legacy.boosts.perEmber * 100)}% to production and to your blow`}
+            title={`Legendary Embers to spend. Each one your line has earned adds ${Math.round(snapshot.legacy.boosts.perEmber * 100)}% to production and to your blow, spent or not`}
           >
             <Icon id="ember" size={34} />
             <div>

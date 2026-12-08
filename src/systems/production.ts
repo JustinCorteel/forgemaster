@@ -20,7 +20,7 @@ export function getProducerUnitClickBonus(def: ProducerDef, effects: AggregatedE
 
 /**
  * TotalProduction = Σ(OwnedQuantity × BaseProduction × ApplicableMultipliers) × anvil × legacy
- * `legacyMultiplier`: Embers in hand and Aldric (see getLegacyBoosts).
+ * `legacyMultiplier`: Embers earned and Aldric (see getLegacyBoosts).
  * Temporary effects (events) are NOT included here; see getEffectiveProduction in the engine.
  */
 export function getProductionPerSecond(
@@ -58,7 +58,7 @@ export function getStrikerBonus(
 
 /**
  * BaseClickPower × click upgrades × hammer (tool workshop) × anvil × legacy, plus the Strikers' bonus.
- * `legacyStrike`: Embers in hand and Brann (see getLegacyBoosts).
+ * `legacyStrike`: Embers earned and Brann (see getLegacyBoosts).
  */
 export function getClickPower(
   purchasedUpgrades: readonly string[],

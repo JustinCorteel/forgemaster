@@ -89,9 +89,9 @@ export function canBuyMaster(legacy: LegacyState, def: MasterDef): boolean {
 }
 
 export interface LegacyBoosts {
-  /** What one Ember in hand adds (0.1 = +10%). */
+  /** What each Ember earned adds (0.03 = +3%), spent or not. */
   perEmber: number
-  /** Multiplier from the Embers in hand alone. */
+  /** Multiplier from the Embers earned alone. */
   embers: number
   /** Production multiplier: Embers × Aldric. */
   production: number
@@ -125,7 +125,8 @@ export function getLegacyBoosts(legacy: LegacyState): LegacyBoosts {
   const value = (id: string) => MASTERS.find((m) => m.id === id)?.value ?? 0
   const relic = getRelicBoosts(legacy.relics ?? [])
   const perEmber = LEGACY.emberBonus + level('keeper') * value('keeper') + relic.emberBonus
-  const embers = 1 + perEmber * legacy.embers
+  // Every Ember earned counts, spent or not (v0.8.2): spending on the Old Masters is never a loss.
+  const embers = 1 + perEmber * legacy.totalEmbers
   const purse = level('purse')
   return {
     perEmber,
