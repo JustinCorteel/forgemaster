@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
 import { EVENTS } from '../data/events'
@@ -374,12 +374,12 @@ export function ForgeClicker({ snapshot, engine }: Props) {
       sound.ring()
       if (!result.jackpot && !result.isCritical) haptics.play('crit')
     }
-    if (result.resonance > 0) {
-      // Crystal anvil (v0.7): the veins were full, they burst.
-      addFloat(impact.x + 110, impact.y - 70, `Resonance! +${formatRate(result.resonance)}`, 'resonance')
+    if (result.song) {
+      // Crystal anvil (v0.7.4): the crystal is full, it sings and the workshop works to it.
+      addFloat(impact.x + 110, impact.y - 70, 'The crystal sings!', 'song')
       flash(stageRef.current, 'rgba(150, 230, 230, 0.7)')
-      pop(byTestId('ingots'), 1.7)
-      sound.resonance()
+      pop(byTestId('per-second'), 1.6)
+      sound.crystalSong()
       if (!result.jackpot) haptics.play('tier')
     }
     if (result.coins > 0) {
@@ -448,11 +448,18 @@ export function ForgeClicker({ snapshot, engine }: Props) {
           <Anvil hammerRef={hammerRef} anvilRef={anvilRef} ingotRef={ingotRef} form={getAnvilForm(snapshot.state.anvil).id} />
         </button>
 
-        {snapshot.anvil.resonanceStrikes > 0 && (
-          // Crystal anvil (v0.7): the veins fill as you strike, lighting the anvil from within.
+        {snapshot.anvil.songStrikes > 0 && (
+          // Crystal anvil: the veins fill as you strike and light the anvil from within; while the
+          // crystal sings (v0.7.4) they glow bright and fade with the song.
           <span
-            className={`crystal-charge${snapshot.anvil.charge >= 0.85 ? ' crystal-charge--full' : ''}`}
-            style={{ '--charge': snapshot.anvil.charge } as CSSProperties}
+            className={`crystal-charge${
+              snapshot.anvil.song > 0 ? ' crystal-charge--singing' : snapshot.anvil.charge >= 0.85 ? ' crystal-charge--full' : ''
+            }`}
+            style={
+              {
+                '--glow': snapshot.anvil.song > 0 ? 0.55 + 0.45 * snapshot.anvil.song : snapshot.anvil.charge ** 2,
+              } as CSSProperties
+            }
             aria-hidden="true"
             data-testid="crystal-charge"
           />
@@ -496,18 +503,14 @@ export function ForgeClicker({ snapshot, engine }: Props) {
           {snapshot.anvil.rhythmEvery > 0 && (
             <RhythmPips every={snapshot.anvil.rhythmEvery} streak={combo.draining ? 0 : snapshot.anvil.streak} />
           )}
-          {snapshot.anvil.resonanceStrikes > 0 && (
-            <span
-              className="charge-meter"
-              role="meter"
-              aria-label="Crystal charge"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(snapshot.anvil.charge * 100)}
-              title="Crystal charge: full, it bursts"
-            >
-              <span style={{ width: `${snapshot.anvil.charge * 100}%` }} />
-            </span>
+          {snapshot.anvil.songStrikes > 0 && (
+            <CrystalGauge
+              charge={snapshot.anvil.charge}
+              song={snapshot.anvil.song}
+              strikes={snapshot.anvil.songStrikes}
+              seconds={snapshot.anvil.songSeconds}
+              multiplier={snapshot.anvil.songMultiplier}
+            />
           )}
         </p>
         <ComboMeter combo={snapshot.combo} />
@@ -568,6 +571,54 @@ function RhythmPips({ every, streak }: { every: number; streak: number }) {
       {Array.from({ length: every }, (_, i) => (
         <span key={i} className={`rhythm__pip${i < lit ? ' rhythm__pip--on' : ''}${i === every - 1 ? ' rhythm__pip--bell' : ''}`} />
       ))}
+    </span>
+  )
+}
+
+/**
+ * Crystal anvil (v0.7.4): a crystal that fills as you strike; full, it sings, glows and empties as the
+ * song plays, with what it does to the workers beside it.
+ */
+function CrystalGauge({
+  charge,
+  song,
+  strikes,
+  seconds,
+  multiplier,
+}: {
+  charge: number
+  song: number
+  strikes: number
+  seconds: number
+  multiplier: number
+}) {
+  const clip = useId()
+  const singing = song > 0
+  const level = singing ? song : charge
+  const label = singing
+    ? `The crystal sings: workers ×${multiplier}, ${Math.ceil(song * seconds)} s left`
+    : `Crystal: ${Math.round(charge * strikes)} of ${strikes} strikes, then it sings (workers ×${multiplier} for ${seconds} s)`
+  return (
+    <span
+      className={`crystal-gauge${singing ? ' crystal-gauge--singing' : ''}`}
+      role="img"
+      aria-label={label}
+      title={label}
+      data-testid="crystal-gauge"
+    >
+      <svg viewBox="0 0 16 24" aria-hidden="true">
+        <defs>
+          <clipPath id={clip}>
+            <path d="M8 1 L14 7 L14 17 L8 23 L2 17 L2 7 Z" />
+          </clipPath>
+        </defs>
+        <path className="crystal-gauge__shell" d="M8 1 L14 7 L14 17 L8 23 L2 17 L2 7 Z" />
+        <g clipPath={`url(#${clip})`}>
+          <rect className="crystal-gauge__fill" x="0" y="0" width="16" height="24" style={{ transform: `scaleY(${level})` }} />
+        </g>
+        <path className="crystal-gauge__facet" d="M8 1 L8 23 M2 7 L8 11 L14 7" />
+      </svg>
+      {singing && <span className="crystal-gauge__label">×{multiplier}</span>}
     </span>
   )
 }

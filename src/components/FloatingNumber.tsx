@@ -6,7 +6,7 @@ export interface FloatItem {
   x: number
   y: number
   text: string
-  variant: 'normal' | 'hot' | 'event' | 'tier' | 'crit' | 'auto' | 'coin' | 'jackpot' | 'starfall' | 'ring' | 'resonance'
+  variant: 'normal' | 'hot' | 'event' | 'tier' | 'crit' | 'auto' | 'coin' | 'jackpot' | 'starfall' | 'ring' | 'song'
   /** Size multiplier (hotter strikes give bigger numbers). */
   scale?: number
 }

@@ -80,6 +80,8 @@ import {
   getAnvilLevelCost,
   canUpgradeAnvil,
   getOrderReward,
+  CRYSTAL_SONG,
+  songLeft,
   type AnvilEffects,
 } from './anvil'
 import { getJackpotGain, getRecordStep, isMajorRecord, rollJackpot } from './luck'
@@ -145,8 +147,10 @@ export interface GameSnapshot {
     autoIncome: number
     /** Steel (v0.7): strikes of the current rhythm (the next multiple of rhythmEvery rings). */
     streak: number
-    /** Crystal (v0.7): 0..1 charge towards the next burst. */
+    /** Crystal (v0.7): 0..1 charge towards the next song. */
     charge: number
+    /** Crystal (v0.7.4): 0..1 of the song still to play (0 = silent). */
+    song: number
   }
   /** Guild Hall (v0.7). */
   guild: {
@@ -227,7 +231,7 @@ export class GameEngine {
   private legacyRevealed: boolean
   /** Last production record reached during this session (v0.6). */
   private recordEvent: { id: number; step: number; major: boolean } | null = null
-  /** v0.7: strikes in the current rhythm (steel anvil) and towards the next burst (crystal anvil). */
+  /** v0.7: strikes in the current rhythm (steel anvil) and towards the next song (crystal anvil). */
   private streak = 0
   private charge = 0
   private relicFound: { id: string; seq: number } | null = null
@@ -479,18 +483,23 @@ export class GameEngine {
       temporaryMultiplier: getTemporaryMultiplier(this.effects, 'clickFrenzy', now),
       criticalMultiplier: isCritical ? this.anvilFx.critMultiplier : 1,
     })
-    const plainGain = gain
     if (ringing) gain *= this.anvilFx.rhythmMultiplier
-    // Crystal anvil (v0.7): every strike charges the veins; full, they burst.
-    let resonance = 0
-    if (this.anvilFx.resonanceStrikes > 0) {
+    // Crystal anvil (v0.7.4): every strike fills the crystal; full, it sings and the workers
+    // produce ×songMultiplier for songSeconds. It does not fill while it sings.
+    let song = false
+    if (this.anvilFx.songStrikes > 0 && !this.songEffect(now)) {
       this.charge += 1
-      if (this.charge >= this.anvilFx.resonanceStrikes) {
+      if (this.charge >= this.anvilFx.songStrikes) {
         this.charge = 0
-        resonance = Math.max(
-          this.anvilFx.resonanceSeconds * this.state.productionPerSecond,
-          this.anvilFx.resonanceMinStrikes * plainGain,
-        )
+        song = true
+        this.effects = addEffect(this.effects, {
+          kind: 'productionFrenzy',
+          name: CRYSTAL_SONG,
+          multiplier: this.anvilFx.songMultiplier,
+          startedAt: now,
+          endsAt: now + this.anvilFx.songSeconds * 1000,
+          icon: 'crystal',
+        })
       }
     }
     // v0.6: one strike in 1,000 is a Golden Spark, one in 20,000 a Starfall. Relics (v0.7) help.
@@ -513,7 +522,7 @@ export class GameEngine {
         relic = this.findRelic(RELIC_DROPS.starfall, now)
       }
     }
-    this.addIngots(gain + resonance, false)
+    this.addIngots(gain, false)
     this.feedArmory(getStrikeReputation(this.state.productionPerSecond))
     this.state.totalClicks += 1
     // Coin Mold: now and then a strike drops Gold Coins (only your own strikes, not the anvil's).
@@ -525,7 +534,7 @@ export class GameEngine {
     }
     this.checkProgression(now)
     this.emit(now)
-    return { gain, isCritical, comboCount: this.combo.count, comboMultiplier, coins, jackpot, ringing, resonance, relic }
+    return { gain, isCritical, comboCount: this.combo.count, comboMultiplier, coins, jackpot, ringing, song, relic }
   }
 
   buyProducer = (id: string, mode: BuyMode = this.buyMode): boolean => {
@@ -1253,6 +1262,11 @@ export class GameEngine {
     return { name: def.name, text, won }
   }
 
+  /** The crystal's song (v0.7.4), while it plays. */
+  private songEffect(now: number): ActiveEffect | undefined {
+    return this.effects.find((e) => e.name === CRYSTAL_SONG && e.endsAt > now)
+  }
+
   private getEffectiveProduction(now: number): number {
     return this.state.productionPerSecond * getTemporaryMultiplier(this.effects, 'productionFrenzy', now)
   }
@@ -1324,7 +1338,8 @@ export class GameEngine {
         autoStrikes: this.autoStrikes,
         autoIncome: this.anvilFx.autoPerSecond * this.getAutoStrikeValue(now),
         streak: this.streak,
-        charge: this.anvilFx.resonanceStrikes > 0 ? this.charge / this.anvilFx.resonanceStrikes : 0,
+        charge: this.anvilFx.songStrikes > 0 ? this.charge / this.anvilFx.songStrikes : 0,
+        song: songLeft(this.songEffect(now), now),
       },
       guild: {
         open: isGuildOpen(this.state),

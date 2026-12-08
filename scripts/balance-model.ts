@@ -18,6 +18,7 @@ import {
   getStrikeReputation,
 } from '../src/systems/armory'
 import { addMaterials, isMaterialDiscovered } from '../src/systems/materials'
+import { ANVIL } from '../src/data/anvil'
 import { getAnvilEffects, getAnvilLevelCost } from '../src/systems/anvil'
 import { getUnitPrice } from '../src/systems/economy'
 import { getNextToolLevel, getToolEffects, getToolLevel, type ToolEffects } from '../src/systems/tools'
@@ -110,6 +111,8 @@ export interface SimResult {
   anvilLevel: number
   /** When each anvil form was reached (by form id). */
   anvilForms: Record<string, number>
+  /** v0.7.4: share of income from the steel rhythm and the crystal song, at each new form and each form's last level. */
+  anvilPowers: { t: number; level: number; rhythm: number; song: number }[]
   /** Workers bought only to reach the next tier. */
   pushes: number
   /** Worker tier upgrades bought, by id. */
@@ -177,6 +180,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
   let jackpotIngots = 0
   let anvilFx = getAnvilEffects(0)
   const anvilForms: Record<string, number> = {}
+  const anvilPowers: SimResult['anvilPowers'] = []
   // v0.7: Guild Hall levels, relics found this run (on top of the lineage's), Starfalls owed.
   const guild: Record<string, number> = {}
   let guildFx = getGuildEffects(guild)
@@ -251,15 +255,17 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     // v0.7 steel: in a steady rhythm (a strike at least every couple of seconds) every Nth strike rings.
     const rhythm =
       anvilFx.rhythmEvery > 0 && profile.clicksPerSecond >= 0.5 ? 1 + (anvilFx.rhythmMultiplier - 1) / anvilFx.rhythmEvery : 1
-    // v0.7 crystal: every N strikes, S seconds of production.
+    // v0.7.4 crystal: N strikes fill it, then it sings S seconds (production ×M) and does not fill
+    // meanwhile, so a player striking non-stop has it singing S / (S + N / clicks per second) of the time.
+    const songUptime =
+      anvilFx.songStrikes > 0 && profile.clicksPerSecond > 0
+        ? anvilFx.songSeconds / (anvilFx.songSeconds + anvilFx.songStrikes / profile.clicksPerSecond)
+        : 0
+    const song = 1 + (anvilFx.songMultiplier - 1) * songUptime
     // The anvil striking on its own: no combo, no crits.
     const auto = anvilFx.autoPerSecond * anvilFx.autoPower * base
     // Golden Sparks and Starfalls, as their expected value per strike.
     const strike = base * combo * critical * rhythm
-    const resonance =
-      anvilFx.resonanceStrikes > 0
-        ? Math.max(anvilFx.resonanceSeconds * pps, anvilFx.resonanceMinStrikes * base * combo * critical) / anvilFx.resonanceStrikes
-        : 0
     const sp = JACKPOTS.spark
     const sf = JACKPOTS.starfall
     const jackpots =
@@ -267,8 +273,17 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
       R.jackpotPayout *
       (sp.chance * (Math.max(strike * sp.strikes, pps * sp.seconds) - strike) +
         sf.chance * (Math.max(strike * sf.strikes, pps * sf.seconds) - strike))
-    const clicking = (strike + jackpots + resonance) * profile.clicksPerSecond + auto
-    return { pps, clicking, income: pps + clicking, jackpotsPerSecond: jackpots * profile.clicksPerSecond }
+    const clicking = (strike + jackpots) * profile.clicksPerSecond + auto
+    const income = pps * song + clicking
+    return {
+      pps,
+      clicking,
+      income,
+      jackpotsPerSecond: jackpots * profile.clicksPerSecond,
+      // What the steel and crystal powers add, per second (to compare them).
+      rhythmPart: (strike - strike / rhythm) * profile.clicksPerSecond,
+      songPart: pps * (song - 1),
+    }
   }
 
   /** Income with one upgrade applied, without keeping it. */
@@ -451,6 +466,10 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
         if (nextAnvil.newForm) {
           anvilForms[nextAnvil.form.id] = t
           log(`anvil: ${nextAnvil.form.name}`)
+        }
+        if (nextAnvil.newForm || anvilLevel % ANVIL.levelsPerForm === 0) {
+          const e = evaluate()
+          anvilPowers.push({ t, level: anvilLevel, rhythm: e.rhythmPart / e.income, song: e.songPart / e.income })
         }
       } else if (pick.kind === 'producer') {
         const p = producers[pick.index]
@@ -696,6 +715,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     coinsMinted,
     anvilLevel,
     anvilForms,
+    anvilPowers,
     pushes,
     tiersBought: upgrades.filter((u) => bought.has(u.id) && u.unlock.type === 'producerOwned').map((u) => u.id),
     totalProduced: total,

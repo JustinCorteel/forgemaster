@@ -775,17 +775,24 @@ with sync_playwright() as p:
     pgv.wait_for_timeout(150)
     check("Relics: tapping one reads it", "Wyrm Scale" in pgv.locator(".relic-note").inner_text())
     pgv.locator(".relics").screenshot(path=OUT + "/relics.png")
-    check("Anvil powers: rhythm pips and crystal charge are shown", pgv.locator("[data-testid=rhythm]").count() == 1
-          and pgv.locator("[data-testid=crystal-charge]").count() == 1)
+    check("Anvil powers: rhythm pips and the crystal are shown", pgv.locator("[data-testid=rhythm]").count() == 1
+          and pgv.locator("[data-testid=crystal-charge]").count() == 1 and pgv.locator("[data-testid=crystal-gauge]").count() == 1)
     gb = pgv.locator(".anvil-button").bounding_box()
     burst = False
     rang = False
     for _ in range(40):
         pgv.mouse.click(gb["x"] + gb["width"] * 0.5, gb["y"] + gb["height"] * 0.45)
         rang = rang or pgv.locator(".floating-number--ring").count() > 0
-        burst = burst or pgv.locator(".floating-number--resonance").count() > 0
+        burst = burst or pgv.locator(".floating-number--song").count() > 0
     check("Anvil powers: the tenth strike rings true", rang)
-    check("Anvil powers: forty strikes burst the crystal", burst)
+    check("Anvil powers: forty strikes make the crystal sing", burst)
+    # v0.7.4: the song doubles the workers for a while, shown on the gauge, in the buffs and in the header.
+    check("Crystal song: the gauge glows with its multiplier", "crystal-gauge--singing" in (pgv.locator("[data-testid=crystal-gauge]").get_attribute("class") or "")
+          and pgv.locator(".crystal-gauge__label").inner_text().startswith("×"))
+    check("Crystal song: listed with the other effects", pgv.locator(".buff:has-text('Crystal Song')").count() == 1,
+          pgv.locator(".buffs").inner_text())
+    check("Crystal song: production shows as boosted", pgv.locator(".stat--rate.stat--boosted").count() == 1)
+    pgv.locator(".forge").screenshot(path=OUT + "/crystal_song.png")
     # v0.7.2: the combo meter reads what the tiers pay with the bellows, not the bare +25% / +50%.
     notches = pgv.locator(".combo__notch-label").all_inner_texts()
     hint = pgv.locator(".combo__hint").inner_text()

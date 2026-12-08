@@ -436,14 +436,16 @@ class SoundBoard {
     tone(ctx, out, 1760, t + 0.03, 0.7, 0.05)
   }
 
-  /** Crystal anvil (v0.7): the veins burst, a glassy run up and a low swell. */
-  resonance(): void {
+  /** Crystal anvil (v0.7.4): the crystal is full and starts to sing. */
+  crystalSong(): void {
     const ctx = this.ensure()
     if (!ctx || !this.sfx) return
     const t = ctx.currentTime
     const out = this.sfx
-    tone(ctx, out, 220, t, 0.9, 0.08)
-    ;[1319, 1568, 1976, 2637, 3136].forEach((f, i) => tone(ctx, out, f, t + i * 0.03, 0.6, 0.05, 'sine'))
+    // A low hum under a slow, ringing climb: the crystal starts to sing (v0.7.4).
+    tone(ctx, out, 220, t, 1.6, 0.07, 'sine')
+    tone(ctx, out, 330, t + 0.05, 1.4, 0.04, 'sine')
+    ;[1319, 1568, 1976, 2637].forEach((f, i) => tone(ctx, out, f, t + i * 0.09, 1.3 - i * 0.1, 0.045, 'sine'))
   }
 
   /** Coin Mold: a small, bright clink. */

@@ -478,8 +478,8 @@ export interface ClickResult {
   jackpot: 'spark' | 'starfall' | null;
   /** Steel anvil (v0.7): this strike rang true (already counted in `gain`). */
   ringing: boolean;
-  /** Crystal anvil (v0.7): ingots from a resonance burst on this strike (on top of `gain`). */
-  resonance: number;
+  /** Crystal anvil (v0.7.4): this strike filled the crystal and it started to sing. */
+  song: boolean;
   /** A relic found on this strike (a Starfall can bring one). */
   relic: string | null;
 }

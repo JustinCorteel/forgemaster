@@ -102,9 +102,9 @@ describe('anvil effects', () => {
       autoPower: 0,
       rhythmEvery: 0,
       rhythmMultiplier: 1,
-      resonanceStrikes: 0,
-      resonanceSeconds: 0,
-      resonanceMinStrikes: 0,
+      songStrikes: 0,
+      songSeconds: 0,
+      songMultiplier: 1,
       comboFloor: false,
     })
   })
@@ -122,7 +122,7 @@ describe('anvil effects', () => {
     // v0.7: steel rings in rhythm, crystal bursts, adamantite keeps the combo hot.
     expect(getAnvilEffects(firstLevelOf(2))).toMatchObject({ share: 0.01, rhythmEvery: 10, rhythmMultiplier: 5 }) // steel
     expect(getAnvilEffects(firstLevelOf(3)).orderCoins).toBeCloseTo(0.25) // gilded
-    expect(getAnvilEffects(firstLevelOf(4))).toMatchObject({ critChance: 0.03, critMultiplier: 5, resonanceStrikes: 40 }) // crystal
+    expect(getAnvilEffects(firstLevelOf(4))).toMatchObject({ critChance: 0.03, critMultiplier: 5, songStrikes: 40 }) // crystal
     expect(getAnvilEffects(firstLevelOf(5))).toMatchObject({ autoPerSecond: 1, autoPower: 0.5 }) // mithril
     expect(getAnvilEffects(firstLevelOf(6))).toMatchObject({ autoPerSecond: 1, comboFloor: true }) // adamantite
     const star = firstLevelOf(7)

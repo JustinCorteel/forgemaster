@@ -254,7 +254,7 @@ describe('anvil powers (v0.7)', () => {
     expect(engine.click().ringing).toBe(true)
   })
 
-  it('crystal: the veins fill and burst for seconds of production', () => {
+  it('crystal (v0.7.4): full after 40 strikes, it sings and the workers produce ×2 for 10 s', () => {
     const { engine, clock } = makeEngine(() => 0.5)
     const s = live(engine)
     s.anvil = formLevel('crystal')
@@ -262,15 +262,41 @@ describe('anvil powers (v0.7)', () => {
     s.ingots = 1000
     expect(engine.buyProducer('apprentice', 1)).toBe(true)
     const pps = live(engine).productionPerSecond
-    const bursts: number[] = []
-    for (let i = 0; i < 80; i++) {
+    let songs = 0
+    for (let i = 0; i < 40; i++) {
       clock.t += 100
-      const r = engine.click()
-      if (r.resonance > 0) bursts.push(r.resonance)
+      if (engine.click().song) songs++
       if (i === 19) expect(engine.getSnapshot().anvil.charge).toBeCloseTo(0.5)
     }
-    expect(bursts).toHaveLength(2)
-    expect(bursts[0]).toBeCloseTo(1.5 * pps, 0)
+    expect(songs).toBe(1)
+    const singing = engine.getSnapshot()
+    expect(singing.anvil.song).toBeCloseTo(1)
+    expect(singing.effectiveProduction).toBeCloseTo(2 * pps)
+    expect(singing.effects.some((e) => e.name === 'Crystal Song')).toBe(true)
+
+    // While it sings, strikes do not fill it again.
+    for (let i = 0; i < 50; i++) {
+      clock.t += 100
+      expect(engine.click().song).toBe(false)
+    }
+    expect(engine.getSnapshot().anvil.charge).toBe(0)
+    expect(engine.getSnapshot().anvil.song).toBeCloseTo(0.5)
+
+    // Production really is doubled while it lasts…
+    const before = live(engine).ingots
+    clock.t += 1000
+    engine.tick(clock.t)
+    expect(live(engine).ingots - before).toBeCloseTo(2 * pps, 0)
+
+    // …and back to normal once the song is over; the crystal fills again.
+    clock.t += 5000
+    engine.tick(clock.t)
+    const after = engine.getSnapshot()
+    expect(after.anvil.song).toBe(0)
+    expect(after.effectiveProduction).toBeCloseTo(pps)
+    clock.t += 100
+    engine.click()
+    expect(engine.getSnapshot().anvil.charge).toBeCloseTo(1 / 40)
   })
 
   it('adamantite: once hot, the combo never cools below its first tier', () => {

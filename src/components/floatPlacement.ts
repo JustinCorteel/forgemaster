@@ -35,7 +35,7 @@ export const FLIGHT: Record<FloatItem['variant'], Flight> = {
   event: { ...FLOAT_UP, banner: true },
   tier: BANNER,
   ring: BANNER,
-  resonance: BANNER,
+  song: BANNER,
   jackpot: BANNER,
   starfall: BANNER,
 }

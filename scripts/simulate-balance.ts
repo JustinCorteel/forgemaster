@@ -46,6 +46,15 @@ function report(label: string, economy: Economy) {
       `    anvil     level ${r.anvilLevel}; ` +
         Object.entries(r.anvilForms).map(([id, at]) => `${id} ${fmtTime(at)}`).join(', '),
     )
+    {
+      const at = (level: number) => r.anvilPowers.find((p) => p.level === level)
+      const pct = (v: number) => `${Math.round(v * 100)}%`
+      const rows = [20, 21, 25, 30, 35]
+        .map((level) => ({ level, p: at(level) }))
+        .filter((x) => x.p)
+        .map(({ level, p }) => `lvl ${level} (${fmtTime(p!.t)}) rhythm ${pct(p!.rhythm)} song ${pct(p!.song)}`)
+      if (rows.length) console.log(`    powers    share of income: ${rows.join(', ')}`)
+    }
     const big = r.tiersBought.filter((id) => {
       const u = economy.upgrades.find((x) => x.id === id)
       return u?.unlock.type === 'producerOwned' && u.unlock.value >= 100

@@ -1,6 +1,22 @@
-# FORGEMASTER — Prototype 0.7.3
+# FORGEMASTER — Prototype 0.7.4
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.7.4 — le cristal fait chanter l'atelier
+
+L'enclume d'acier et l'enclume de cristal faisaient la même chose : compter les frappes et verser des lingots. Et le cristal, qui vient plus tard, rapportait moins (environ +12 % sur les frappes, contre +40 % pour l'acier).
+
+- **Le cristal agit maintenant sur les ouvriers.** Il se remplit en 40 frappes. Plein, il chante pendant 10 s et toute la production est multipliée par 2. Pendant le chant, les frappes ne le remplissent pas : le cycle est remplir, chanter, remplir. L'acier récompense tes frappes, le cristal fait travailler tes ouvriers.
+- **Affichage.** À côté des points de l'acier, un petit cristal se remplit à chaque frappe. Pendant le chant, il brille, se vide au rythme du chant et affiche son « ×2 ». Le chant figure aussi parmi les effets en cours, et la production de l'en-tête passe en mode « boosté ». Les veines de l'enclume pulsent tant qu'il chante, et un nouveau son accompagne le début du chant.
+- **Équilibrage** (`npm run simulate`) :
+
+  | | Part du revenu, acier / cristal, au déblocage du cristal | au niveau 25 | 1 T avant | 1 T après |
+  |---|---|---|---|---|
+  | actif | 16 % / 13 % | 10 % / 20 % | 9 h 57 | 8 h 47 |
+  | occasionnel | 4 % / 14 % | 2 % / 15 % | 18 h 16 | 16 h 36 |
+  | idle | 0 % / 2 % | 0 % / 2 % | 22 h 35 | 21 h 29 |
+
+  Le cristal rapporte maintenant autant que l'acier dès qu'il arrive, puis deux fois plus. La fin de partie va environ 10 % plus vite.
 
 ## 0.7.3 — la colonne des matériaux ne bouge plus
 
@@ -84,7 +100,7 @@ Ouvre quand tous les outils sont au maximum (avant ça, une ligne en bas de l'on
 ### Enclumes : un pouvoir qu'on voit
 Les trois formes qui faisaient doublon ont maintenant une mécanique visible ; les autres gardent leur bonus.
 - **Steel Anvil**, rythme : dix points s'allument à côté de la frappe, et le 10e coup d'une série régulière « sonne juste » (×5, cloche, étincelles, chiffre argenté). Une pause plus longue que le délai de grâce du combo recommence la série.
-- **Crystal-Veined Anvil**, résonance : chaque frappe remplit les veines (une jauge cyan et un halo qui monte autour de l'enclume). Tous les 40 coups, elles éclatent pour 1,5 s de production, ou 5 frappes si c'est plus (flash cyan, son de cristal).
+- **Crystal-Veined Anvil**, résonance : chaque frappe remplit les veines (une jauge cyan et un halo qui monte autour de l'enclume). Tous les 40 coups, elles éclatent pour 1,5 s de production, ou 5 frappes si c'est plus (flash cyan, son de cristal). *Remplacé en 0.7.4 par le chant du cristal, voir plus haut.*
 - **Adamantite Anvil**, chaleur tenue : une fois le combo à +25 %, il ne retombe plus en dessous. Le cran est marqué « +25 % held ». La musique, elle, se calme quand on arrête de frapper.
 - Les coups critiques ne viennent plus que de l'enclume en cuivre (3 %, ×5).
 

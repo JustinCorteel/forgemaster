@@ -20,10 +20,10 @@ export type AnvilPerk =
   /** v0.7: every `every`-th strike of a combo rings true and hits ×multiplier. */
   | { type: 'rhythm'; every: number; multiplier: number }
   /**
-   * v0.7: your strikes charge the anvil; every `strikes` strikes it bursts for `seconds` of production,
-   * or `minStrikes` times that strike if that is more (like the Golden Spark), so it always counts.
+   * v0.7.4: your strikes fill the crystal; full after `strikes` strikes, it sings for `seconds`: every
+   * worker produces ×multiplier. It does not fill again while it sings.
    */
-  | { type: 'resonance'; strikes: number; seconds: number; minStrikes: number }
+  | { type: 'song'; strikes: number; seconds: number; multiplier: number }
   /** v0.7: once your combo reaches its first tier, it never falls below it. */
   | { type: 'comboFloor' }
 
@@ -94,8 +94,8 @@ export const ANVIL_FORMS: readonly AnvilFormDef[] = [
     material: 'magical_crystals',
     coins: 150,
     materialBase: 60,
-    perk: { type: 'resonance', strikes: 40, seconds: 1.5, minStrikes: 5 },
-    description: 'Crystals run through the iron and fill with every blow, then burst with the forge\'s whole strength.',
+    perk: { type: 'song', strikes: 40, seconds: 10, multiplier: 2 },
+    description: 'Crystals run through the iron and fill with every blow. Full, they sing, and the whole workshop works to the song.',
   },
   {
     id: 'mithril',

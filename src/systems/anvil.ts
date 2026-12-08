@@ -1,6 +1,6 @@
 import { ANVIL, ANVIL_FORMS, ANVIL_MAX_LEVEL, type AnvilFormDef, type AnvilPerk } from '../data/anvil'
 import { BALANCE } from '../data/balance'
-import type { GameState, LegacyState, MerchantState } from '../types/game'
+import type { ActiveEffect, GameState, LegacyState, MerchantState } from '../types/game'
 import { roundPrice } from './armory'
 import { isMaterialDiscovered } from './materials'
 import { getRelicBoosts } from './relics'
@@ -22,13 +22,21 @@ export interface AnvilEffects {
   /** Steel (v0.7): every `rhythmEvery`-th strike of a combo hits ×rhythmMultiplier (0 = none). */
   rhythmEvery: number
   rhythmMultiplier: number
-  /** Crystal (v0.7): every `resonanceStrikes` strikes, a burst of `resonanceSeconds` of production (0 = none). */
-  resonanceStrikes: number
-  resonanceSeconds: number
-  /** ...or this many times the strike, if that is more. */
-  resonanceMinStrikes: number
+  /** Crystal (v0.7.4): full after `songStrikes` strikes, it sings: production ×songMultiplier for songSeconds (0 = none). */
+  songStrikes: number
+  songSeconds: number
+  songMultiplier: number
   /** Adamantite (v0.7): the combo never falls below its first tier once reached. */
   comboFloor: boolean
+}
+
+/** The crystal's song (v0.7.4): a production effect under this name, shown with the others. */
+export const CRYSTAL_SONG = 'Crystal Song'
+
+/** 0..1 of the song still to play (0 when it is silent). */
+export function songLeft(effect: ActiveEffect | undefined, now: number): number {
+  if (!effect || effect.endsAt <= now) return 0
+  return Math.min(1, (effect.endsAt - now) / (effect.endsAt - effect.startedAt))
 }
 
 export interface AnvilLevelCost {
@@ -75,10 +83,10 @@ function applyPerk(fx: AnvilEffects, perk: AnvilPerk): void {
       fx.rhythmEvery = perk.every
       fx.rhythmMultiplier = perk.multiplier
       break
-    case 'resonance':
-      fx.resonanceStrikes = perk.strikes
-      fx.resonanceSeconds = perk.seconds
-      fx.resonanceMinStrikes = perk.minStrikes
+    case 'song':
+      fx.songStrikes = perk.strikes
+      fx.songSeconds = perk.seconds
+      fx.songMultiplier = perk.multiplier
       break
     case 'comboFloor':
       fx.comboFloor = true
@@ -100,9 +108,9 @@ export function getAnvilEffects(level: number): AnvilEffects {
     autoPower: 0,
     rhythmEvery: 0,
     rhythmMultiplier: 1,
-    resonanceStrikes: 0,
-    resonanceSeconds: 0,
-    resonanceMinStrikes: 0,
+    songStrikes: 0,
+    songSeconds: 0,
+    songMultiplier: 1,
     comboFloor: false,
   }
   ANVIL_FORMS.forEach((form, index) => {
@@ -183,8 +191,8 @@ export function describeAnvilPerk(perk: AnvilPerk): string {
       return `Your blow ×${perk.value}`
     case 'rhythm':
       return `Every ${perk.every}th strike of a combo rings true: ×${perk.multiplier}`
-    case 'resonance':
-      return `Every ${perk.strikes} strikes the crystals burst: ${perk.seconds} s of production or ${perk.minStrikes} strikes, the more`
+    case 'song':
+      return `Every ${perk.strikes} strikes the crystal sings: your workers produce ×${perk.multiplier} for ${perk.seconds} s`
     case 'comboFloor':
       return 'Once your combo is hot, it never cools below its first tier'
   }
