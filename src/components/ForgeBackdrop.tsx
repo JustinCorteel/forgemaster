@@ -1,6 +1,17 @@
-import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import {
+  memo,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { BACKDROP_IMAGE } from './backdropArt'
-import { HEARTH, prefersReducedMotion, sceneToPixels } from './forgeScene'
+import { HEARTH, HEARTH_TABLE, prefersReducedMotion, sceneToPixels } from './forgeScene'
 import { cog, GEARS, workshopBox, workshopImage } from './workshopProps'
 
 /** The swing started by the last strike on each hanging tool (restarted, never stacked). */
@@ -15,7 +26,7 @@ export interface BackdropHandle {
 // (fire, tool rack, light overlays). The wall is a background image (see backdropArt.ts).
 
 /** Fire layer bounds and tool rack bounds, in scene units (viewBox 0 0 1000 600). */
-const FIRE_BOX = { x0: 146, y0: 180, x1: 374, y1: 470 }
+const FIRE_BOX = { x0: 146, y0: 180, x1: 374, y1: HEARTH_TABLE.y }
 const RACK_BOX = { x0: 700, y0: 160, x1: 976, y1: 340 }
 
 // Flames: x offset from the hearth centre, height, half-width, duration (s), delay (s).
@@ -39,7 +50,7 @@ const TOOLS: { x: number; draw: ReactNode }[] = [
     x: 742,
     draw: (
       <>
-        <path d="M0 4 L-13 118 M0 4 L13 118" stroke="#1a120d" strokeWidth="7" strokeLinecap="round" />
+        <path d="M0 4 L-13 118 M0 4 L13 118" stroke="#1d140e" strokeWidth="5.6" strokeLinecap="round" />
         <path d="M0 4 L-13 118 M0 4 L13 118" stroke="#5b534c" strokeWidth="2.6" strokeLinecap="round" />
         <path d="M-13 118 C-18 128 -10 136 -4 134 M13 118 C18 128 10 136 4 134" stroke="#3a3530" strokeWidth="4" fill="none" />
         <circle cx="0" cy="40" r="4" fill="#6b4a2c" />
@@ -50,9 +61,9 @@ const TOOLS: { x: number; draw: ReactNode }[] = [
     x: 806,
     draw: (
       <>
-        <path d="M0 4 V96" stroke="#24170f" strokeWidth="8" strokeLinecap="round" />
+        <path d="M0 4 V96" stroke="#24170f" strokeWidth="6.6" strokeLinecap="round" />
         <path d="M0 4 V96" stroke="#5a3a24" strokeWidth="4" strokeLinecap="round" />
-        <rect x="-17" y="92" width="34" height="18" rx="2" fill="#3a3632" stroke="#14100c" strokeWidth="2" />
+        <rect x="-17" y="92" width="34" height="18" rx="2" fill="#3a3632" stroke="#1d140e" strokeWidth="1.6" />
         <path d="M-13 96 H11" stroke="#7d756d" strokeWidth="1.5" />
       </>
     ),
@@ -62,7 +73,7 @@ const TOOLS: { x: number; draw: ReactNode }[] = [
     draw: (
       <>
         <path d="M0 4 V30" stroke="#4a3a2c" strokeWidth="2" />
-        <path d="M-16 34 C-20 74 20 74 16 34" stroke="#14100c" strokeWidth="10" fill="none" strokeLinecap="round" />
+        <path d="M-16 34 C-20 74 20 74 16 34" stroke="#1d140e" strokeWidth="8.4" fill="none" strokeLinecap="round" />
         <path d="M-16 34 C-20 74 20 74 16 34" stroke="#5b534c" strokeWidth="5" fill="none" strokeLinecap="round" />
       </>
     ),
@@ -71,9 +82,9 @@ const TOOLS: { x: number; draw: ReactNode }[] = [
     x: 928,
     draw: (
       <>
-        <path d="M0 4 V104" stroke="#14100c" strokeWidth="6" strokeLinecap="round" />
+        <path d="M0 4 V104" stroke="#1d140e" strokeWidth="4.8" strokeLinecap="round" />
         <path d="M0 4 V104" stroke="#58504a" strokeWidth="2.4" strokeLinecap="round" />
-        <ellipse cx="0" cy="114" rx="15" ry="11" fill="#2f2b28" stroke="#14100c" strokeWidth="2" />
+        <ellipse cx="0" cy="114" rx="15" ry="11" fill="#2f2b28" stroke="#1d140e" strokeWidth="1.6" />
         <path d="M-9 110 C-4 106 4 106 9 110" stroke="#7d756d" strokeWidth="1.5" fill="none" />
       </>
     ),
@@ -187,7 +198,9 @@ export const ForgeBackdrop = memo(function ForgeBackdrop({
       {/* Static scene: an image, rasterised once per size */}
       <div className="fb-static" style={{ backgroundImage: BACKDROP_IMAGE }} />
       {/* What the workers brought (v0.8): one more image, rebuilt only when something arrives */}
-      {propsImage && <div className="fb-static fb-props" style={{ backgroundImage: propsImage }} data-testid="workshop-props" data-props={workshop} />}
+      {propsImage && (
+        <div className="fb-static fb-props" style={{ backgroundImage: propsImage }} data-testid="workshop-props" data-props={workshop} />
+      )}
 
       {ready && (
         <>
@@ -227,7 +240,7 @@ export const ForgeBackdrop = memo(function ForgeBackdrop({
                 ))}
               </g>
               <path
-                d="M150 470 Q172 446 198 456 Q222 438 250 452 Q276 436 304 450 Q332 440 370 470 Z"
+                d="M150 362 Q172 338 198 348 Q222 330 250 344 Q276 328 304 342 Q332 332 370 362 Z"
                 fill="url(#fb-coalbed)"
                 stroke="#1a0c06"
                 strokeWidth="2"

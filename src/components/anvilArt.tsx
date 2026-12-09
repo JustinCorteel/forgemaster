@@ -79,6 +79,15 @@ export function AnvilDefs({ p, form }: { p: string; form: string }) {
         <stop offset="0" stopColor="#000" stopOpacity="0" />
         <stop offset="1" stopColor="#000" stopOpacity="0.32" />
       </linearGradient>
+      <linearGradient id={`${p}rimw`} gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="250" y2="0">
+        <stop offset="0" stopColor="#ffa45c" stopOpacity="0.7" />
+        <stop offset="0.45" stopColor="#ff9a50" stopOpacity="0.2" />
+        <stop offset="1" stopColor="#ff9a50" stopOpacity="0" />
+      </linearGradient>
+      <linearGradient id={`${p}rimc`} gradientUnits="userSpaceOnUse" x1="290" y1="0" x2="392" y2="0">
+        <stop offset="0" stopColor="#a8c8f5" stopOpacity="0" />
+        <stop offset="1" stopColor="#a8c8f5" stopOpacity="0.5" />
+      </linearGradient>
       <clipPath id={`${p}clip`}>
         <path d={BODY} />
       </clipPath>
@@ -148,7 +157,7 @@ export function AnvilDefs({ p, form }: { p: string; form: string }) {
 }
 
 /** The anvil itself, for a form. `outline` is thicker for the small icons. */
-export function AnvilBody({ p, form, outline = 3.5 }: { p: string; form: string; outline?: number }) {
+export function AnvilBody({ p, form, outline = 3.5, rim = false }: { p: string; form: string; outline?: number; rim?: boolean }) {
   const small = outline > 5
   return (
     <>
@@ -206,6 +215,13 @@ export function AnvilBody({ p, form, outline = 3.5 }: { p: string; form: string;
         strokeWidth="2.2"
         strokeLinecap="round"
       />
+      {/* v0.10.1, in the forge only: the hearth's warm rim on the left, the window's cool one on the right */}
+      {rim && (
+        <g clipPath={`url(#${p}clip)`} fill="none">
+          <path d={BODY} stroke={`url(#${p}rimw)`} strokeWidth="12" />
+          <path d={BODY} stroke={`url(#${p}rimc)`} strokeWidth="9" />
+        </g>
+      )}
       <g fill="none" stroke={OUT} strokeWidth={outline} strokeLinejoin="round">
         <path d={BODY} />
         <path d={HORN_TOP} strokeWidth={outline * 0.75} />
@@ -517,7 +533,9 @@ const LAMELLAE = (() => {
       const half = 30 + rand() * 90
       const cx = 215 + nx * off + dx * along
       const cy = 185 + ny * off + dy * along
-      parts.push(`M${(cx - dx * half).toFixed(1)} ${(cy - dy * half).toFixed(1)} L${(cx + dx * half).toFixed(1)} ${(cy + dy * half).toFixed(1)}`)
+      parts.push(
+        `M${(cx - dx * half).toFixed(1)} ${(cy - dy * half).toFixed(1)} L${(cx + dx * half).toFixed(1)} ${(cy + dy * half).toFixed(1)}`,
+      )
     }
   }
   return parts.join(' ')
@@ -645,11 +663,21 @@ export function HammerArt({
     <g stroke={OUT} strokeWidth={outline} strokeLinejoin="round">
       <rect x="246" y="42" width={reach - 246} height="15" rx="7" fill={`url(#${p}handle)`} />
       {!bone && !small && (
-        <path d="M268 47 C300 46 330 48 360 47 M280 52.5 C310 53.5 340 52 372 53" stroke="#2e1a0c" strokeOpacity="0.45" strokeWidth="1.2" fill="none" />
+        <path
+          d="M268 47 C300 46 330 48 360 47 M280 52.5 C310 53.5 340 52 372 53"
+          stroke="#2e1a0c"
+          strokeOpacity="0.45"
+          strokeWidth="1.2"
+          fill="none"
+        />
       )}
       {bone && (
         // Knuckles of bone
-        <path d={[0.24, 0.5, 0.76].map((k) => `M${Math.round(262 + (grip - 262) * k)} 42.5 V56.5`).join(' ')} stroke="#8e7d5a" strokeWidth="3" />
+        <path
+          d={[0.24, 0.5, 0.76].map((k) => `M${Math.round(262 + (grip - 262) * k)} 42.5 V56.5`).join(' ')}
+          stroke="#8e7d5a"
+          strokeWidth="3"
+        />
       )}
       {fine ? (
         // A leather grip, wound

@@ -1,6 +1,30 @@
-# FORGEMASTER — Prototype 0.10.0
+# FORGEMASTER — Prototype 0.10.1
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.10.1 — la forge redessinée
+
+Le décor derrière l'enclume, repris en trois passes, toujours en vectoriel.
+
+- **Un matériau sur chaque surface.**
+  - **Mur** : les briques varient (teintes, quelques briques brûlées, réparées, ébréchées, fendues ou manquantes), avec une assise de pierre au pied du mur.
+  - **Foyer surélevé** : le feu brûle maintenant sur une table de pierre à hauteur de hanche, sous une arche de onze claveaux avec une clé. Un cendrier rougeoie dessous.
+  - **Sol** en dalles, plus larges vers l'avant.
+  - **Râtelier** : une vraie poutre sur deux équerres de fer.
+  - **Billot** : une souche avec ses racines, son écorce, un cerclage de fer et ses cernes.
+- **La lumière.**
+  - Le feu éclaire l'enclume et le billot par la gauche, avec un liseré chaud.
+  - Une fenêtre hors champ, à droite, donne un liseré froid et une tache de lumière au sol.
+  - Le mur s'assombrit vers le haut et en s'éloignant du feu, et les ombres partent vers la droite.
+  - Le décor a un trait plus fin et moins noir que l'enclume : il reste derrière elle.
+- **La crasse dirigée** :
+  - de la suie au-dessus de l'arche ;
+  - des brûlures de braises tombées devant le foyer ;
+  - de la calamine autour du billot ;
+  - des coulures de rouille sous les crochets ;
+  - le sol mouillé autour du baquet de trempe.
+- **Les objets des ouvriers suivent** : le soufflet est relié au foyer par un tuyau, et la hotte coiffe le foyer surélevé.
+- **Performances** : le décor fixe reste une seule image calculée une fois par taille d'écran, et ses briques, dalles et éclats sont placés par un tirage fixe (la même forge à chaque chargement). Rien de plus ne bouge à chaque coup.
 
 ## 0.10.0 — un but après la première heure, et un journal
 
