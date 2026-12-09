@@ -15,6 +15,8 @@ import { gainOfTool } from '../systems/preview'
 import { HammerIcon } from './anvilArt'
 import { Icon } from './Icon'
 import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
+import { confirmPurchase } from '../hooks/purchaseConfirm'
+import { costCoins, PURCHASE_VERBS } from '../i18n/purchase'
 
 export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engine: GameEngine }) {
   const { state } = snapshot
@@ -23,13 +25,15 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
       <p className="side-panel__intro">
         {L('Better tools for the forge and the armory. You have ', 'De meilleurs outils pour la forge et l’armurerie. Vous avez ')}
         <strong className="coin-amount">
-          <Icon id="goldCoin" size={18} /> {L(`${formatNumber(state.goldCoins)} Gold Coins`, `${formatNumber(state.goldCoins)} ${plural(state.goldCoins, 'pièce', 'pièces')} d’or`)}
+          <Icon id="goldCoin" size={18} />{' '}
+          {L(
+            `${formatNumber(state.goldCoins)} Gold Coins`,
+            `${formatNumber(state.goldCoins)} ${plural(state.goldCoins, 'pièce', 'pièces')} d’or`,
+          )}
         </strong>
         {!snapshot.armory.unlocked && L(', earned from armory orders', ', gagnées avec les commandes de l’armurerie')}.
       </p>
-      {isMaterialDiscovered(BALANCE.mint.material, state.totalProduced) && (
-        <MintBox snapshot={snapshot} engine={engine} />
-      )}
+      {isMaterialDiscovered(BALANCE.mint.material, state.totalProduced) && <MintBox snapshot={snapshot} engine={engine} />}
       <ul className="tool-list">
         {/* v0.9.1: the hammer has its own place, in Upgrades. */}
         {TOOLS.filter((entry) => entry.id !== 'hammer').map((entry) => {
@@ -40,7 +44,11 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
           const affordable = next !== null && canAfford(state.goldCoins, next.cost)
           const total = describeToolTotal(def, level)
           return (
-            <li key={def.id} className={`tool${affordable ? ' tool--ready' : ''}${level === 0 ? ' tool--new' : ''}`} data-testid={`tool-${def.id}`}>
+            <li
+              key={def.id}
+              className={`tool${affordable ? ' tool--ready' : ''}${level === 0 ? ' tool--new' : ''}`}
+              data-testid={`tool-${def.id}`}
+            >
               <span className="slot">
                 {def.id === 'hammer' ? <HammerIcon level={level} size={50} /> : <Icon id={def.icon} size={44} />}
                 <span className="tool__pips" aria-hidden="true">
@@ -74,19 +82,31 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
                         type="button"
                         className="button button--buy"
                         disabled={!affordable}
-                        onClick={() => {
-                          if (!engine.upgradeTool(def.id)) return
-                          sound.chime(true)
-                          haptics.play('buy')
-                          afterPaint(() => {
-                            const card = byTestId(`tool-${def.id}`)
-                            flash(card)
-                            const lit = card?.querySelectorAll('.tool__pip--on')
-                            bounce(lit?.[lit.length - 1])
-                            bounce(card?.querySelector('.slot'))
-                            dip(byTestId('gold-coins'))
-                          })
-                        }}
+                        onClick={() =>
+                          // v0.10.2: asks first.
+                          confirmPurchase(
+                            {
+                              name: next.name,
+                              detail: `${describeToolEffect(next.effect)}.`,
+                              gain: gainOfTool(state, def.id),
+                              costs: [costCoins(next.cost)],
+                              verb: level === 0 ? PURCHASE_VERBS.buy() : PURCHASE_VERBS.upgrade(),
+                            },
+                            () => {
+                              if (!engine.upgradeTool(def.id)) return
+                              sound.chime(true)
+                              haptics.play('buy')
+                              afterPaint(() => {
+                                const card = byTestId(`tool-${def.id}`)
+                                flash(card)
+                                const lit = card?.querySelectorAll('.tool__pip--on')
+                                bounce(lit?.[lit.length - 1])
+                                bounce(card?.querySelector('.slot'))
+                                dip(byTestId('gold-coins'))
+                              })
+                            },
+                          )
+                        }
                         data-testid={`upgrade-tool-${def.id}`}
                       >
                         {level === 0 ? L('Buy', 'Acheter') : L('Upgrade', 'Améliorer')}
@@ -132,10 +152,7 @@ function MintBox({ snapshot, engine }: { snapshot: GameSnapshot; engine: GameEng
       <div className="mint__body">
         <h3 className="mint__title">{L('Gold Mint', 'Hôtel des monnaies')}</h3>
         <p className="mint__text">
-          {L(
-            `${BALANCE.mint.perCoin} gold makes 1 Gold Coin. You have `,
-            `${BALANCE.mint.perCoin} or font 1 pièce d’or. Vous avez `,
-          )}
+          {L(`${BALANCE.mint.perCoin} gold makes 1 Gold Coin. You have `, `${BALANCE.mint.perCoin} or font 1 pièce d’or. Vous avez `)}
           <strong>{L(`${formatNumber(gold)} gold`, `${formatNumber(gold)} or`)}</strong>
           {rate > 0 ? '.' : L(': hire Master Blacksmiths to make some.', ' : embauchez des Maîtres forgerons pour en produire.')}{' '}
           {L('Nobles want gold too.', 'Les nobles veulent de l’or aussi.')}

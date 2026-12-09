@@ -5175,3 +5175,98 @@ p.save-notice {
 .goal-line__label--inline {
   display: none;
 }
+
+/* ================================================================ Buy this? (v0.10.2) */
+
+.purchase {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+
+.purchase__name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.purchase__detail {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+
+.purchase__gain {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* The parchment is light: the gain's green, a shade darker. */
+.purchase__gain .gain {
+  color: #3f6b2a;
+}
+
+.purchase__costs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(94, 63, 34, 0.35);
+  border-radius: 6px;
+  background: rgba(255, 246, 222, 0.5);
+  list-style: none;
+}
+
+.purchase__cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.purchase__stop {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--color-parchment-muted);
+  cursor: pointer;
+}
+
+.purchase__stop input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-bronze-dark);
+}
+
+.purchase__gain .gain__part--strike {
+  color: #a1440f;
+}
+
+.purchase__gain .gain__ratio {
+  color: var(--color-parchment-muted);
+}
+
+.save-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.save-toggle input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--color-bronze-dark);
+}

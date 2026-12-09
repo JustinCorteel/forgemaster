@@ -1,6 +1,29 @@
-# FORGEMASTER — Prototype 0.10.1
+# FORGEMASTER — Prototype 0.10.2
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.10.2 — confirmer avant d'acheter
+
+Retour d'un joueur : on dépense parfois sans être sûr.
+
+- **Une fenêtre « Confirmer l'achat ? »** s'ouvre avant chaque achat, sauf dans l'onglet Ouvriers (les ouvriers et leurs améliorations, achetés souvent et pour peu). Elle concerne :
+  - les améliorations de la forge ;
+  - le marteau : sa tête, son poids, l'achat et l'amélioration des runes ;
+  - les outils et la Maison de la guilde ;
+  - l'enclume ;
+  - les Anciens Maîtres.
+- **Son contenu** : le nom de l'achat, ce qu'il fait, ce qu'il rapporte tout de suite (le même gain que sur la carte) et tout ce qu'il coûte (lingots, matériau, pièces d'or ou Braises).
+- **Les boutons** :
+  - « Annuler » ou Échap ne dépensent rien ;
+  - le bouton principal reprend le mot de la carte (Acheter, Améliorer, Alourdir, Reforger, Refondre, Apprendre).
+- **« Ne plus demander sur cet appareil »** achète puis coupe la question. On la réactive dans Sauvegarde (« Demander confirmation avant chaque achat »). Le choix est enregistré sur l'appareil, comme le son et la musique.
+- **Ce qui ne demande pas** :
+  - les livraisons de l'armurerie et l'Hôtel des monnaies : ce sont des échanges, pas des achats ;
+  - sertir ou retirer une rune : c'est gratuit ;
+  - transmettre la forge, qui avait déjà sa propre confirmation.
+- **Divers** :
+  - Les cases à cocher d'une fenêtre sont maintenant atteignables au clavier (Tab).
+  - Les réglages du son ne remplacent plus les autres choix enregistrés à côté d'eux.
 
 ## 0.10.1 — la forge redessinée
 

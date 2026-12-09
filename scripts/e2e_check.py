@@ -45,11 +45,16 @@ with sync_playwright() as p:
     SKIP_COACH = """;(() => { const skip = () => { const b = document.querySelector('[data-testid=coach-skip]'); if (b) b.click() };
       new MutationObserver(skip).observe(document, { childList: true, subtree: true }) })()"""
 
+    # v0.10.2: purchases outside the Workers tab ask first. The older checks click Buy and expect the
+    # purchase, so their forges answer "don't ask" (unless a check chose); the question has its own checks.
+    NO_CONFIRM = """;try { const k = 'forgemaster.settings'; const s = JSON.parse(localStorage.getItem(k) || '{}');
+      if (s.confirmBuys === undefined) { s.confirmBuys = false; localStorage.setItem(k, JSON.stringify(s)) } } catch (e) {}"""
+
     def new_context(*args, **kwargs):
         c = raw_context(*args, **kwargs)
         add = c.add_init_script
-        c.add_init_script = lambda script=None, **kw: add((script or "") + "\n" + NOTES_READ, **kw)
-        add(NOTES_READ + SKIP_COACH)
+        c.add_init_script = lambda script=None, **kw: add((script or "") + "\n" + NOTES_READ + NO_CONFIRM, **kw)
+        add(NOTES_READ + NO_CONFIRM + SKIP_COACH)
         return c
 
     b.new_context = new_context
@@ -1593,6 +1598,75 @@ with sync_playwright() as p:
     rate = p10.locator("[data-testid=producer-striker] .producer__rate").bounding_box()
     check("phone: a worker's figures take one line across the card", rate["height"] <= 24, f"{rate['height']:.0f}px")
     cph10.close()
+
+    # --- v0.10.2: "Buy this?" before a purchase outside the Workers tab
+    cc = dict(saved_v2)
+    cc.update({"ingots": 5000, "totalProduced": 9000, "goldCoins": 30, "totalGoldCoins": 30, "purchasedUpgrades": [],
+               "tools": {}, "lastSavedAt": int(time.time() * 1000)})
+    cc["guide"] = dict(cc["guide"], goal=11, tips=["all"], revealed=["upgrades", "stock", "armory", "tools", "anvil"])
+    ccx = b.new_context(viewport={"width": 1440, "height": 900})
+    ccx.add_init_script("""if (!sessionStorage.getItem('cc')) { sessionStorage.setItem('cc','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s);
+      localStorage.setItem('forgemaster.settings', JSON.stringify({ confirmBuys: true })); }""" % json.dumps(json.dumps(cc)))
+    pc = ccx.new_page()
+    c_errors = []
+    pc.on("pageerror", lambda e: c_errors.append(str(e)))
+    pc.goto(URL)
+    pc.wait_for_timeout(1000)
+    ingots_before = pc.evaluate("JSON.parse(localStorage.getItem('forgemaster.save')).ingots")
+    pc.locator("[data-testid=buy-apprentice]").click()
+    pc.wait_for_timeout(250)
+    check("confirm: a worker is bought at once", pc.locator("[data-testid=purchase-dialog]").count() == 0
+          and pc.locator("[data-testid=producer-apprentice] .producer__owned").inner_text().strip() != "0")
+    pc.locator("[data-testid=buy-upgrade-steel_hammer]").click()
+    pc.wait_for_timeout(250)
+    dlg = pc.locator("[data-testid=purchase-dialog]")
+    check("confirm: a forge upgrade asks first, with its name and price", dlg.count() == 1
+          and "Steel Hammer" in dlg.inner_text() and "400 ingots" in dlg.inner_text().replace("\u202f", " "), dlg.inner_text()[:120] if dlg.count() else "none")
+    pc.locator("[data-testid=purchase-cancel]").click()
+    pc.wait_for_timeout(250)
+    check("confirm: Cancel spends nothing", dlg.count() == 0 and pc.locator("[data-testid=buy-upgrade-steel_hammer]").count() == 1)
+    pc.locator("[data-testid=buy-upgrade-steel_hammer]").click()
+    pc.wait_for_timeout(200)
+    pc.keyboard.press("Escape")
+    pc.wait_for_timeout(200)
+    check("confirm: Escape spends nothing", dlg.count() == 0 and pc.locator("[data-testid=buy-upgrade-steel_hammer]").count() == 1)
+    pc.locator("[data-testid=buy-upgrade-steel_hammer]").click()
+    pc.wait_for_timeout(200)
+    pc.locator("[data-testid=purchase-confirm]").click()
+    pc.wait_for_timeout(300)
+    check("confirm: Buy buys", pc.locator("[data-testid=buy-upgrade-steel_hammer]").count() == 0 and dlg.count() == 0)
+    pc.locator("[data-testid=tab-tools]").click()
+    pc.wait_for_timeout(200)
+    pc.locator("[data-testid=upgrade-tool-bellows]").click()
+    pc.wait_for_timeout(200)
+    check("confirm: a tool asks too, priced in Gold Coins", dlg.count() == 1 and "Gold Coin" in dlg.inner_text(), dlg.inner_text()[:120] if dlg.count() else "none")
+    pc.locator("[data-testid=purchase-stop-asking]").check()
+    pc.locator("[data-testid=purchase-confirm]").click()
+    pc.wait_for_timeout(300)
+    check("confirm: Don't ask again buys", pc.locator("[data-testid=tool-level-bellows]").inner_text().startswith("1/"))
+    pc.locator("[data-testid=upgrade-tool-tongs]").click()
+    pc.wait_for_timeout(300)
+    check("confirm: then the next purchase goes through at once", dlg.count() == 0
+          and pc.locator("[data-testid=tool-level-tongs]").inner_text().startswith("1/"))
+    pc.locator("[data-testid=open-saves]").click()
+    pc.wait_for_timeout(250)
+    box = pc.locator("[data-testid=confirm-purchases]")
+    check("confirm: Save & load shows the question is off", not box.is_checked())
+    box.check()
+    pc.wait_for_timeout(100)
+    pc.keyboard.press("Escape")
+    pc.wait_for_timeout(200)
+    pc.reload()
+    pc.wait_for_timeout(1000)
+    pc.locator("[data-testid=tab-tools]").click()
+    pc.wait_for_timeout(200)
+    pc.locator("[data-testid=upgrade-tool-bellows]").click()
+    pc.wait_for_timeout(250)
+    check("confirm: turned back on, it asks again, after a reload too", dlg.count() == 1)
+    pc.locator("[data-testid=purchase-cancel]").click()
+    check("confirm: no errors", not c_errors, "; ".join(c_errors)[:200])
+    ccx.close()
 
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)

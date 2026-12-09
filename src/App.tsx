@@ -12,6 +12,7 @@ import { PatchNotesDialog } from './components/PatchNotesDialog'
 import { PhoneNav } from './components/PhoneNav'
 import { ProductionDialog } from './components/ProductionDialog'
 import { JournalDialog } from './components/JournalDialog'
+import { PurchaseConfirm } from './components/PurchaseConfirm'
 import {
   getImproveTabs,
   getPhoneNav,
@@ -211,6 +212,8 @@ export default function App() {
 
       {dialog === 'production' && <ProductionDialog snapshot={snapshot} onClose={() => setDialog('none')} />}
       {dialog === 'journal' && <JournalDialog snapshot={snapshot} onClose={() => setDialog('none')} />}
+      {/* v0.10.2: asks before a purchase outside the Workers tab */}
+      <PurchaseConfirm />
 
       {dialog === 'reset' && (
         <ConfirmResetDialog

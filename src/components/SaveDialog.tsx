@@ -9,6 +9,7 @@ import { getClaudeRuntime, getDownloads, type DownloadsNs } from '../utils/claud
 import { L } from '../i18n'
 import { formatAgo, formatDateTime, formatNumber } from '../utils/format'
 import { Modal } from './Modal'
+import { useConfirmPurchases } from '../hooks/purchaseConfirm'
 
 interface Props {
   snapshot: GameSnapshot
@@ -30,6 +31,7 @@ function fileDate(): string {
 }
 
 export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNotes }: Props) {
+  const [confirmBuys, setConfirmBuys] = useConfirmPurchases()
   const inArtifact = getClaudeRuntime() !== null
   const [exported, setExported] = useState(() => engine.exportSave())
   const [downloads, setDownloads] = useState<DownloadsNs | null>(null)
@@ -51,7 +53,11 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNo
     const ok = engine.saveNow()
     setExported(engine.exportSave())
     if (ok) sound.purchase()
-    say(ok ? L('Saved.', 'Enregistré.') : L('The save failed. Your previous save was kept.', 'La sauvegarde a échoué. La précédente a été gardée.'))
+    say(
+      ok
+        ? L('Saved.', 'Enregistré.')
+        : L('The save failed. Your previous save was kept.', 'La sauvegarde a échoué. La précédente a été gardée.'),
+    )
   }
 
   const copyCode = async () => {
@@ -82,7 +88,13 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNo
     )
     try {
       await navigator.share({ title: L('My FORGEMASTER save', 'Ma sauvegarde FORGEMASTER'), text })
-      say(L('Sent. On your other device, open Save & load and tap Paste.', 'Envoyé. Sur l’autre appareil, ouvrez Sauvegarde et touchez Coller.'), 'code')
+      say(
+        L(
+          'Sent. On your other device, open Save & load and tap Paste.',
+          'Envoyé. Sur l’autre appareil, ouvrez Sauvegarde et touchez Coller.',
+        ),
+        'code',
+      )
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return
       try {
@@ -141,7 +153,13 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNo
     const filename = `forgemaster-save-${fileDate()}.json`
     if (inArtifact) {
       if (!downloads) {
-        say(L('Downloads are not available here. Copy the save code instead.', 'Les téléchargements ne sont pas disponibles ici. Copiez plutôt le code.'), 'code')
+        say(
+          L(
+            'Downloads are not available here. Copy the save code instead.',
+            'Les téléchargements ne sont pas disponibles ici. Copiez plutôt le code.',
+          ),
+          'code',
+        )
         return
       }
       try {
@@ -195,7 +213,10 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNo
 
   const { saveStatus, now } = snapshot
   const local = !saveStatus.persistent
-    ? L('Blocked by this browser. Use a save code to keep your progress.', 'Bloqué par ce navigateur. Utilisez un code de sauvegarde pour garder votre progression.')
+    ? L(
+        'Blocked by this browser. Use a save code to keep your progress.',
+        'Bloqué par ce navigateur. Utilisez un code de sauvegarde pour garder votre progression.',
+      )
     : !saveStatus.ok
       ? L('The last save failed. Your previous save was kept.', 'La dernière sauvegarde a échoué. La précédente a été gardée.')
       : saveStatus.lastSavedAt === null
@@ -207,7 +228,10 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNo
       ? (cloud.message ??
         (inArtifact
           ? cloudNoAccess()
-          : L('Available when the game is played as a published Claude artifact.', 'Disponible quand le jeu est joué comme artifact Claude publié.')))
+          : L(
+              'Available when the game is played as a published Claude artifact.',
+              'Disponible quand le jeu est joué comme artifact Claude publié.',
+            )))
       : cloud.state === 'connecting'
         ? L('Connecting…', 'Connexion…')
         : cloud.state === 'saving'
@@ -272,6 +296,16 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNo
             </span>
           )}
         </div>
+        {/* v0.10.2: whether purchases outside the Workers tab ask first, on this device. */}
+        <label className="save-toggle">
+          <input type="checkbox" checked={confirmBuys} onChange={(e) => setConfirmBuys(e.target.checked)} data-testid="confirm-purchases" />
+          <span>
+            {L(
+              'Ask before each purchase (workers and their upgrades aside)',
+              'Demander confirmation avant chaque achat (sauf les ouvriers et leurs améliorations)',
+            )}
+          </span>
+        </label>
       </section>
 
       <section className="save-section">
@@ -319,7 +353,10 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNo
           ref={importRef}
           className="save-code save-code--input"
           value={importText}
-          placeholder={L('Paste a save code, or the whole message it came in', 'Collez un code de sauvegarde, ou tout le message qui le contient')}
+          placeholder={L(
+            'Paste a save code, or the whole message it came in',
+            'Collez un code de sauvegarde, ou tout le message qui le contient',
+          )}
           aria-label={L('Save code to load', 'Code de sauvegarde à charger')}
           data-testid="import-code"
           onChange={(e) => {
@@ -382,7 +419,9 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNo
                 ` : ${formatNumber(preview.state.ingots)} lingots, ${formatNumber(preview.state.totalProduced)} produits, ${getTotalOwned(preview.state.producers)} ouvriers et machines, ${preview.state.purchasedUpgrades.length} améliorations.`,
               )}
             </p>
-            <p className="save-section__hint">{L('Loading it replaces your current forge.', 'La charger remplace votre forge actuelle.')}</p>
+            <p className="save-section__hint">
+              {L('Loading it replaces your current forge.', 'La charger remplace votre forge actuelle.')}
+            </p>
             <div className="save-row">
               <button type="button" className="button button--danger" onClick={confirmImport} data-testid="confirm-import">
                 {L('Replace my forge', 'Remplacer ma forge')}

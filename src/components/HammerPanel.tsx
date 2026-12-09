@@ -29,6 +29,8 @@ import { HammerIcon } from './anvilArt'
 import { GainTag } from './GainTag'
 import { Icon } from './Icon'
 import { afterPaint, bounce, byTestId, dip, flash, stamp } from './juice'
+import { confirmPurchase } from '../hooks/purchaseConfirm'
+import { costCoins, costIngots, costMaterial, PURCHASE_VERBS } from '../i18n/purchase'
 
 // v0.9.1: the hammer, in Upgrades. Its head (the old Hammer tool, Gold Coins) opens up to three
 // sockets; its weight (ingots, endless) adds a share of production to every strike; runes
@@ -51,25 +53,52 @@ export function HammerPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
   const weightCost = getWeightCost(weight + 1)
   const weightReady = canAfford(state.ingots, weightCost)
 
+  // v0.10.2: every purchase here asks first.
   const upgradeHead = () => {
-    if (!engine.upgradeTool('hammer')) return
-    sound.chime(true)
-    haptics.play('buy')
-    afterPaint(() => {
-      const tile = byTestId('hammer-head')
-      flash(tile)
-      bounce(tile?.querySelector('.slot'))
-      dip(byTestId('gold-coins'))
-    })
+    if (!next) return
+    confirmPurchase(
+      {
+        name: next.name,
+        detail: `${describeToolEffect(next.effect)}.`,
+        gain: gainOfHead(state),
+        costs: [costCoins(next.cost)],
+        verb: head === 0 ? PURCHASE_VERBS.buy() : PURCHASE_VERBS.upgrade(),
+      },
+      () => {
+        if (!engine.upgradeTool('hammer')) return
+        sound.chime(true)
+        haptics.play('buy')
+        afterPaint(() => {
+          const tile = byTestId('hammer-head')
+          flash(tile)
+          bounce(tile?.querySelector('.slot'))
+          dip(byTestId('gold-coins'))
+        })
+      },
+    )
   }
   const addWeight = () => {
-    if (!engine.buyWeight()) return
-    sound.purchase()
-    haptics.play('buy')
-    afterPaint(() => {
-      stamp(byTestId('hammer-weight'))
-      dip(byTestId('ingots'))
-    })
+    confirmPurchase(
+      {
+        name: L(`Hammer weight, level ${weight + 1}`, `Poids du marteau, niveau ${weight + 1}`),
+        detail: L(
+          `Every strike will add ${pct(getWeightShare(weight + 1))} of your production.`,
+          `Chaque coup ajoutera ${pct(getWeightShare(weight + 1))} de votre production.`,
+        ),
+        gain: gainOfWeight(state),
+        costs: [costIngots(weightCost)],
+        verb: PURCHASE_VERBS.weight(),
+      },
+      () => {
+        if (!engine.buyWeight()) return
+        sound.purchase()
+        haptics.play('buy')
+        afterPaint(() => {
+          stamp(byTestId('hammer-weight'))
+          dip(byTestId('ingots'))
+        })
+      },
+    )
   }
 
   return (
@@ -359,7 +388,17 @@ function RuneTile({
                 type="button"
                 className="button button--buy button--small"
                 disabled={!ready}
-                onClick={() => engine.upgradeRune(rune.id) && after(() => sound.chime(true))}
+                onClick={() =>
+                  confirmPurchase(
+                    {
+                      name: L(`${rune.name}, level ${level + 1}`, `${rune.name}, niveau ${level + 1}`),
+                      detail: nextValue !== null ? describeRuneStep(rune.id, nextValue) : undefined,
+                      costs: [costMaterial(cost.material, cost.amount)],
+                      verb: PURCHASE_VERBS.improve(),
+                    },
+                    () => engine.upgradeRune(rune.id) && after(() => sound.chime(true)),
+                  )
+                }
                 data-testid={`upgrade-rune-${rune.id}`}
               >
                 {L('Improve', 'Améliorer')}
@@ -369,7 +408,17 @@ function RuneTile({
                 type="button"
                 className="button button--buy button--small"
                 disabled={!ready}
-                onClick={() => engine.buyRune(rune.id) && after(() => sound.chime(true))}
+                onClick={() =>
+                  confirmPurchase(
+                    {
+                      name: rune.name,
+                      detail: describeRune(rune.id, rune.values[0]),
+                      costs: [costMaterial(cost.material, cost.amount)],
+                      verb: PURCHASE_VERBS.buy(),
+                    },
+                    () => engine.buyRune(rune.id) && after(() => sound.chime(true)),
+                  )
+                }
                 data-testid={`buy-rune-${rune.id}`}
               >
                 {L('Buy', 'Acheter')}

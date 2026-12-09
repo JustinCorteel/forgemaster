@@ -16,6 +16,8 @@ import { HammerPanel } from './HammerPanel'
 import { isHammerReady, type UpgradesPart } from './sections'
 import { isSectionOpen } from '../systems/guide'
 import { gainOfUpgrade, type Gain } from '../systems/preview'
+import { confirmPurchase } from '../hooks/purchaseConfirm'
+import { costIngots, PURCHASE_VERBS } from '../i18n/purchase'
 
 export function UpgradePanel({
   snapshot,
@@ -36,13 +38,28 @@ export function UpgradePanel({
   const hammerOpen = isSectionOpen(state, 'hammer')
   const shelf = getUpgradeShelf(state)
   const buy = (id: string) => {
-    if (!engine.buyUpgrade(id)) return
-    sound.chime(true)
-    haptics.play('buy')
-    afterPaint(() => {
-      stamp(byTestId(`upgrade-${id}`))
-      dip(byTestId('ingots'))
-    })
+    const entry = GLOBAL_UPGRADES.find((u) => u.id === id)
+    if (!entry) return
+    const def = tUpgrade(entry)
+    // v0.10.2: asks first (Workers aside, every purchase does).
+    confirmPurchase(
+      {
+        name: def.name,
+        detail: describeEffect(def.effect),
+        gain: gainOfUpgrade(state, id),
+        costs: [costIngots(def.cost)],
+        verb: PURCHASE_VERBS.buy(),
+      },
+      () => {
+        if (!engine.buyUpgrade(id)) return
+        sound.chime(true)
+        haptics.play('buy')
+        afterPaint(() => {
+          stamp(byTestId(`upgrade-${id}`))
+          dip(byTestId('ingots'))
+        })
+      },
+    )
   }
   return (
     <section className="panel upgrades" aria-labelledby="upgrades-title" data-view="upgrades">

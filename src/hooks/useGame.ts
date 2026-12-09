@@ -80,7 +80,11 @@ function readSettings(): Settings {
 
 function writeSetting(patch: Partial<Settings>): void {
   try {
-    storageRef?.setItem(SETTINGS_KEY, JSON.stringify({ ...readSettings(), ...patch }))
+    // Keep the other choices stored beside these (v0.10.2: whether purchases ask first).
+    const raw = storageRef?.getItem(SETTINGS_KEY)
+    const others: unknown = raw ? JSON.parse(raw) : {}
+    const kept = others && typeof others === 'object' ? others : {}
+    storageRef?.setItem(SETTINGS_KEY, JSON.stringify({ ...kept, ...readSettings(), ...patch }))
   } catch {
     /* ignore */
   }

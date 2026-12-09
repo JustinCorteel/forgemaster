@@ -29,7 +29,9 @@ export function Modal({ title, children, actions, onEscape, tone = 'default', wi
         escapeRef.current()
       }
       if (e.key === 'Tab' && dialog) {
-        const focusables = dialog.querySelectorAll<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')
+        const focusables = dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), textarea, select, [tabindex]:not([tabindex="-1"])',
+        )
         if (!focusables.length) return
         const first = focusables[0]
         const last = focusables[focusables.length - 1]

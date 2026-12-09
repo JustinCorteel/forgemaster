@@ -11,6 +11,8 @@ import { Icon } from './Icon'
 import { GainTag } from './GainTag'
 import { gainOfGuild } from '../systems/preview'
 import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
+import { confirmPurchase } from '../hooks/purchaseConfirm'
+import { costCoins, PURCHASE_VERBS } from '../i18n/purchase'
 
 /**
  * Guild Hall (v0.7), at the bottom of the Tools tab: endless upgrades for the Gold Coins that pile
@@ -32,7 +34,14 @@ export function GuildHall({ snapshot, engine }: { snapshot: GameSnapshot; engine
             `Ouvre quand tous les outils sont au maximum : ${owned} niveaux sur ${total} pour l’instant. Ses améliorations ne s’épuisent jamais.`,
           )}
         </p>
-        <span className="progress" role="progressbar" aria-label={L('Workshop', 'Atelier')} aria-valuemin={0} aria-valuemax={total} aria-valuenow={owned}>
+        <span
+          className="progress"
+          role="progressbar"
+          aria-label={L('Workshop', 'Atelier')}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={owned}
+        >
           <span className="progress__fill" style={{ width: `${(owned / total) * 100}%` }} />
         </span>
       </section>
@@ -40,16 +49,32 @@ export function GuildHall({ snapshot, engine }: { snapshot: GameSnapshot; engine
   }
 
   const buy = (id: string) => {
-    if (!engine.buyGuild(id)) return
-    sound.chime(true)
-    haptics.play('buy')
-    afterPaint(() => {
-      const card = byTestId(`guild-${id}`)
-      flash(card)
-      bounce(card?.querySelector('.slot'))
-      pop(byTestId(`guild-level-${id}`), 1.6)
-      dip(byTestId('gold-coins'))
-    })
+    const entry = GUILD_UPGRADES.find((g) => g.id === id)
+    if (!entry) return
+    const def = tGuild(entry)
+    const level = getGuildLevel(state.guild, id)
+    // v0.10.2: asks first.
+    confirmPurchase(
+      {
+        name: L(`${def.name}, level ${level + 1}`, `${def.name}, niveau ${level + 1}`),
+        detail: L(`Next level: ${describeGuildStep(def)}.`, `Niveau suivant : ${describeGuildStep(def)}.`),
+        gain: gainOfGuild(state, id),
+        costs: [costCoins(getGuildCost(def, level + 1, guild.discount))],
+        verb: level === 0 ? PURCHASE_VERBS.buy() : PURCHASE_VERBS.upgrade(),
+      },
+      () => {
+        if (!engine.buyGuild(id)) return
+        sound.chime(true)
+        haptics.play('buy')
+        afterPaint(() => {
+          const card = byTestId(`guild-${id}`)
+          flash(card)
+          bounce(card?.querySelector('.slot'))
+          pop(byTestId(`guild-level-${id}`), 1.6)
+          dip(byTestId('gold-coins'))
+        })
+      },
+    )
   }
 
   return (
@@ -59,7 +84,10 @@ export function GuildHall({ snapshot, engine }: { snapshot: GameSnapshot; engine
           {L('Guild Hall', 'Maison de la guilde')}
         </h3>
         <span className="guild__note">
-          {L('No last level. Starts over when the forge is passed on.', 'Pas de dernier niveau. Repart de zéro quand la forge est transmise.')}
+          {L(
+            'No last level. Starts over when the forge is passed on.',
+            'Pas de dernier niveau. Repart de zéro quand la forge est transmise.',
+          )}
         </span>
       </div>
       <ul className="tool-list">

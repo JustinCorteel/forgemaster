@@ -4,14 +4,7 @@ import { ANVIL, ANVIL_FORMS, ANVIL_MAX_LEVEL } from '../data/anvil'
 import { MILESTONES } from '../data/milestones'
 import { L } from '../i18n'
 import { tAnvilForm, tAnvilFormShort, tMaterial } from '../i18n/data'
-import {
-  describeAnvilPerk,
-  getAnvilBlocker,
-  getAnvilForm,
-  getAnvilIronCost,
-  getAnvilLevelCost,
-  type AnvilBlocker,
-} from '../systems/anvil'
+import { describeAnvilPerk, getAnvilBlocker, getAnvilForm, getAnvilIronCost, getAnvilLevelCost, type AnvilBlocker } from '../systems/anvil'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { getMaterialStock, isMaterialDiscovered } from '../systems/materials'
 import { formatCompact, formatNumber, formatPercent, formatRate } from '../utils/format'
@@ -20,6 +13,8 @@ import { Icon } from './Icon'
 import { GainTag } from './GainTag'
 import { gainOfAnvil } from '../systems/preview'
 import { afterPaint, bounce, byTestId, dip, flash, shake } from './juice'
+import { confirmPurchase } from '../hooks/purchaseConfirm'
+import { costCoins, costIngots, costMaterial, PURCHASE_VERBS } from '../i18n/purchase'
 
 const MATERIAL = Object.fromEntries(MILESTONES.map((m) => [m.id, m]))
 const pct = (v: number) => formatPercent(v)
@@ -42,6 +37,31 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
   const blocker = getAnvilBlocker(state)
 
   const reforge = () => {
+    if (!next) return
+    // v0.10.2: asks first, with every resource the level takes.
+    const perk = next.newForm ? describeAnvilPerk(next.form.perk).replace(/^./, (c) => c.toLowerCase()) : null
+    confirmPurchase(
+      {
+        name: next.newForm
+          ? L(`Reshape into the ${nextForm?.name}`, `Refondre : ${nextForm?.name}`)
+          : L(`Anvil, level ${next.level}`, `Enclume, niveau ${next.level}`),
+        detail:
+          L(
+            `+${pct(ANVIL.productionPerLevel)} production, +${pct(ANVIL.strikePerLevel)} to your blow`,
+            `+${pct(ANVIL.productionPerLevel)} de production, +${pct(ANVIL.strikePerLevel)} à votre frappe`,
+          ) + (perk ? L(`, and ${perk}.`, `, et ${perk}.`) : '.'),
+        gain: gainOfAnvil(state),
+        costs: [
+          costIngots(ironCost),
+          ...(next.material && next.materialAmount > 0 ? [costMaterial(next.material, next.materialAmount)] : []),
+          ...(next.coins > 0 ? [costCoins(next.coins)] : []),
+        ],
+        verb: next.newForm ? L('Reshape', 'Refondre') : PURCHASE_VERBS.reforge(),
+      },
+      reforgeNow,
+    )
+  }
+  const reforgeNow = () => {
     const reshaping = next?.newForm ?? false
     if (!engine.upgradeAnvil()) return
     sound.strike(1.6, 1)
@@ -69,7 +89,10 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
   if (anvil.critChance > 0)
     stats.push({
       label: L('Critical strikes', 'Coups critiques'),
-      value: L(`${pct(anvil.critChance)} chance, ×${anvil.critMultiplier}`, `${pct(anvil.critChance)} de chances, ×${anvil.critMultiplier}`),
+      value: L(
+        `${pct(anvil.critChance)} chance, ×${anvil.critMultiplier}`,
+        `${pct(anvil.critChance)} de chances, ×${anvil.critMultiplier}`,
+      ),
     })
   if (anvil.orderCoins > 0)
     stats.push({
@@ -79,7 +102,10 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
   if (anvil.autoPerSecond > 0)
     stats.push({
       label: L('Strikes on its own', 'Frappe toute seule'),
-      value: L(`${anvil.autoPerSecond}/s, +${formatRate(anvil.autoIncome)} ingots/s`, `${anvil.autoPerSecond}/s, +${formatRate(anvil.autoIncome)} lingots/s`),
+      value: L(
+        `${anvil.autoPerSecond}/s, +${formatRate(anvil.autoIncome)} ingots/s`,
+        `${anvil.autoPerSecond}/s, +${formatRate(anvil.autoIncome)} lingots/s`,
+      ),
     })
 
   const materialDef = next?.material ? MATERIAL[next.material] : undefined
@@ -167,13 +193,7 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
                 {next.coins}
               </span>
             )}
-            <button
-              type="button"
-              className="button button--buy"
-              disabled={blocker !== null}
-              onClick={reforge}
-              data-testid="anvil-upgrade"
-            >
+            <button type="button" className="button button--buy" disabled={blocker !== null} onClick={reforge} data-testid="anvil-upgrade">
               {next.newForm ? L('Reshape', 'Refondre') : L('Reforge', 'Reforger')}
             </button>
           </div>
@@ -190,7 +210,10 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
         </div>
       ) : (
         <p className="anvil-next anvil-next--done">
-          {L('Your anvil is complete. Nothing in the world strikes harder.', 'Votre enclume est achevée. Rien au monde ne frappe plus fort.')}
+          {L(
+            'Your anvil is complete. Nothing in the world strikes harder.',
+            'Votre enclume est achevée. Rien au monde ne frappe plus fort.',
+          )}
         </p>
       )}
 
@@ -211,9 +234,7 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
               )}
               data-testid={`anvil-form-${f.id}`}
             >
-              <span className="anvil-form__icon">
-                {discovered ? <AnvilIcon form={f.id} width={54} /> : <Icon id="lock" size={22} />}
-              </span>
+              <span className="anvil-form__icon">{discovered ? <AnvilIcon form={f.id} width={54} /> : <Icon id="lock" size={22} />}</span>
               <span className="anvil-form__name">{discovered ? tAnvilFormShort(entry) : '?'}</span>
             </li>
           )

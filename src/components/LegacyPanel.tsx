@@ -10,6 +10,8 @@ import { formatCompact, formatDuration, formatFixed, formatNumber, formatPercent
 import { Icon } from './Icon'
 import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
 import { Modal } from './Modal'
+import { confirmPurchase } from '../hooks/purchaseConfirm'
+import { costEmbers, PURCHASE_VERBS } from '../i18n/purchase'
 
 const pct = (x: number) => formatPercent(x)
 const mult = (x: number) => (x >= 100 ? formatCompact(x) : x >= 10 ? formatFixed(x, 1) : formatFixed(x, 2))
@@ -46,6 +48,23 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
   }
 
   const learn = (id: string) => {
+    const entry = MASTERS.find((m) => m.id === id)
+    if (!entry) return
+    const def = tMaster(entry)
+    const level = getMasterLevel(legacy, id)
+    if (isMasterMaxed(def, level)) return
+    // v0.10.2: Embers are hard won: asks first.
+    confirmPurchase(
+      {
+        name: L(`${def.name}, level ${level + 1}`, `${def.name}, niveau ${level + 1}`),
+        detail: describeMaster(def, level + 1),
+        costs: [costEmbers(getMasterCost(def, level + 1))],
+        verb: PURCHASE_VERBS.learn(),
+      },
+      () => learnNow(id),
+    )
+  }
+  const learnNow = (id: string) => {
     if (!engine.buyMaster(id)) return
     sound.chime(true)
     haptics.play('buy')
@@ -201,7 +220,9 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
                 <p className="master__effect">{level > 0 ? describeMaster(def, level) : L('Not learned yet', 'Pas encore appris')}</p>
                 {cost !== null ? (
                   <div className="master__buy">
-                    <span className="master__next">{L(`Next: ${describeMaster(def, level + 1)}`, `Ensuite : ${describeMaster(def, level + 1)}`)}</span>
+                    <span className="master__next">
+                      {L(`Next: ${describeMaster(def, level + 1)}`, `Ensuite : ${describeMaster(def, level + 1)}`)}
+                    </span>
                     <span className={`price price--embers${affordable ? '' : ' price--short'}`}>
                       <Icon id="ember" size={18} />
                       {formatNumber(cost)}
@@ -268,7 +289,10 @@ function ConfirmRetireDialog({
             {L('Keep forging', 'Continuer à forger')}
           </button>
           <button type="button" className="button button--legacy" onClick={onConfirm} data-testid="confirm-retire">
-            {L(`Pass it on for ${formatNumber(pending)} Embers`, `Transmettre pour ${formatNumber(pending)} ${plural(pending, 'Braise', 'Braises')}`)}
+            {L(
+              `Pass it on for ${formatNumber(pending)} Embers`,
+              `Transmettre pour ${formatNumber(pending)} ${plural(pending, 'Braise', 'Braises')}`,
+            )}
           </button>
         </>
       }
