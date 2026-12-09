@@ -366,6 +366,8 @@ export interface HammerState {
   weight: number;
   /** Runes bought (by id, see data/hammer.ts). */
   runes: string[];
+  /** v0.9.3: the level of each rune bought, 1 to 5 (absent = 1). */
+  levels: Record<string, number>;
   /** What sits in each of the three sockets (null = empty). */
   slots: (string | null)[];
   /** Rune of Temper: seconds of full-rate time away stored by striking. */

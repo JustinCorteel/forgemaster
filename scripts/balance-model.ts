@@ -63,6 +63,10 @@ export interface SimOptions {
   maxSeconds: number
   /** Print every upgrade and every first worker as it is bought. */
   timeline?: boolean
+  /** v0.9.3: false to keep every rune at level 1 (to measure what the levels add). */
+  runeLevels?: boolean
+  /** v0.9.3: called every 30 minutes with the material stock and rates (to price rune levels). */
+  onHalfHour?: (s: { t: number; total: number; materials: Record<string, number>; rates: Record<string, number> }) => void
   /** Legacy boosts of this run (Embers earned and Old Masters); neutral by default. */
   legacy?: Partial<SimLegacy>
   /** Ends the run early (the bot passes the forge on). Checked every simulated second. */
@@ -194,6 +198,9 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
   let weight = 0
   const runes = new Set<RuneId>()
   const rune = (id: RuneId) => runes.has(id)
+  // v0.9.3: rune levels, and what each rune does at its level.
+  const runeLevels: Partial<Record<RuneId, number>> = {}
+  const runeValue = (id: RuneId) => RUNE_MAP[id].values[(runeLevels[id] ?? 1) - 1]
   // v0.6: the merchant's lasting gifts, and his visits.
   let blessings = 0
   let anvilDiscount = 0
@@ -272,13 +279,13 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     const floorCombo = anvilFx.comboFloor && profile.clicksPerSecond >= 1 ? 1 + BALANCE.combo.tiers[0].bonus + toolFx.combo.bonus : 1
     const topCombo = profile.comboBonus > 0 ? 1 + profile.comboBonus + toolFx.combo.bonus : floorCombo
     // v0.9.1 Final Blow: the combo cycles from Hot iron up to White heat, 25 strikes, the last one
-    // worth HAMMER.finisherStrikes strikes; meanwhile it sits at Hot iron's bonus.
+    // worth the rune's value in strikes; meanwhile it sits at Hot iron's bonus.
     const firstTier = 1 + BALANCE.combo.tiers[0].bonus + toolFx.combo.bonus
     const cycle = BALANCE.combo.tiers[1].threshold - BALANCE.combo.tiers[0].threshold
     const finishing = rune('finisher') && profile.comboBonus > 0
-    const combo = finishing ? ((cycle - 1) * firstTier + HAMMER.finisherStrikes * topCombo) / cycle : topCombo
+    const combo = finishing ? ((cycle - 1) * firstTier + runeValue('finisher') * topCombo) / cycle : topCombo
     // v0.9.1 Drive: the workers get the combo's bonus (Hot iron's, when the Final Blow keeps it there).
-    const elan = rune('elan') && profile.comboBonus > 0 ? 1 + ((finishing ? firstTier : topCombo) - 1) * HAMMER.elanShare : 1
+    const elan = rune('elan') && profile.comboBonus > 0 ? 1 + ((finishing ? firstTier : topCombo) - 1) * runeValue('elan') : 1
     const base =
       BALANCE.baseClickPower * fx.click * toolFx.clickMultiplier * anvilFx.strikeMultiplier * L.strike * guildFx.strike * R.strike +
       strikerPart +
@@ -616,11 +623,25 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     // v0.9.1 runes: the profile's choices, bought with their material as soon as a socket is free.
     for (const id of profile.runes ?? []) {
       if (runes.has(id) || runes.size >= getSocketCount(getToolLevel(tools, 'hammer'))) continue
-      const def = RUNE_MAP[id]
-      if (!isMaterialDiscovered(def.material, total) || (materials[def.material] ?? 0) < def.amount) continue
-      materials[def.material] -= def.amount
+      const { material, amount } = RUNE_MAP[id].cost
+      if (!isMaterialDiscovered(material, total) || (materials[material] ?? 0) < amount) continue
+      materials[material] -= amount
       runes.add(id)
-      log(`rune: ${def.name}`)
+      log(`rune: ${RUNE_MAP[id].name}`)
+    }
+    // v0.9.3: rune levels, with what the next anvil level does not need of that material.
+    if (options.runeLevels !== false) {
+      const nextAnvil = getAnvilLevelCost(anvilLevel + 1)
+      for (const id of runes) {
+        const level = runeLevels[id] ?? 1
+        const cost = RUNE_MAP[id].upgrades[level - 1]
+        if (!cost || !isMaterialDiscovered(cost.material, total)) continue
+        const keep = nextAnvil?.material === cost.material ? nextAnvil.materialAmount : 0
+        if ((materials[cost.material] ?? 0) - keep < cost.amount) continue
+        materials[cost.material] -= cost.amount
+        runeLevels[id] = level + 1
+        log(`rune: ${RUNE_MAP[id].name} level ${level + 1}`)
+      }
     }
     // v0.7 Guild Hall: once the workshop is complete, the cheapest next level, again and again.
     if (toolsMaxedAt !== null) {
@@ -641,8 +662,8 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     const income = evaluate().income
     ingots += income
     total += income
-    // v0.9.1 Hammering: every strike also forges HAMMER.hammeringSeconds of materials.
-    materials = addMaterials(materials, rates, 1 + (rune('hammering') ? HAMMER.hammeringSeconds * profile.clicksPerSecond : 0))
+    // v0.9.1 Hammering: every strike also forges the rune's value in seconds of materials.
+    materials = addMaterials(materials, rates, 1 + (rune('hammering') ? runeValue('hammering') * profile.clicksPerSecond : 0))
     const strikeBonus = profile.clicksPerSecond * getStrikeReputation(pps)
     armory = gainReputation(armory, pps + strikeBonus, total, pps, t * 1000, random, rates, armoryBonus())
     // Coin Mold: expected Gold Coins from this second's strikes.
@@ -762,6 +783,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
         }
       }
     }
+    if (options.onHalfHour && t % 1800 === 0 && t > 0) options.onHalfHour({ t, total, materials: { ...materials }, rates: materialRates() })
     t += 1
     options.milestones.forEach((m, i) => {
       if (milestoneTimes[i] === null && total >= m) {
@@ -790,7 +812,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     toolsMaxedAt,
     toolLevels:
       TOOLS.map((d) => `${d.name} ${getToolLevel(tools, d.id)}/${d.levels.length}`).join(', ') +
-      `; hammer weight ${weight}, runes ${[...runes].join(', ') || 'none'}`,
+      `; hammer weight ${weight}, runes ${[...runes].map((id) => `${id} ${runeLevels[id] ?? 1}`).join(', ') || 'none'}`,
     clickShareAtEnd: end.income > 0 ? end.clicking / end.income : 0,
     firstBought,
     ownedAtEnd: { ...owned },

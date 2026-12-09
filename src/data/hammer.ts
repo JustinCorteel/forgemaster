@@ -3,20 +3,32 @@
 //   Head    the hammer you hold (the old Hammer tool, 6 levels, Gold Coins). It opens the sockets.
 //   Weight  endless levels bought with ingots: each adds a share of production to every strike,
 //           so the hammer stays worth improving to the end (it replaces the Resonance upgrades).
-//   Runes   one per socket, bought once with materials, swapped freely: they change how you play.
+//   Runes   one per socket, bought with materials, swapped freely: they change how you play.
+//           v0.9.3: each rune improves up to level 5, for a lot of rarer materials: each level is
+//           about an hour of that material's production when it comes within reach (simulator).
 
 export type RuneId = 'elan' | 'finisher' | 'hammering' | 'temper'
+
+export interface RuneCost {
+  material: string
+  amount: number
+}
 
 export interface RuneDef {
   id: RuneId
   name: string
-  /** What it does, in one line (the numbers come from HAMMER below). */
-  description: string
   /** Its colour on the hammer's head and in its card. */
   color: string
-  /** Bought once with this material. */
-  material: string
-  amount: number
+  /** Level 1: the rune itself. */
+  cost: RuneCost
+  /** Levels 2 to 5. */
+  upgrades: readonly RuneCost[]
+  /**
+   * What it does at each level (index 0 = level 1). Drive: share of the combo's bonus the workers
+   * get. Final Blow: strikes the finishing strike is worth. Hammering: seconds of materials forged
+   * per strike. Temper: seconds of full-rate time away stored per strike. Words: systems/hammer.ts.
+   */
+  values: readonly number[]
 }
 
 export const HAMMER = {
@@ -29,14 +41,6 @@ export const HAMMER = {
   },
   /** Head levels that open the first, second and third socket. */
   socketsAt: [2, 4, 6],
-  /** Drive: the workers get this share of the combo's bonus (0.5 = half: +25% at White heat). */
-  elanShare: 0.5,
-  /** Final Blow: the strike that reaches the top of the combo is worth this many strikes, and the combo falls back to the first tier. */
-  finisherStrikes: 12,
-  /** Hammering: every strike also forges this many seconds of the workers' materials. */
-  hammeringSeconds: 1,
-  /** Trempe: seconds of full-rate time away stored per strike (up to the offline limit). */
-  temperPerStrike: 1,
   /** Saves from before 0.9.1: each Resonance upgrade bought becomes this many levels of weight. */
   levelsPerResonance: 2,
   oldResonance: ['ember_resonance', 'molten_resonance', 'starforged_resonance', 'titan_resonance'] as readonly string[],
@@ -46,35 +50,58 @@ export const RUNES: readonly RuneDef[] = [
   {
     id: 'elan',
     name: 'Rune of Drive',
-    description: 'Your workers share your combo: half its bonus goes to their production.',
     color: '#ff9a3d',
-    material: 'copper',
-    amount: 800,
+    cost: { material: 'copper', amount: 800 },
+    upgrades: [
+      { material: 'copper', amount: 50_000 },
+      { material: 'steel', amount: 30_000 },
+      { material: 'magical_crystals', amount: 20_000 },
+      { material: 'mithril', amount: 25_000 },
+    ],
+    values: [0.5, 0.6, 0.7, 0.85, 1],
   },
   {
     id: 'finisher',
     name: 'Rune of the Final Blow',
-    description: 'The strike that reaches White heat is worth 12 strikes, and the combo falls back to Hot iron.',
     color: '#f1cc7d',
-    material: 'steel',
-    amount: 300,
+    cost: { material: 'steel', amount: 300 },
+    upgrades: [
+      { material: 'steel', amount: 20_000 },
+      { material: 'magical_crystals', amount: 15_000 },
+      { material: 'mithril', amount: 15_000 },
+      { material: 'adamantite', amount: 5_000 },
+    ],
+    values: [12, 15, 18, 21, 25],
   },
   {
     id: 'hammering',
     name: 'Rune of Hammering',
-    description: 'Every strike also forges a second of the materials your workers make.',
     color: '#c97a4a',
-    material: 'copper',
-    amount: 1500,
+    cost: { material: 'copper', amount: 1_500 },
+    upgrades: [
+      { material: 'copper', amount: 80_000 },
+      { material: 'steel', amount: 50_000 },
+      { material: 'magical_crystals', amount: 30_000 },
+      { material: 'mithril', amount: 30_000 },
+    ],
+    values: [1, 1.5, 2, 2.5, 3],
   },
   {
     id: 'temper',
     name: 'Rune of Temper',
-    description: 'Every strike stores a second of heat. Away, your workers spend it at full rate instead of half.',
     color: '#9fd6d2',
-    material: 'gold',
-    amount: 200,
+    cost: { material: 'gold', amount: 200 },
+    upgrades: [
+      { material: 'steel', amount: 20_000 },
+      { material: 'magical_crystals', amount: 15_000 },
+      { material: 'mithril', amount: 15_000 },
+      { material: 'adamantite', amount: 5_000 },
+    ],
+    values: [1, 1.5, 2, 2.5, 3],
   },
 ]
+
+/** The highest level of a rune. */
+export const RUNE_MAX_LEVEL = 5
 
 export const RUNE_MAP: Readonly<Record<RuneId, RuneDef>> = Object.fromEntries(RUNES.map((r) => [r.id, r])) as Record<RuneId, RuneDef>

@@ -1309,8 +1309,8 @@ with sync_playwright() as p:
     hm = dict(saved_v2)
     hm.update({"producers": {"apprentice": 40, "blacksmith": 20, "improved_furnace": 20, "industrial_workshop": 5},
                "purchasedUpgrades": [], "ingots": 1_500_000, "totalProduced": 2_000_000, "goldCoins": 50, "totalGoldCoins": 100,
-               "tools": {"hammer": 4}, "materials": {"copper": 5000, "steel": 2000, "gold": 500},
-               "hammer": {"weight": 0, "runes": [], "slots": [None, None, None], "temper": 0},
+               "tools": {"hammer": 4}, "materials": {"copper": 60000, "steel": 2000, "gold": 500},
+               "hammer": {"weight": 0, "runes": [], "levels": {}, "slots": [None, None, None], "temper": 0},
                "lastSavedAt": int(time.time() * 1000)})
     chm = b.new_context(viewport={"width": 1440, "height": 860})
     chm.add_init_script("""if (!sessionStorage.getItem('hm')) { sessionStorage.setItem('hm','1');
@@ -1340,6 +1340,15 @@ with sync_playwright() as p:
     check("hammer: a rune goes into the first socket, and shows on the forge's hammer",
           "In socket 1" in ph.locator("[data-testid=rune-elan]").inner_text()
           and ph.locator("[data-testid=hammer-runes] circle").count() >= 2)
+    # v0.9.3: a rune improves, for a lot of materials.
+    check("a rune shows its level and what the next one does", ph.locator("[data-testid=rune-level-elan]").inner_text() == "1/5"
+          and "Level 2: 60% of the combo" in ph.locator("[data-testid=rune-elan]").inner_text().replace("\u202f", " "),
+          ph.locator("[data-testid=rune-elan]").inner_text()[:200])
+    ph.locator("[data-testid=upgrade-rune-elan]").click()
+    ph.wait_for_timeout(150)
+    check("a rune improves for its material", ph.locator("[data-testid=rune-level-elan]").inner_text() == "2/5"
+          and "60% of your combo" in ph.locator("[data-testid=rune-elan]").inner_text().replace("\u202f", " ")
+          and ph.locator("[data-testid=upgrade-rune-elan]").is_disabled())
     hb = ph.locator(".anvil-button").bounding_box()
     for _ in range(30):
         ph.mouse.click(hb["x"] + hb["width"] * 0.5, hb["y"] + hb["height"] * 0.3)

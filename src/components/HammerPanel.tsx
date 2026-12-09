@@ -1,14 +1,27 @@
 import type { CSSProperties } from 'react'
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
-import { HAMMER, RUNES, type RuneDef, type RuneId } from '../data/hammer'
+import { HAMMER, RUNE_MAX_LEVEL, RUNES, type RuneCost, type RuneDef, type RuneId } from '../data/hammer'
 import { MILESTONES } from '../data/milestones'
 import { TOOL_MAP } from '../data/tools'
 import { L } from '../i18n'
 import { tMaterial, tRune, tTool } from '../i18n/data'
 import { canAfford } from '../systems/economy'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
-import { freeSocket, getHeadLevel, getRuneBlocker, getSocketCount, getWeightCost, getWeightShare } from '../systems/hammer'
+import {
+  describeRune,
+  describeRuneStep,
+  freeSocket,
+  getHeadLevel,
+  getRuneBlocker,
+  getRuneLevel,
+  getRuneUpgradeBlocker,
+  getRuneUpgradeCost,
+  getRuneValue,
+  getSocketCount,
+  getWeightCost,
+  getWeightShare,
+} from '../systems/hammer'
 import { gainOfHead, gainOfWeight } from '../systems/preview'
 import { canUpgradeTool, describeToolEffect, describeToolTotal, getNextToolLevel } from '../systems/tools'
 import { formatCompact, formatDuration, formatNumber, formatPercent } from '../utils/format'
@@ -218,13 +231,18 @@ function RuneTile({
   const { state } = snapshot
   const rune = tRune(entry)
   const owned = state.hammer.runes.includes(rune.id)
+  const level = getRuneLevel(state.hammer, rune.id)
   const socket = state.hammer.slots.indexOf(rune.id)
   const set = socket >= 0 && socket < sockets
-  const blocker = getRuneBlocker(state, entry)
-  const material = MATERIAL[rune.material]
-  const materialName = material ? tMaterial(material).resource : rune.material
-  const have = state.materials[rune.material] ?? 0
   const canSet = owned && !set && freeSocket(state) >= 0
+  // Not bought: its price. Bought: the next level's (v0.9.3), until level 5.
+  const cost: RuneCost | null = owned ? getRuneUpgradeCost(state.hammer, rune.id) : rune.cost
+  const blocker = owned ? getRuneUpgradeBlocker(state, rune.id) : getRuneBlocker(state, entry)
+  const ready = blocker === null
+  const material = cost ? MATERIAL[cost.material] : undefined
+  const materialName = cost ? (material ? tMaterial(material).resource : cost.material) : ''
+  const have = cost ? (state.materials[cost.material] ?? 0) : 0
+  const nextValue = owned && level < RUNE_MAX_LEVEL ? rune.values[level] : null
 
   const after = (sfx: () => void) => {
     sfx()
@@ -241,23 +259,62 @@ function RuneTile({
   if (set) status = L(`In socket ${socket + 1}`, `Dans l’emplacement ${socket + 1}`)
   else if (owned)
     status = sockets === 0 ? L('Waiting for a socket', 'En attente d’un emplacement') : L('Yours, not set', 'À vous, pas sertie')
-  else if (blocker === 'undiscovered')
-    status = L(`Needs ${materialName}, not discovered yet`, `Demande : ${materialName}, pas encore découvert`)
   else status = ''
 
   return (
     <li
-      className={`upgrade hammer-tile rune-tile${set ? ' rune-tile--set' : ''}${!owned && blocker === null ? ' upgrade--affordable' : ' upgrade--available'}`}
+      className={`upgrade hammer-tile rune-tile${set ? ' rune-tile--set' : ''}${ready ? ' upgrade--affordable' : ' upgrade--available'}`}
       style={{ '--rune': rune.color } as CSSProperties}
       data-testid={`rune-${rune.id}`}
     >
       <span className="slot">
         <RuneGlyph id={rune.id} color={rune.color} />
+        {owned && (
+          <span className="rune-tile__pips" aria-hidden="true">
+            {rune.values.map((_, i) => (
+              <span key={i} className={`rune-tile__pip${i < level ? ' rune-tile__pip--on' : ''}`} />
+            ))}
+          </span>
+        )}
       </span>
       <div className="upgrade__body">
-        <h3 className="upgrade__name">{rune.name}</h3>
-        <p className="rune-tile__text">{rune.description}</p>
-        {status && <p className="rune-tile__status">{status}</p>}
+        <h3 className="upgrade__name">
+          {rune.name}
+          {owned && (
+            <span className="hammer-tile__level" data-testid={`rune-level-${rune.id}`}>
+              {level}/{RUNE_MAX_LEVEL}
+            </span>
+          )}
+        </h3>
+        <p className="rune-tile__text">{describeRune(rune.id, getRuneValue(state.hammer, rune.id))}</p>
+        {status && (
+          <p className="rune-tile__status">
+            {status}
+            {set ? (
+              <button
+                type="button"
+                className="rune-tile__swap"
+                onClick={() => engine.removeRune(rune.id) && after(() => sound.purchase())}
+                data-testid={`remove-rune-${rune.id}`}
+              >
+                {L('Take out', 'Retirer')}
+              </button>
+            ) : (
+              owned && (
+                <button
+                  type="button"
+                  className="rune-tile__swap"
+                  disabled={!canSet}
+                  title={canSet ? undefined : L('Free a socket first', 'Libérez d’abord un emplacement')}
+                  onClick={() => engine.equipRune(rune.id) && after(() => sound.chime(true))}
+                  data-testid={`set-rune-${rune.id}`}
+                >
+                  {L('Set', 'Sertir')}
+                </button>
+              )
+            )}
+          </p>
+        )}
         {set && rune.id === 'elan' && snapshot.hammer.elan > 1.0001 && (
           <p className="rune-tile__live">
             {L(
@@ -274,51 +331,54 @@ function RuneTile({
             )}
           </p>
         )}
-        <div className="upgrade__buy">
-          {!owned ? (
-            <>
-              <span
-                className={`price price--material${blocker === null ? '' : ' price--short'}`}
-                title={L(
-                  `${formatNumber(rune.amount)} ${materialName} (you have ${formatNumber(have)})`,
-                  `${formatNumber(rune.amount)} ${materialName} (vous en avez ${formatNumber(have)})`,
-                )}
-              >
-                {material && <Icon id={material.icon} size={18} />}
-                {formatCompact(rune.amount)}
-              </span>
+        {nextValue !== null && (
+          <p className="rune-tile__next">
+            {L(`Level ${level + 1}: `, `Niveau ${level + 1} : `)}
+            {describeRuneStep(rune.id, nextValue)}
+          </p>
+        )}
+        {blocker === 'undiscovered' && cost && (
+          <p className="rune-tile__next">
+            {L(`Needs ${materialName}, not found yet.`, `Demande : ${materialName}, pas encore découvert.`)}
+          </p>
+        )}
+        {cost ? (
+          <div className="upgrade__buy">
+            <span
+              className={`price price--material${ready ? '' : ' price--short'}`}
+              title={L(
+                `${formatNumber(cost.amount)} ${materialName} (you have ${formatNumber(have)})`,
+                `${formatNumber(cost.amount)} ${materialName} (vous en avez ${formatNumber(have)})`,
+              )}
+            >
+              {material && <Icon id={material.icon} size={18} />}
+              {formatCompact(cost.amount)}
+            </span>
+            {owned ? (
               <button
                 type="button"
                 className="button button--buy button--small"
-                disabled={blocker !== null}
+                disabled={!ready}
+                onClick={() => engine.upgradeRune(rune.id) && after(() => sound.chime(true))}
+                data-testid={`upgrade-rune-${rune.id}`}
+              >
+                {L('Improve', 'Améliorer')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="button button--buy button--small"
+                disabled={!ready}
                 onClick={() => engine.buyRune(rune.id) && after(() => sound.chime(true))}
                 data-testid={`buy-rune-${rune.id}`}
               >
                 {L('Buy', 'Acheter')}
               </button>
-            </>
-          ) : set ? (
-            <button
-              type="button"
-              className="button button--quiet button--small"
-              onClick={() => engine.removeRune(rune.id) && after(() => sound.purchase())}
-              data-testid={`remove-rune-${rune.id}`}
-            >
-              {L('Take out', 'Retirer')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="button button--buy button--small"
-              disabled={!canSet}
-              title={canSet ? undefined : L('Free a socket first', 'Libérez d’abord un emplacement')}
-              onClick={() => engine.equipRune(rune.id) && after(() => sound.chime(true))}
-              data-testid={`set-rune-${rune.id}`}
-            >
-              {L('Set', 'Sertir')}
-            </button>
-          )}
-        </div>
+            )}
+          </div>
+        ) : (
+          <p className="rune-tile__max">{L('Fully forged.', 'Entièrement forgée.')}</p>
+        )}
       </div>
     </li>
   )

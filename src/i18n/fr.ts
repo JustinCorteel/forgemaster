@@ -486,16 +486,10 @@ export const FR_PATCH_NOTES: Record<string, { title: string; changes: string[] }
   },
 }
 
-/** v0.9.1: the hammer's runes. */
-export const FR_RUNES: Record<string, { name: string; description: string }> = {
-  elan: { name: 'Rune d’Élan', description: 'Vos ouvriers partagent votre combo : la moitié de son bonus va à leur production.' },
-  finisher: {
-    name: 'Rune du Coup final',
-    description: 'Le coup qui atteint « Chauffé à blanc » vaut 12 coups, et le combo retombe à « Fer chaud ».',
-  },
-  hammering: { name: 'Rune de Martelage', description: 'Chaque coup forge aussi une seconde des matériaux de vos ouvriers.' },
-  temper: {
-    name: 'Rune de Trempe',
-    description: 'Chaque coup met une seconde de chaleur en réserve. En votre absence, vos ouvriers la dépensent à plein régime au lieu de moitié.',
-  },
+/** v0.9.1: the hammer's runes (what they do: systems/hammer.ts describeRune). */
+export const FR_RUNES: Record<string, { name: string }> = {
+  elan: { name: 'Rune d’Élan' },
+  finisher: { name: 'Rune du Coup final' },
+  hammering: { name: 'Rune de Martelage' },
+  temper: { name: 'Rune de Trempe' },
 }

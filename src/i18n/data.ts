@@ -178,5 +178,5 @@ export function tEffectName(english: string): string {
 export function tRune(def: RuneDef): RuneDef {
   const t = FR_RUNES[def.id]
   if (!fr() || !t) return def
-  return { ...def, name: frTypo(t.name), description: frTypo(t.description) }
+  return { ...def, name: frTypo(t.name) }
 }

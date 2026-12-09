@@ -1,6 +1,26 @@
-# FORGEMASTER — Prototype 0.9.2
+# FORGEMASTER — Prototype 0.9.3
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.9.3 — les runes s'améliorent
+
+- **Chaque rune monte jusqu'au niveau 5.** Le niveau 1, c'est l'achat. Les niveaux 2 à 5 coûtent beaucoup de matériaux de plus en plus rares : à peu près une heure de production de ce matériau au moment où il devient accessible (simulateur). Sur la carte : le niveau (« 2/5 », et cinq pastilles sous la rune), ce que fait le niveau suivant, son prix et « Améliorer ».
+
+  | Rune | Niv. 1 → 5 | Niv. 2 | Niv. 3 | Niv. 4 | Niv. 5 |
+  |---|---|---|---|---|---|
+  | Élan | 50 % → 100 % du combo | 50 000 cuivre | 30 000 acier | 20 000 cristaux | 25 000 mithril |
+  | Coup final | 12 → 25 coups | 20 000 acier | 15 000 cristaux | 15 000 mithril | 5 000 adamantite |
+  | Martelage | 1 → 3 s de matériaux | 80 000 cuivre | 50 000 acier | 30 000 cristaux | 30 000 mithril |
+  | Trempe | 1 → 3 s en réserve | 20 000 acier | 15 000 cristaux | 15 000 mithril | 5 000 adamantite |
+
+  Valeurs intermédiaires : Élan 60 / 70 / 85 %, Coup final 15 / 18 / 21, Martelage et Trempe 1,5 / 2 / 2,5 s.
+- **Pourquoi des matériaux** : en fin de partie, ils s'empilent sans usage (le simulateur montre des millions de cuivre et des centaines de milliers d'acier et de cristaux). Les runes deviennent leur débouché.
+- **« Sertir » et « Retirer »** passent sur la ligne d'état de la carte. Le bouton principal sert à acheter ou à améliorer.
+- **Équilibrage** (temps pour atteindre 1T) :
+  - actif avec trois runes : 6 h 08, contre 6 h 56 en 0.9.2 (les niveaux tombent entre 1 h 20 et 5 h) ;
+  - casual avec le Martelage : 15 h 24 contre 16 h 49 ;
+  - idle : 18 h 53, sans changement.
+- Une sauvegarde de 0.9.1 ou 0.9.2 garde ses runes au niveau 1. Le simulateur sait maintenant acheter les niveaux et peut afficher les stocks de matériaux toutes les 30 min (`onHalfHour`).
 
 ## 0.9.2 — plus de zoom sur téléphone
 

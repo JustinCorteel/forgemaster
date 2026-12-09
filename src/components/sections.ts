@@ -3,7 +3,7 @@ import { L } from '../i18n'
 import { MASTERS } from '../data/legacy'
 import { TOOLS, TOOL_MAP } from '../data/tools'
 import { RUNES } from '../data/hammer'
-import { getRuneBlocker, getWeightCost } from '../systems/hammer'
+import { getRuneBlocker, getRuneUpgradeBlocker, getWeightCost } from '../systems/hammer'
 import { PRODUCER_UPGRADES } from '../data/upgrades'
 import { canUpgradeAnvil } from '../systems/anvil'
 import { canDeliverOrder } from '../systems/armory'
@@ -99,7 +99,7 @@ export function isHammerReady(state: GameSnapshot['state']): boolean {
   return (
     canUpgradeTool(TOOL_MAP.hammer, state) ||
     canAfford(state.ingots, getWeightCost(state.hammer.weight + 1)) ||
-    RUNES.some((def) => getRuneBlocker(state, def) === null)
+    RUNES.some((def) => getRuneBlocker(state, def) === null || getRuneUpgradeBlocker(state, def.id) === null)
   )
 }
 

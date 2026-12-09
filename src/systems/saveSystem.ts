@@ -1,7 +1,7 @@
 import { STORAGE_PREFIX } from '../config'
 import { createGuide, GOALS, guideForOldSave, SECTIONS } from './guide'
 import { createHammer, migrateResonance } from './hammer'
-import { RUNE_MAP } from '../data/hammer'
+import { RUNE_MAP, RUNE_MAX_LEVEL } from '../data/hammer'
 import { LEGEND_MAP, legendFor } from '../data/legends'
 import { ANVIL_MAX_LEVEL } from '../data/anvil'
 import { MASTER_MAP } from '../data/legacy'
@@ -25,7 +25,7 @@ import { createLegacy } from './legacy'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
-export const GAME_VERSION = '0.9.2'
+export const GAME_VERSION = '0.9.3'
 /** Most orders that can wait on the armory board (kept in sync with BALANCE.armory.capacity). */
 const MAX_SAVED_ORDERS = 10
 
@@ -270,7 +270,16 @@ function validateHammer(raw: unknown): HammerState | null {
   raw.slots.slice(0, 3).forEach((id, i) => {
     if (typeof id === 'string' && runes.includes(id) && !slots.includes(id)) slots[i] = id
   })
-  return { weight: Math.min(1000, Math.floor(weight)), runes, slots, temper: Math.min(temper, 365 * 86_400) }
+  // v0.9.3: rune levels (a save from 0.9.1 or 0.9.2 has none: every rune is at level 1).
+  const levels: Record<string, number> = {}
+  if (raw.levels !== undefined) {
+    if (!isPlainObject(raw.levels)) return null
+    for (const [id, level] of Object.entries(raw.levels)) {
+      if (typeof level !== 'number' || !Number.isInteger(level) || level < 1) return null
+      if (runes.includes(id) && level > 1) levels[id] = Math.min(RUNE_MAX_LEVEL, level)
+    }
+  }
+  return { weight: Math.min(1000, Math.floor(weight)), runes, levels, slots, temper: Math.min(temper, 365 * 86_400) }
 }
 
 function validateGuide(raw: unknown): GuideState | null {

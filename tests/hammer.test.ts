@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { BALANCE } from '../src/data/balance'
-import { HAMMER, RUNE_MAP } from '../src/data/hammer'
+import { HAMMER, RUNE_MAP, RUNE_MAX_LEVEL } from '../src/data/hammer'
 import { GLOBAL_UPGRADES } from '../src/data/upgrades'
 import { GameEngine } from '../src/systems/engine'
 import {
   createHammer,
   getActiveRunes,
   getRuneBlocker,
+  getRuneLevel,
+  getRuneUpgradeBlocker,
+  getRuneUpgradeCost,
+  getRuneValue,
   getSocketCount,
   getWeightCost,
   getWeightShare,
@@ -90,7 +94,7 @@ describe('sockets and runes', () => {
     const { engine } = makeEngine()
     midGame(engine)
     expect(engine.buyRune('elan')).toBe(true)
-    expect(live(engine).materials.copper).toBe(5000 - RUNE_MAP.elan.amount)
+    expect(live(engine).materials.copper).toBe(5000 - RUNE_MAP.elan.cost.amount)
     expect(live(engine).hammer.slots).toEqual(['elan', null, null])
     expect(engine.buyRune('elan')).toBe(false) // once
     expect(engine.buyRune('finisher')).toBe(true)
@@ -121,6 +125,47 @@ describe('sockets and runes', () => {
   })
 })
 
+describe('rune levels (v0.9.3)', () => {
+  it('a rune improves up to level 5, for more and rarer materials each time', () => {
+    for (const def of Object.values(RUNE_MAP)) {
+      expect(def.values).toHaveLength(RUNE_MAX_LEVEL)
+      expect(def.upgrades).toHaveLength(RUNE_MAX_LEVEL - 1)
+      for (let i = 1; i < def.values.length; i++) expect(def.values[i]).toBeGreaterThan(def.values[i - 1])
+      expect(def.upgrades[0].amount).toBeGreaterThan(def.cost.amount * 10)
+    }
+  })
+
+  it('is bought with materials, level by level, and does more each time', () => {
+    const { engine } = makeEngine()
+    midGame(engine)
+    expect(engine.upgradeRune('elan')).toBe(false) // not bought yet
+    engine.buyRune('elan')
+    expect(getRuneLevel(live(engine).hammer, 'elan')).toBe(1)
+    expect(getRuneUpgradeBlocker(live(engine), 'elan')).toBe('material')
+    live(engine).materials = { ...live(engine).materials, copper: 60_000 }
+    expect(engine.upgradeRune('elan')).toBe(true)
+    expect(live(engine).materials.copper).toBe(60_000 - RUNE_MAP.elan.upgrades[0].amount)
+    expect(getRuneLevel(live(engine).hammer, 'elan')).toBe(2)
+    expect(getRuneValue(live(engine).hammer, 'elan')).toBe(RUNE_MAP.elan.values[1])
+    expect(getRuneUpgradeCost(live(engine).hammer, 'elan')).toEqual(RUNE_MAP.elan.upgrades[1])
+  })
+
+  it('stops at level 5', () => {
+    const hammer = { ...createHammer(), runes: ['finisher'], levels: { finisher: 5 } }
+    expect(getRuneUpgradeCost(hammer, 'finisher')).toBeNull()
+    expect(getRuneUpgradeBlocker({ ...createInitialState(0), hammer }, 'finisher')).toBe('max')
+  })
+
+  it('a stronger Drive gives the workers more of the combo', () => {
+    const { engine, clock } = makeEngine()
+    midGame(engine)
+    engine.buyRune('elan')
+    live(engine).hammer = { ...live(engine).hammer, levels: { elan: 5 } }
+    strike(engine, clock, 30)
+    expect(engine.getSnapshot().hammer.elan).toBeCloseTo(1 + BALANCE.combo.tiers[0].bonus * RUNE_MAP.elan.values[4])
+  })
+})
+
 describe('what the runes do', () => {
   it('Drive: while the combo is lit, the workers get half its bonus', () => {
     const { engine, clock } = makeEngine()
@@ -130,7 +175,7 @@ describe('what the runes do', () => {
     strike(engine, clock, 30) // Hot iron
     const snap = engine.getSnapshot()
     expect(snap.combo.tierName).toBe('Hot iron')
-    expect(snap.hammer.elan).toBeCloseTo(1 + BALANCE.combo.tiers[0].bonus * HAMMER.elanShare)
+    expect(snap.hammer.elan).toBeCloseTo(1 + BALANCE.combo.tiers[0].bonus * RUNE_MAP.elan.values[0])
     expect(snap.effectiveProduction).toBeCloseTo(pps * snap.hammer.elan)
     clock.t += 60_000 // the combo is gone
     engine.tick(clock.t)
@@ -147,7 +192,7 @@ describe('what the runes do', () => {
     const blow = strike(engine, clock, 1)
     expect(blow.finisher).toBe(true)
     // Worth 12 strikes at White heat (a lucky roll of 0.5 never crits or jackpots).
-    expect(blow.gain / blow.comboMultiplier).toBeCloseTo((before.gain / before.comboMultiplier) * HAMMER.finisherStrikes, 3)
+    expect(blow.gain / blow.comboMultiplier).toBeCloseTo((before.gain / before.comboMultiplier) * RUNE_MAP.finisher.values[0], 3)
     expect(engine.getSnapshot().combo.count).toBe(BALANCE.combo.tiers[0].threshold)
   })
 
@@ -160,7 +205,7 @@ describe('what the runes do', () => {
     const copper = live(engine).materials.copper
     clock.t += 1 // as little production time as possible
     engine.click()
-    expect(live(engine).materials.copper - copper).toBeCloseTo(rates.copper * HAMMER.hammeringSeconds, 1)
+    expect(live(engine).materials.copper - copper).toBeCloseTo(rates.copper * RUNE_MAP.hammering.values[0], 1)
   })
 
   it('Temper: strikes store heat, spent at full rate while away', () => {
@@ -169,7 +214,7 @@ describe('what the runes do', () => {
     midGame(engine)
     engine.buyRune('temper')
     strike(engine, clock, 600)
-    expect(live(engine).hammer.temper).toBe(600 * HAMMER.temperPerStrike)
+    expect(live(engine).hammer.temper).toBe(600 * RUNE_MAP.temper.values[0])
     engine.save(clock.t)
     const pps = live(engine).productionPerSecond
     // Back an hour later: 10 minutes at full rate, the rest at half.
@@ -204,7 +249,7 @@ describe('saves', () => {
 
   it('keep the hammer, and drop runes they do not know', () => {
     const s = createInitialState(T0)
-    const hammer = { weight: 7, runes: ['elan', 'temper'], slots: ['temper', null, 'elan'], temper: 120 }
+    const hammer = { weight: 7, runes: ['elan', 'temper'], levels: { temper: 3 }, slots: ['temper', null, 'elan'], temper: 120 }
     const { state } = parseSave(serializeState({ ...s, hammer }, T0)!)
     expect(state?.hammer).toEqual(hammer)
     const raw = JSON.parse(serializeState({ ...s, hammer }, T0)!)
@@ -218,7 +263,7 @@ describe('saves', () => {
     const s = live(engine)
     s.totalProduced = 1e12
     s.ingots = 1e12
-    s.hammer = { weight: 9, runes: ['elan'], slots: ['elan', null, null], temper: 50 }
+    s.hammer = { weight: 9, runes: ['elan'], levels: { elan: 2 }, slots: ['elan', null, null], temper: 50 }
     expect(engine.retire()).toBeGreaterThan(0)
     expect(live(engine).hammer).toEqual(createHammer())
   })

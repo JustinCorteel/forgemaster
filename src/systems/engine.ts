@@ -48,8 +48,18 @@ import { canAfford, getPurchaseQuote } from './economy'
 import { addEffect, getTemporaryMultiplier, pruneEffects } from './effects'
 import { computeBlessedReward, createSpawn, scheduleNextEvent, type RandomFn } from './events'
 import { getReachedMilestones } from './milestones'
-import { HAMMER, RUNE_MAP, type RuneId } from '../data/hammer'
-import { getRuneBlocker, getWeightCost, hasRune, withRuneEquipped, withRuneRemoved } from './hammer'
+import { RUNE_MAP, type RuneId } from '../data/hammer'
+import {
+  getRuneBlocker,
+  getRuneLevel,
+  getRuneUpgradeBlocker,
+  getRuneUpgradeCost,
+  getRuneValue,
+  getWeightCost,
+  hasRune,
+  withRuneEquipped,
+  withRuneRemoved,
+} from './hammer'
 import { CLOUD_OFF, CLOUD_TIMEOUT_MS, CloudSync, withTimeout, type CloudStatus, type RemoteSaveStore } from './cloudSave'
 import { computeOfflineGain, mergeOfflineReports, offlineCapLeft } from './offline'
 import { computeClickGain, getClickProductionShare, isProducerAvailable, withDerivedValues } from './production'
@@ -413,7 +423,7 @@ export class GameEngine {
   private getElan(now: number): number {
     if (!hasRune(this.state, 'elan')) return 1
     const combo = getComboMultiplier(getComboCount(this.combo, now, this.comboMods), this.comboMods)
-    return 1 + (combo - 1) * HAMMER.elanShare
+    return 1 + (combo - 1) * getRuneValue(this.state.hammer, 'elan')
   }
 
   private registerAway(seconds: number): void {
@@ -588,7 +598,7 @@ export class GameEngine {
       this.combo.count >= top &&
       !this.effects.some((e) => e.kind === 'comboLock' && e.endsAt > now)
     if (finisher) {
-      gain *= HAMMER.finisherStrikes
+      gain *= getRuneValue(this.state.hammer, 'finisher')
       this.combo = { count: BALANCE.combo.tiers[0].threshold, lastClickAt: now }
     }
     // Crystal anvil (v0.7.4): every strike fills the crystal; full, it sings and the workers
@@ -637,11 +647,11 @@ export class GameEngine {
     this.state.totalClicks += 1
     // Rune of Hammering: every strike forges a little of the workers' materials too.
     if (hasRune(this.state, 'hammering')) {
-      this.state.materials = addMaterials(this.state.materials, this.materialRates, HAMMER.hammeringSeconds)
+      this.state.materials = addMaterials(this.state.materials, this.materialRates, getRuneValue(this.state.hammer, 'hammering'))
     }
     // Rune of Temper: every strike stores heat for the next absence, up to the offline limit.
     if (hasRune(this.state, 'temper')) {
-      const temper = Math.min(this.legacyFx.offlineSeconds, this.state.hammer.temper + HAMMER.temperPerStrike)
+      const temper = Math.min(this.legacyFx.offlineSeconds, this.state.hammer.temper + getRuneValue(this.state.hammer, 'temper'))
       if (temper !== this.state.hammer.temper) this.state.hammer = { ...this.state.hammer, temper }
     }
     // Coin Mold: now and then a strike drops Gold Coins (only your own strikes, not the anvil's).
@@ -709,9 +719,26 @@ export class GameEngine {
     const now = this.now()
     this.advance(now)
     if (getRuneBlocker(this.state, def) !== null) return false
-    this.state.materials = { ...this.state.materials, [def.material]: (this.state.materials[def.material] ?? 0) - def.amount }
+    const { material, amount } = def.cost
+    this.state.materials = { ...this.state.materials, [material]: (this.state.materials[material] ?? 0) - amount }
     this.state.hammer = { ...this.state.hammer, runes: [...this.state.hammer.runes, def.id] }
     this.state.hammer = withRuneEquipped(this.state, def.id) ?? this.state.hammer
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** v0.9.3: a rune one level up, for its (rarer) material. */
+  upgradeRune = (id: string): boolean => {
+    const rune = id as RuneId
+    if (!RUNE_MAP[rune]) return false
+    const now = this.now()
+    this.advance(now)
+    if (getRuneUpgradeBlocker(this.state, rune) !== null) return false
+    const cost = getRuneUpgradeCost(this.state.hammer, rune)!
+    this.state.materials = { ...this.state.materials, [cost.material]: (this.state.materials[cost.material] ?? 0) - cost.amount }
+    const level = getRuneLevel(this.state.hammer, rune) + 1
+    this.state.hammer = { ...this.state.hammer, levels: { ...this.state.hammer.levels, [rune]: level } }
     this.save(now)
     this.emit(now)
     return true
@@ -1532,7 +1559,12 @@ export class GameEngine {
         records: { ...this.state.records },
         merchant: { ...this.state.merchant },
         guide: { ...this.state.guide },
-        hammer: { ...this.state.hammer, runes: [...this.state.hammer.runes], slots: [...this.state.hammer.slots] },
+        hammer: {
+          ...this.state.hammer,
+          runes: [...this.state.hammer.runes],
+          levels: { ...this.state.hammer.levels },
+          slots: [...this.state.hammer.slots],
+        },
       },
       hammer: {
         elan: this.getElan(now),
