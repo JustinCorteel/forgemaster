@@ -62,25 +62,32 @@ export const WORKSHOP_PROPS: WorkshopProp[] = [
   {
     id: 'bellows',
     producer: 'apprentice',
-    box: { x0: 20, y0: 490, x1: 200, y1: 570 },
-    // The bellows of the game's icon, lying on the floor, nozzle toward the fire. v0.10.1: an
-    // iron pipe takes its air up into the raised hearth.
-    svg: `<ellipse cx="110" cy="561" rx="92" ry="9" fill="#000" opacity=".4"/>
-<path d="M178 528 C200 526 210 512 212 470 L213 452" stroke="${OUTLINE}" stroke-width="11" fill="none" stroke-linecap="round"/>
-<path d="M178 528 C200 526 210 512 212 470 L213 452" stroke="#3a3632" stroke-width="6.5" fill="none" stroke-linecap="round"/>
-<path d="M182 525 C198 522 205 510 207 472" stroke="#ff9a50" stroke-opacity=".3" stroke-width="1.6" fill="none"/>
-<circle cx="213" cy="446" r="10" fill="#26221f" stroke="${OUTLINE}" stroke-width="2"/>
-<circle cx="213" cy="446" r="4.5" fill="#0e0a08"/>
-<g transform="translate(108 528) scale(2.6 1.45) rotate(-90) translate(-32 -32)" stroke="${OUTLINE}" stroke-linejoin="round">
-<rect x="29" y="44" width="6" height="17" rx="1.2" fill="#b08840" stroke-width="1.3"/>
-<path d="M11 13 C9 28 18 42 30 46 L34 46 C46 42 55 28 53 13 Z" fill="#4a2e1e" stroke-width="1.3"/>
-<path d="M15 15 C17 26 22 33 30 38 M49 15 C47 26 42 33 34 38" stroke="#2c1a10" stroke-width="1" fill="none"/>
-<path d="M16 9 L48 9 C51 22 45 34 34 40 L30 40 C19 34 13 22 16 9 Z" fill="#7a5236" stroke-width="1.3"/>
-<rect x="18" y="2" width="6" height="10" rx="2" fill="#7a5236" stroke-width="1.2"/>
-<rect x="40" y="2" width="6" height="10" rx="2" fill="#7a5236" stroke-width="1.2"/>
-<circle cx="32" cy="21" r="5.5" fill="#b08840" stroke-width="1.2"/>
-<circle cx="21" cy="14" r="1.4" fill="#c99560" stroke="none"/>
-<circle cx="43" cy="14" r="1.4" fill="#c99560" stroke="none"/>
+    box: { x0: 40, y0: 486, x1: 262, y1: 574 },
+    // v0.10.1: a forge bellows seen from the side, like the anvil and the stump (it was the game's
+    // icon seen from above, lying flat): two boards hinged at the head, the pleated leather between
+    // them, handles at the back, the brass nozzle toward the fire. Lit from the hearth, up to its right;
+    // out of the corner, where the vignette would swallow it.
+    svg: `<g transform="translate(40 0)">
+<ellipse cx="114" cy="566" rx="104" ry="8" fill="#000" opacity=".45"/>
+<g stroke="${OUTLINE}" stroke-linejoin="round" stroke-linecap="round">
+<path d="M42 505 L14 495 M42 556 L14 561" stroke-width="9"/>
+<path d="M42 505 L14 495 M42 556 L14 561" stroke="#6b4429" stroke-width="4.6"/>
+<circle cx="11" cy="494" r="6" fill="#7a5236" stroke-width="2"/>
+<circle cx="11" cy="562" r="6" fill="#7a5236" stroke-width="2"/>
+<path d="M46 511 C38 524 38 540 46 551 L180 551 L180 545 Z" fill="#5c3925" stroke-width="2"/>
+<path d="M66 516 C60 529 60 541 66 550 M92 523 C87 533 87 542 92 550 M118 529 C114 537 114 544 118 550 M144 536 C141 541 141 546 144 550 M166 541 C164 545 164 548 166 550" stroke="#24150c" stroke-width="1.6" fill="none"/>
+<path d="M71 517 C66 529 66 540 71 549 M97 524 C93 533 93 541 97 549 M123 530 C120 537 120 543 123 549" stroke="#a8754a" stroke-opacity=".6" stroke-width="1.2" fill="none"/>
+<path d="M38 551 L188 551 L188 560 L38 560 Z" fill="#6c462a" stroke-width="2"/>
+<path d="M36 500 L188 537 L188 545 L36 508 Z" fill="#8c5e3b" stroke-width="2"/>
+<path d="M38 498 L186 534 L188 537 L36 500 Z" fill="#b07c4c" stroke-width="1.4"/>
+<rect x="178" y="533" width="14" height="28" rx="2" fill="#4a2e1e" stroke-width="2"/>
+<path d="M192 541 L218 546 L218 551 L192 556 Z" fill="#cf9f4c" stroke-width="2"/>
+<path d="M199 542.5 V554.5" stroke="#6e5220" stroke-width="2.4"/>
+</g>
+<ellipse cx="218" cy="548.5" rx="1.4" ry="2.4" fill="#120b07"/>
+<circle cx="72" cy="511" r="1.8" fill="#c99560"/><circle cx="112" cy="521" r="1.8" fill="#c99560"/><circle cx="152" cy="530" r="1.8" fill="#c99560"/>
+<path d="M40 499 L184 534 M194 541.5 L216 546" stroke="#ffb070" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M40 552 H186" stroke="#ffb070" stroke-opacity=".18" stroke-width="1.2"/>
 </g>`,
   },
   {
