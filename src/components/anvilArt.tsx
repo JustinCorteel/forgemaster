@@ -620,7 +620,20 @@ export function HammerDefs({ p, level }: { p: string; level: number }) {
  * tool shows: iron bands, temper colours, a master's polish with a brass collar and a leather
  * grip, a violet enchantment, burning runes, and at last a handle of dragon's bone.
  */
-export function HammerArt({ p, level, outline = 3, reach = 436 }: { p: string; level: number; outline?: number; reach?: number }) {
+export function HammerArt({
+  p,
+  level,
+  outline = 3,
+  reach = 436,
+  runes,
+}: {
+  p: string
+  level: number
+  outline?: number
+  reach?: number
+  /** v0.9.1: the open sockets, set in the handle by the head: a rune's colour, or null when empty. */
+  runes?: (string | null)[]
+}) {
   const look = HAMMER_LOOKS[Math.max(0, Math.min(6, level))]
   const banded = look === 'reinforced' || look === 'tempered'
   const fine = level >= 3
@@ -707,6 +720,21 @@ export function HammerArt({ p, level, outline = 3, reach = 436 }: { p: string; l
         <g className="hammer-magic" fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d={RUNES} stroke="#ff8a2a" strokeOpacity="0.45" strokeWidth={small ? 9 : 6} />
           <path d={RUNES} stroke="#ffd08a" strokeWidth={small ? 3.5 : 2.2} />
+        </g>
+      )}
+      {runes && runes.length > 0 && (
+        // Rune stones set in the handle, by the collar: they glow in their colour when set.
+        <g className="hammer-runes" data-testid="hammer-runes">
+          {runes.map((color, i) => {
+            const cx = 274 + i * 17
+            return (
+              <g key={i}>
+                {color && <circle cx={cx} cy="49.5" r="9" fill={color} fillOpacity="0.35" stroke="none" className="hammer-runes__glow" />}
+                <circle cx={cx} cy="49.5" r="5" fill={color ?? '#1d1410'} strokeWidth={outline * 0.6} />
+                {color && <circle cx={cx - 1.5} cy="48" r="1.6" fill="#fff" fillOpacity="0.8" stroke="none" />}
+              </g>
+            )
+          })}
         </g>
       )}
     </g>

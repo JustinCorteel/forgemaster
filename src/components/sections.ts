@@ -1,7 +1,9 @@
 import { GUILD_UPGRADES } from '../data/guild'
 import { L } from '../i18n'
 import { MASTERS } from '../data/legacy'
-import { TOOLS } from '../data/tools'
+import { TOOLS, TOOL_MAP } from '../data/tools'
+import { RUNES } from '../data/hammer'
+import { getRuneBlocker, getWeightCost } from '../systems/hammer'
 import { PRODUCER_UPGRADES } from '../data/upgrades'
 import { canUpgradeAnvil } from '../systems/anvil'
 import { canDeliverOrder } from '../systems/armory'
@@ -31,7 +33,8 @@ export function getSideTabs(snapshot: GameSnapshot): SideTabInfo[] {
   const orderReady =
     snapshot.armory.unlocked && state.armory.orders.some((o) => canDeliverOrder(o, state.ingots, state.materials))
   const toolReady =
-    TOOLS.some((def) => canUpgradeTool(def, state)) ||
+    // v0.9.1: the hammer has its own place in Upgrades.
+    TOOLS.some((def) => def.id !== 'hammer' && canUpgradeTool(def, state)) ||
     GUILD_UPGRADES.some((def) => canBuyGuild(state, def, snapshot.guild.discount))
   const workerUpgradeReady = PRODUCER_UPGRADES.some((def) => canPurchaseUpgrade(def, state))
   const anvilReady = canUpgradeAnvil(state)
@@ -79,7 +82,9 @@ export type PhoneView = 'side' | 'upgrades' | 'stock'
  * stronger, picked at the top of the section: the forge's upgrades, the tools, the anvil.
  */
 export type PhoneNavId = 'workers' | 'improve' | 'armory' | 'legacy' | 'stock'
-export type ImproveTab = 'forge' | 'tools' | 'anvil'
+export type ImproveTab = 'forge' | 'hammer' | 'tools' | 'anvil'
+/** What the Upgrades panel shows (v0.9.1): the forge's upgrades or the hammer. */
+export type UpgradesPart = 'forge' | 'hammer'
 
 export interface ImproveTabInfo {
   id: ImproveTab
@@ -88,7 +93,17 @@ export interface ImproveTabInfo {
   hint: string
 }
 
-/** The three parts of Upgrades on a phone, each with its "something to buy here" flag. */
+/** v0.9.1: something to buy for the hammer (its head, its weight, a rune). */
+export function isHammerReady(state: GameSnapshot['state']): boolean {
+  if (!isSectionOpen(state, 'hammer')) return false
+  return (
+    canUpgradeTool(TOOL_MAP.hammer, state) ||
+    canAfford(state.ingots, getWeightCost(state.hammer.weight + 1)) ||
+    RUNES.some((def) => getRuneBlocker(state, def) === null)
+  )
+}
+
+/** The parts of Upgrades on a phone, each with its "something to buy here" flag. */
 export function getImproveTabs(snapshot: GameSnapshot, sideTabs: SideTabInfo[] = getSideTabs(snapshot)): ImproveTabInfo[] {
   const { state } = snapshot
   const side = (id: SideTab) => sideTabs.find((t) => t.id === id)
@@ -96,6 +111,14 @@ export function getImproveTabs(snapshot: GameSnapshot, sideTabs: SideTabInfo[] =
   const tabs: ImproveTabInfo[] = []
   if (isSectionOpen(state, 'upgrades')) {
     tabs.push({ id: 'forge', label: L('Forge', 'Forge'), ready: forgeReady, hint: L('You can afford an upgrade', 'Vous pouvez payer une amélioration') })
+  }
+  if (isSectionOpen(state, 'hammer')) {
+    tabs.push({
+      id: 'hammer',
+      label: L('Hammer', 'Marteau'),
+      ready: isHammerReady(state),
+      hint: L('You can improve your hammer', 'Vous pouvez améliorer votre marteau'),
+    })
   }
   for (const id of ['tools', 'anvil'] as const) {
     const t = side(id)
@@ -141,8 +164,8 @@ export function getPhoneNav(snapshot: GameSnapshot, sideTabs: SideTabInfo[] = ge
 }
 
 /** Which part of Upgrades is on screen, if any. */
-export function improveShown(view: PhoneView, side: SideTab): ImproveTab | null {
-  if (view === 'upgrades') return 'forge'
+export function improveShown(view: PhoneView, side: SideTab, part: UpgradesPart = 'forge'): ImproveTab | null {
+  if (view === 'upgrades') return part
   if (view === 'side' && (side === 'tools' || side === 'anvil')) return side
   return null
 }
@@ -150,6 +173,6 @@ export function improveShown(view: PhoneView, side: SideTab): ImproveTab | null 
 /** The button of the bottom bar that is lit. */
 export function phoneNavShown(view: PhoneView, side: SideTab): PhoneNavId {
   if (view === 'stock') return 'stock'
-  if (improveShown(view, side)) return 'improve'
+  if (view === 'upgrades' || improveShown(view, side)) return 'improve'
   return side === 'armory' || side === 'legacy' ? side : 'workers'
 }

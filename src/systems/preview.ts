@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance'
+import { HAMMER } from '../data/hammer'
 import { PRODUCERS } from '../data/producers'
 import type { GameState } from '../types/game'
 import { getAnvilEffects } from './anvil'
@@ -30,7 +31,7 @@ export function getOutput(state: GameState): Output {
   const cached = outputs.get(state)
   if (cached) return cached
   const d = withDerivedValues(state)
-  const share = getClickProductionShare(d.purchasedUpgrades, d.tools, d.anvil)
+  const share = getClickProductionShare(d.purchasedUpgrades, d.tools, d.anvil, d.hammer?.weight ?? 0)
   const output = { perSecond: d.productionPerSecond, perStrike: d.clickPower + d.productionPerSecond * share }
   outputs.set(state, output)
   return output
@@ -77,6 +78,16 @@ export function gainOfAnvil(state: GameState): Gain {
   return previewGain(state, (s) => ({ ...s, anvil: s.anvil + 1 }))
 }
 
+/** v0.9.1: one more level of weight on the hammer. */
+export function gainOfWeight(state: GameState): Gain {
+  return previewGain(state, (s) => ({ ...s, hammer: { ...s.hammer, weight: s.hammer.weight + 1 } }))
+}
+
+/** The hammer's head, one level up (the old Hammer tool). */
+export function gainOfHead(state: GameState): Gain {
+  return gainOfTool(state, 'hammer')
+}
+
 export function gainOfGuild(state: GameState, id: string): Gain {
   return previewGain(state, (s) => ({ ...s, guild: { ...(s.guild ?? {}), [id]: (s.guild?.[id] ?? 0) + 1 } }))
 }
@@ -117,8 +128,10 @@ export interface Breakdown {
     /** Your own blow: base × factors. */
     blow: number
     strikers: number
-    /** Share of production per second each strike adds. */
+    /** Share of production per second each strike adds… */
     share: number
+    /** …of which the hammer's weight (v0.9.1). */
+    weightShare: number
     fromProduction: number
     total: number
   }
@@ -166,7 +179,9 @@ export function getBreakdown(state: GameState): Breakdown {
   ]
   const blow = strikeFactors.reduce<number>((product, f) => product * f.value, BALANCE.baseClickPower)
   const strikers = getStrikerBonus(state.producers, state.purchasedUpgrades)
-  const share = getClickProductionShare(state.purchasedUpgrades, state.tools, state.anvil)
+  const weight = state.hammer?.weight ?? 0
+  const share = getClickProductionShare(state.purchasedUpgrades, state.tools, state.anvil, weight)
+  const weightShare = weight * HAMMER.weight.perLevel
 
   return {
     workers,
@@ -179,6 +194,7 @@ export function getBreakdown(state: GameState): Breakdown {
       blow,
       strikers,
       share,
+      weightShare,
       fromProduction: output.perSecond * share,
       total: output.perStrike,
     },

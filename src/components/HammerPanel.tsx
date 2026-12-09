@@ -1,0 +1,325 @@
+import type { CSSProperties } from 'react'
+import { haptics } from '../audio/haptics'
+import { sound } from '../audio/sound'
+import { HAMMER, RUNES, type RuneDef, type RuneId } from '../data/hammer'
+import { MILESTONES } from '../data/milestones'
+import { TOOL_MAP } from '../data/tools'
+import { L } from '../i18n'
+import { tMaterial, tRune, tTool } from '../i18n/data'
+import { canAfford } from '../systems/economy'
+import type { GameEngine, GameSnapshot } from '../systems/engine'
+import { freeSocket, getHeadLevel, getRuneBlocker, getSocketCount, getWeightCost, getWeightShare } from '../systems/hammer'
+import { gainOfHead, gainOfWeight } from '../systems/preview'
+import { canUpgradeTool, describeToolEffect, describeToolTotal, getNextToolLevel } from '../systems/tools'
+import { formatCompact, formatDuration, formatNumber, formatPercent } from '../utils/format'
+import { HammerIcon } from './anvilArt'
+import { GainTag } from './GainTag'
+import { Icon } from './Icon'
+import { afterPaint, bounce, byTestId, dip, flash, stamp } from './juice'
+
+// v0.9.1: the hammer, in Upgrades. Its head (the old Hammer tool, Gold Coins) opens up to three
+// sockets; its weight (ingots, endless) adds a share of production to every strike; runes
+// (materials, bought once, swapped freely) change how you play.
+
+const MATERIAL = Object.fromEntries(MILESTONES.map((m) => [m.id, m]))
+const pct = (share: number) => formatPercent(share, 1)
+
+export function HammerPanel({ snapshot, engine }: { snapshot: GameSnapshot; engine: GameEngine }) {
+  const { state } = snapshot
+  const head = getHeadLevel(state)
+  const hammerDef = tTool(TOOL_MAP.hammer)
+  const current = head > 0 ? hammerDef.levels[head - 1] : null
+  const next = getNextToolLevel(hammerDef, head)
+  const headReady = canUpgradeTool(TOOL_MAP.hammer, state)
+  const sockets = getSocketCount(head)
+  const nextSocketAt = HAMMER.socketsAt.find((level) => level > head) ?? null
+
+  const weight = state.hammer.weight
+  const weightCost = getWeightCost(weight + 1)
+  const weightReady = canAfford(state.ingots, weightCost)
+
+  const upgradeHead = () => {
+    if (!engine.upgradeTool('hammer')) return
+    sound.chime(true)
+    haptics.play('buy')
+    afterPaint(() => {
+      const tile = byTestId('hammer-head')
+      flash(tile)
+      bounce(tile?.querySelector('.slot'))
+      dip(byTestId('gold-coins'))
+    })
+  }
+  const addWeight = () => {
+    if (!engine.buyWeight()) return
+    sound.purchase()
+    haptics.play('buy')
+    afterPaint(() => {
+      stamp(byTestId('hammer-weight'))
+      dip(byTestId('ingots'))
+    })
+  }
+
+  return (
+    <ul className="upgrade-row hammer-row" id="hammer-panel" data-testid="hammer-panel">
+      <li className={`upgrade hammer-tile${headReady ? ' upgrade--affordable' : ' upgrade--available'}`} data-testid="hammer-head">
+        <span className="slot">
+          <HammerIcon level={head} size={46} />
+        </span>
+        <div className="upgrade__body">
+          <h3 className="upgrade__name">
+            {current?.name ?? L('Your first hammer', 'Votre premier marteau')}
+            <span className="hammer-tile__level" data-testid="tool-level-hammer">
+              {head}/{hammerDef.levels.length}
+            </span>
+          </h3>
+          <p className="upgrade__effect">
+            {describeToolTotal(hammerDef, head) ?? L('The head of your hammer', 'La tête de votre marteau')}
+          </p>
+          {next ? (
+            <p className="upgrade__desc">
+              {L('Next: ', 'Ensuite : ')}
+              <strong>{next.name}</strong>. {describeToolEffect(next.effect)}.
+            </p>
+          ) : (
+            <p className="upgrade__desc">{L('Fully forged.', 'Entièrement forgée.')}</p>
+          )}
+          <Sockets state={state} count={sockets} />
+          <p className="hammer-tile__hint">
+            {nextSocketAt !== null
+              ? L(`A socket for a rune opens at level ${nextSocketAt}.`, `Un emplacement de rune s’ouvre au niveau ${nextSocketAt}.`)
+              : L('Three sockets for runes.', 'Trois emplacements de runes.')}
+          </p>
+          {next && <GainTag gain={gainOfHead(state)} testId="gain-hammer-head" />}
+          {next && (
+            <div className="upgrade__buy">
+              <span className={`price price--coins${headReady ? '' : ' price--short'}`}>
+                <Icon id="goldCoin" size={18} />
+                {next.cost}
+              </span>
+              <button
+                type="button"
+                className="button button--buy button--small"
+                disabled={!headReady}
+                onClick={upgradeHead}
+                data-testid="upgrade-tool-hammer"
+              >
+                {head === 0 ? L('Buy', 'Acheter') : L('Upgrade', 'Améliorer')}
+              </button>
+            </div>
+          )}
+        </div>
+      </li>
+
+      <li className={`upgrade hammer-tile${weightReady ? ' upgrade--affordable' : ' upgrade--available'}`} data-testid="hammer-weight">
+        <span className="slot">
+          <Icon id="resonanceMolten" size={40} />
+        </span>
+        <div className="upgrade__body">
+          <h3 className="upgrade__name">
+            {L('Weight', 'Poids')}
+            <span className="hammer-tile__level" data-testid="weight-level">
+              {L(`level ${weight}`, `niveau ${weight}`)}
+            </span>
+          </h3>
+          <p className="upgrade__effect">
+            {weight > 0
+              ? L(
+                  `Strikes add ${pct(getWeightShare(weight))} of production`,
+                  `Les coups ajoutent ${pct(getWeightShare(weight))} de la production`,
+                )
+              : L('Not weighted yet', 'Pas encore lesté')}
+          </p>
+          <p className="upgrade__desc">
+            {L(
+              `Each level adds ${pct(HAMMER.weight.perLevel)} of your production per second to every strike. No last level.`,
+              `Chaque niveau ajoute ${pct(HAMMER.weight.perLevel)} de votre production par seconde à chaque coup. Pas de dernier niveau.`,
+            )}
+          </p>
+          <GainTag gain={gainOfWeight(state)} testId="gain-weight" />
+          <div className="upgrade__buy">
+            <span
+              className={`price${weightReady ? '' : ' price--short'}`}
+              title={L(`${formatNumber(weightCost)} ingots`, `${formatNumber(weightCost)} lingots`)}
+            >
+              <Icon id="iron" size={18} />
+              {formatCompact(weightCost)}
+            </span>
+            <button
+              type="button"
+              className="button button--buy button--small"
+              disabled={!weightReady}
+              onClick={addWeight}
+              data-testid="buy-weight"
+            >
+              {L('Add weight', 'Alourdir')}
+            </button>
+          </div>
+        </div>
+      </li>
+
+      {RUNES.map((rune) => (
+        <RuneTile key={rune.id} rune={rune} snapshot={snapshot} engine={engine} sockets={sockets} />
+      ))}
+    </ul>
+  )
+}
+
+/** The three sockets of the head: a rune's colour, empty, or not open yet. */
+function Sockets({ state, count }: { state: GameSnapshot['state']; count: number }) {
+  return (
+    <span className="sockets" aria-label={L(`${count} of 3 sockets open`, `${count} emplacements ouverts sur 3`)}>
+      {[0, 1, 2].map((i) => {
+        const id = i < count ? state.hammer.slots[i] : null
+        const rune = id ? RUNES.find((r) => r.id === id) : undefined
+        return (
+          <span
+            key={i}
+            className={`socket${i >= count ? ' socket--closed' : rune ? ' socket--set' : ''}`}
+            style={rune ? { background: rune.color, color: rune.color } : undefined}
+            data-testid={`socket-${i}`}
+          />
+        )
+      })}
+    </span>
+  )
+}
+
+/** A rune's mark, drawn in its colour. */
+export function RuneGlyph({ id, color, size = 40 }: { id: RuneId; color: string; size?: number }) {
+  const paths: Record<RuneId, string> = {
+    // Drive: an arrow rising out of a flame
+    elan: 'M20 6 L20 30 M12 14 L20 6 L28 14 M10 34 C14 26 18 30 20 24 C22 30 26 26 30 34',
+    // Final Blow: a burst on a striking face
+    finisher: 'M20 4 L23 15 L34 12 L26 20 L34 28 L23 25 L20 36 L17 25 L6 28 L14 20 L6 12 L17 15 Z',
+    // Hammering: two hammers crossed over an ingot
+    hammering: 'M8 8 L28 28 M32 8 L12 28 M5 11 L11 5 M35 11 L29 5 M10 32 L30 32 L27 36 L13 36 Z',
+    // Temper: a drop over the waves of a quench
+    temper: 'M20 4 C26 12 29 17 29 21 A9 9 0 0 1 11 21 C11 17 14 12 20 4 Z M6 33 Q11 29 16 33 T26 33 T36 33',
+  }
+  return (
+    <svg className="rune-glyph" viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" focusable="false">
+      <path d={paths[id]} fill="none" stroke={color} strokeOpacity="0.35" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={paths[id]} fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function RuneTile({
+  rune: entry,
+  snapshot,
+  engine,
+  sockets,
+}: {
+  rune: RuneDef
+  snapshot: GameSnapshot
+  engine: GameEngine
+  sockets: number
+}) {
+  const { state } = snapshot
+  const rune = tRune(entry)
+  const owned = state.hammer.runes.includes(rune.id)
+  const socket = state.hammer.slots.indexOf(rune.id)
+  const set = socket >= 0 && socket < sockets
+  const blocker = getRuneBlocker(state, entry)
+  const material = MATERIAL[rune.material]
+  const materialName = material ? tMaterial(material).resource : rune.material
+  const have = state.materials[rune.material] ?? 0
+  const canSet = owned && !set && freeSocket(state) >= 0
+
+  const after = (sfx: () => void) => {
+    sfx()
+    haptics.play('buy')
+    afterPaint(() => {
+      const tile = byTestId(`rune-${rune.id}`)
+      flash(tile, `${rune.color}cc`)
+      bounce(tile?.querySelector('.slot'))
+      bounce(byTestId('hammer-head')?.querySelector('.sockets'))
+    })
+  }
+
+  let status: string
+  if (set) status = L(`In socket ${socket + 1}`, `Dans l’emplacement ${socket + 1}`)
+  else if (owned)
+    status = sockets === 0 ? L('Waiting for a socket', 'En attente d’un emplacement') : L('Yours, not set', 'À vous, pas sertie')
+  else if (blocker === 'undiscovered')
+    status = L(`Needs ${materialName}, not discovered yet`, `Demande : ${materialName}, pas encore découvert`)
+  else status = ''
+
+  return (
+    <li
+      className={`upgrade hammer-tile rune-tile${set ? ' rune-tile--set' : ''}${!owned && blocker === null ? ' upgrade--affordable' : ' upgrade--available'}`}
+      style={{ '--rune': rune.color } as CSSProperties}
+      data-testid={`rune-${rune.id}`}
+    >
+      <span className="slot">
+        <RuneGlyph id={rune.id} color={rune.color} />
+      </span>
+      <div className="upgrade__body">
+        <h3 className="upgrade__name">{rune.name}</h3>
+        <p className="rune-tile__text">{rune.description}</p>
+        {status && <p className="rune-tile__status">{status}</p>}
+        {set && rune.id === 'elan' && snapshot.hammer.elan > 1.0001 && (
+          <p className="rune-tile__live">
+            {L(
+              `Now: workers +${formatPercent(snapshot.hammer.elan - 1)}`,
+              `En ce moment : ouvriers +${formatPercent(snapshot.hammer.elan - 1)}`,
+            )}
+          </p>
+        )}
+        {owned && rune.id === 'temper' && (
+          <p className="rune-tile__live" data-testid="temper-stored">
+            {L(
+              `Stored: ${formatDuration(snapshot.hammer.temper)} of ${formatDuration(snapshot.hammer.temperMax)}`,
+              `En réserve : ${formatDuration(snapshot.hammer.temper)} sur ${formatDuration(snapshot.hammer.temperMax)}`,
+            )}
+          </p>
+        )}
+        <div className="upgrade__buy">
+          {!owned ? (
+            <>
+              <span
+                className={`price price--material${blocker === null ? '' : ' price--short'}`}
+                title={L(
+                  `${formatNumber(rune.amount)} ${materialName} (you have ${formatNumber(have)})`,
+                  `${formatNumber(rune.amount)} ${materialName} (vous en avez ${formatNumber(have)})`,
+                )}
+              >
+                {material && <Icon id={material.icon} size={18} />}
+                {formatCompact(rune.amount)}
+              </span>
+              <button
+                type="button"
+                className="button button--buy button--small"
+                disabled={blocker !== null}
+                onClick={() => engine.buyRune(rune.id) && after(() => sound.chime(true))}
+                data-testid={`buy-rune-${rune.id}`}
+              >
+                {L('Buy', 'Acheter')}
+              </button>
+            </>
+          ) : set ? (
+            <button
+              type="button"
+              className="button button--quiet button--small"
+              onClick={() => engine.removeRune(rune.id) && after(() => sound.purchase())}
+              data-testid={`remove-rune-${rune.id}`}
+            >
+              {L('Take out', 'Retirer')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="button button--buy button--small"
+              disabled={!canSet}
+              title={canSet ? undefined : L('Free a socket first', 'Libérez d’abord un emplacement')}
+              onClick={() => engine.equipRune(rune.id) && after(() => sound.chime(true))}
+              data-testid={`set-rune-${rune.id}`}
+            >
+              {L('Set', 'Sertir')}
+            </button>
+          )}
+        </div>
+      </div>
+    </li>
+  )
+}

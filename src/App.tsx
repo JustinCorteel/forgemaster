@@ -19,6 +19,7 @@ import {
   phoneNavShown,
   shownSideTab,
   type ImproveTab,
+  type UpgradesPart,
   type PhoneNavId,
   type PhoneView,
   type SideTab,
@@ -50,6 +51,8 @@ export default function App() {
   const [phoneView, setPhoneView] = useState<PhoneView>('side')
   // The part of Upgrades last opened on a phone: its button comes back to it (v0.8.6).
   const [improveTab, setImproveTab] = useState<ImproveTab>('forge')
+  // v0.9.1: the Upgrades panel shows the forge's upgrades or the hammer (tabs on wide screens).
+  const [upgradesPart, setUpgradesPart] = useState<UpgradesPart>('forge')
   const resetSideScroll = useRef(false)
   const sideTabs = getSideTabs(snapshot)
   const sideShown = shownSideTab(sideTab, sideTabs)
@@ -66,8 +69,10 @@ export default function App() {
     const open = getImproveTabs(snapshot, sideTabs)
     const part = open.some((t) => t.id === wanted) ? wanted : (open[0]?.id ?? 'forge')
     setImproveTab(part)
-    if (part === 'forge') setPhoneView('upgrades')
-    else showSide(part)
+    if (part === 'forge' || part === 'hammer') {
+      setUpgradesPart(part)
+      setPhoneView('upgrades')
+    } else showSide(part)
   }
 
   const pickPhoneSection = (id: PhoneNavId) => {
@@ -82,7 +87,9 @@ export default function App() {
     else showSide(id)
   }
 
-  const improvePart = improveShown(phoneView, sideShown)
+  // The hammer part needs its section open (an heir, a reset: back to the forge's upgrades).
+  const partShown: UpgradesPart = upgradesPart === 'hammer' && isSectionOpen(snapshot.state, 'hammer') ? 'hammer' : 'forge'
+  const improvePart = improveShown(phoneView, sideShown, partShown)
   const improve = improvePart ? { tabs: getImproveTabs(snapshot, sideTabs), current: improvePart, onPick: showImprove } : null
   // v0.9: panels appear as their sections open (systems/guide.ts).
   const { state } = snapshot
@@ -133,9 +140,23 @@ export default function App() {
             <AchievementPanel state={state} />
           </div>
           <ForgeClicker snapshot={snapshot} engine={engine} />
-          <SidePanel snapshot={snapshot} engine={engine} tab={sideTab} onTab={setSideTab} improve={improvePart !== 'forge' ? improve : null} />
+          <SidePanel
+            snapshot={snapshot}
+            engine={engine}
+            tab={sideTab}
+            onTab={setSideTab}
+            improve={improvePart === 'tools' || improvePart === 'anvil' ? improve : null}
+          />
         </main>
-        {upgradesOpen && <UpgradePanel snapshot={snapshot} engine={engine} improve={improvePart === 'forge' ? improve : null} />}
+        {upgradesOpen && (
+          <UpgradePanel
+            snapshot={snapshot}
+            engine={engine}
+            part={partShown}
+            onPart={setUpgradesPart}
+            improve={improvePart === 'forge' || improvePart === 'hammer' ? improve : null}
+          />
+        )}
         <PhoneNav snapshot={snapshot} tab={sideTab} view={phoneView} onPick={pickPhoneSection} />
       </div>
 

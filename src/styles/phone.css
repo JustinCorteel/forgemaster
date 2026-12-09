@@ -135,6 +135,13 @@
   .upgrades .panel__title {
     display: none;
   }
+  /* v0.9.1: Forge | Hammer is picked in the tabs above on a phone. */
+  .upgrades__parts {
+    display: none;
+  }
+  .hammer-tile {
+    width: auto;
+  }
   .side-panel__tabs {
     display: none;
   }

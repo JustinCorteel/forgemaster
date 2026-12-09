@@ -32,12 +32,21 @@ export const SECTION_TEXT: Record<Section, { title: () => string; text: () => st
       ),
     icon: 'sword',
   },
+  hammer: {
+    title: () => L('Your hammer', 'Votre marteau'),
+    text: () =>
+      L(
+        'Make it heavier to strike harder, and set runes in it that change how you play.',
+        'Alourdissez-le pour frapper plus fort, et sertissez-y des runes qui changent votre façon de jouer.',
+      ),
+    icon: 'steelHammer',
+  },
   tools: {
     title: () => L('Tools', 'Outils'),
     text: () =>
       L(
-        'Gold buys tools: a heavier hammer, longer combos, more customers.',
-        'L’or achète des outils : un marteau plus lourd, des combos plus longs, plus de clients.',
+        'Gold buys tools: longer combos, better events, more customers.',
+        'L’or achète des outils : des combos plus longs, de meilleurs événements, plus de clients.',
       ),
     icon: 'coinMold',
   },

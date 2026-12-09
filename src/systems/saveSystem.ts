@@ -1,5 +1,7 @@
 import { STORAGE_PREFIX } from '../config'
 import { createGuide, GOALS, guideForOldSave, SECTIONS } from './guide'
+import { createHammer, migrateResonance } from './hammer'
+import { RUNE_MAP } from '../data/hammer'
 import { LEGEND_MAP, legendFor } from '../data/legends'
 import { ANVIL_MAX_LEVEL } from '../data/anvil'
 import { MASTER_MAP } from '../data/legacy'
@@ -12,6 +14,7 @@ import type {
   ArmoryState,
   GameState,
   GuideState,
+  HammerState,
   Section,
   LegacyState,
   MerchantState,
@@ -22,7 +25,7 @@ import { createLegacy } from './legacy'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
-export const GAME_VERSION = '0.9.0'
+export const GAME_VERSION = '0.9.1'
 /** Most orders that can wait on the armory board (kept in sync with BALANCE.armory.capacity). */
 const MAX_SAVED_ORDERS = 10
 
@@ -61,6 +64,7 @@ export function createInitialState(now: number): GameState {
     records: createRecords(),
     merchant: createMerchant(),
     guide: createGuide(),
+    hammer: createHammer(),
   }
 }
 
@@ -220,13 +224,19 @@ export function validateState(raw: unknown): GameState | null {
     if (level > 0 && GUILD_MAP[id]) guild[id] = level
   }
 
+  // v0.9.1: the hammer. A save from before turns its Resonance upgrades into weight.
+  const resonance = migrateResonance([...new Set(raw.purchasedUpgrades)])
+  const hammer = raw.hammer === undefined ? { ...createHammer(), weight: resonance.weight } : validateHammer(raw.hammer)
+  if (!hammer) return null
+  if (raw.hammer !== undefined) hammer.weight += resonance.weight
+
   const state: GameState = {
     version: SAVE_VERSION,
     ingots,
     totalProduced,
     totalClicks: Math.floor(totalClicks),
     producers,
-    purchasedUpgrades: [...new Set(raw.purchasedUpgrades)],
+    purchasedUpgrades: resonance.purchased,
     unlockedAchievements: [...new Set(raw.unlockedAchievements)],
     clickPower,
     productionPerSecond,
@@ -242,10 +252,25 @@ export function validateState(raw: unknown): GameState | null {
     records,
     merchant,
     guide: createGuide(),
+    hammer,
   }
   // v0.9: the first hour. A save from before has none: it gets what it has reached.
   state.guide = validateGuide(raw.guide) ?? guideForOldSave(state)
   return state
+}
+
+/** v0.9.1: weight, runes (unknown ones dropped), sockets and the stored temper. */
+function validateHammer(raw: unknown): HammerState | null {
+  if (!isPlainObject(raw)) return null
+  const { weight, temper } = raw
+  if (!isFiniteNonNegative(weight) || !isFiniteNonNegative(temper)) return null
+  if (!isStringArray(raw.runes) || !Array.isArray(raw.slots)) return null
+  const runes = [...new Set(raw.runes)].filter((id) => id in RUNE_MAP)
+  const slots: (string | null)[] = [null, null, null]
+  raw.slots.slice(0, 3).forEach((id, i) => {
+    if (typeof id === 'string' && runes.includes(id) && !slots.includes(id)) slots[i] = id
+  })
+  return { weight: Math.min(1000, Math.floor(weight)), runes, slots, temper: Math.min(temper, 365 * 86_400) }
 }
 
 function validateGuide(raw: unknown): GuideState | null {

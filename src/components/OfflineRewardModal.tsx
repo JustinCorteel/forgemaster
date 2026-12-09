@@ -40,6 +40,18 @@ export function OfflineRewardModal({ report, onCollect }: { report: OfflineRepor
           <dt>{L('Efficiency while away', 'Efficacité en votre absence')}</dt>
           <dd>{formatPercent(report.efficiency)}</dd>
         </div>
+        {(report.temperedSeconds ?? 0) > 0 && (
+          // v0.9.1 Rune of Temper: the heat stored by striking, spent at full rate.
+          <div data-testid="offline-temper">
+            <dt>{L('Rune of Temper', 'Rune de Trempe')}</dt>
+            <dd>
+              {L(
+                `${formatDuration(report.temperedSeconds ?? 0)} at full rate`,
+                `${formatDuration(report.temperedSeconds ?? 0)} à plein régime`,
+              )}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>{L('Time counted', 'Temps compté')}</dt>
           <dd data-testid="offline-counted">

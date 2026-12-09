@@ -1,6 +1,26 @@
-# FORGEMASTER — Prototype 0.9.0
+# FORGEMASTER — Prototype 0.9.1
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.9.1 — le marteau
+
+Constat (simulateur, joueur actif) : le marteau était fini à mi-partie, et en fin de partie un coup n'était plus que « 6 % de la production ». Ni le marteau ni les améliorations de frappe ne pesaient encore.
+
+- **Le marteau devient une section d'Améliorations** : onglets Forge | Marteau dans le bandeau du bas sur PC, et Forge | Marteau | Outils | Enclume sur téléphone. Il quitte les Outils et apparaît avec la première pièce d'or. Il a trois parties.
+  - **La tête** : les 6 niveaux de l'ancien outil Marteau, payés en pièces d'or. Ils ouvrent les emplacements de runes, aux niveaux 2, 4 et 6.
+  - **Le poids** : des niveaux sans fin, payés en lingots (40 000, puis ×3). Chacun ajoute 0,5 % de la production à chaque coup. Il remplace les 4 améliorations de Résonance : une sauvegarde qui en avait reçoit 2 niveaux de poids par amélioration.
+  - **Les runes** : quatre, achetées une fois avec des matériaux, puis échangées librement entre les emplacements. Elles brillent dans le manche du marteau de la forge.
+    - **Élan** (800 cuivre) : tant que le combo est allumé, les ouvriers reçoivent la moitié de son bonus. L'indice du combo le dit (« ouvriers +13 % »), et la production s'affiche en orange.
+    - **Coup final** (300 acier) : le coup qui atteint « Chauffé à blanc » vaut 12 coups, puis le combo retombe à « Fer chaud ».
+    - **Martelage** (1 500 cuivre) : chaque coup forge aussi une seconde des matériaux des ouvriers.
+    - **Trempe** (200 or) : chaque coup met une seconde en réserve, jusqu'à la limite d'absence. Au retour, ce temps est payé à 100 % au lieu de 50 %, et le rapport d'absence le montre.
+- **Avec un héritier**, le marteau repart de zéro (tête, poids, runes), comme les outils.
+- **Équilibrage** (simulateur, temps pour atteindre 1T) :
+  - le poids seul vaut l'ancienne Résonance (actif 8 h 34, contre 8 h 35) ;
+  - Élan fait gagner 16 %, Coup final 11 % et Martelage 2 %, avec un net effet en milieu de partie (1B 8 % plus tôt) ;
+  - l'actif avec ses trois runes arrive en 6 h 56, le casual en 16 h 49 (contre 17 h 16), l'idle ne bouge pas (18 h 53) ;
+  - la Trempe n'est pas simulée, car le bot ne s'absente jamais.
+- Code : `src/data/hammer.ts`, `src/systems/hammer.ts`, `src/components/HammerPanel.tsx`. Tests : `tests/hammer.test.ts`.
 
 ## 0.9.0 — la première heure, pas à pas
 

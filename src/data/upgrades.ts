@@ -64,37 +64,8 @@ const BRIEF_UPGRADES: UpgradeDef[] = [
   },
 ]
 
-// Additions (not in the brief): they keep manual clicking relevant once automation
-// dominates, as required by "Clicking must remain useful throughout the game".
-const RESONANCE_UPGRADES: UpgradeDef[] = [
-  {
-    id: 'ember_resonance',
-    name: 'Ember Resonance',
-    description: 'Your strikes echo through every furnace in the workshop.',
-    cost: 80_000,
-    effect: { type: 'clickProductionShare', value: 0.01 },
-    unlock: { type: 'totalProduced', value: 50_000 },
-    icon: 'resonanceEmber',
-  },
-  {
-    id: 'molten_resonance',
-    name: 'Molten Resonance',
-    description: 'The whole forge answers the rhythm of your hammer.',
-    cost: 800_000,
-    effect: { type: 'clickProductionShare', value: 0.01 },
-    unlock: { type: 'totalProduced', value: 500_000 },
-    icon: 'resonanceMolten',
-  },
-  {
-    id: 'starforged_resonance',
-    name: 'Starforged Resonance',
-    description: 'Each blow carries the weight of a thousand workers.',
-    cost: 5_000_000,
-    effect: { type: 'clickProductionShare', value: 0.01 },
-    unlock: { type: 'totalProduced', value: 5_000_000 },
-    icon: 'resonanceStar',
-  },
-]
+// v0.9.1: the four Resonance upgrades (each strike also yields 1% of production) became the
+// hammer's weight (data/hammer.ts): endless, and the hammer's own. Old saves convert them.
 
 // Goals between the worker upgrades, all the way to the end of the current content.
 const LATE_UPGRADES: UpgradeDef[] = [
@@ -142,15 +113,6 @@ const LATE_UPGRADES: UpgradeDef[] = [
     effect: { type: 'productionMultiplier', value: 1.5 },
     unlock: { type: 'totalProduced', value: 250_000_000 },
     icon: 'scroll',
-  },
-  {
-    id: 'titan_resonance',
-    name: 'Titan Resonance',
-    description: 'Your hammer rings like a mountain splitting.',
-    cost: 150_000_000,
-    effect: { type: 'clickProductionShare', value: 0.01 },
-    unlock: { type: 'totalProduced', value: 400_000_000 },
-    icon: 'resonanceMolten',
   },
   {
     id: 'dragon_pact',
@@ -370,7 +332,7 @@ export function makeProducerUpgrades(
 }
 
 /** Upgrades of the bottom strip (everything that is not tied to one worker). */
-export const GLOBAL_UPGRADES: readonly UpgradeDef[] = [...BRIEF_UPGRADES, ...RESONANCE_UPGRADES, ...LATE_UPGRADES]
+export const GLOBAL_UPGRADES: readonly UpgradeDef[] = [...BRIEF_UPGRADES, ...LATE_UPGRADES]
 
 export const PRODUCER_UPGRADES: readonly UpgradeDef[] = makeProducerUpgrades(PRODUCERS)
 

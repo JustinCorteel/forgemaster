@@ -30,15 +30,11 @@ export const FR_UPGRADES: Record<string, [name: string, description: string]> = 
   powerful_bellows: ['Soufflets puissants', 'Des poumons plus grands pour chaque fourneau de l’atelier.'],
   master_artisan: ['Maître artisan', 'Vos ouvriers apprennent enfin les vieux secrets du métier.'],
   runic_anvil: ['Runes de frappe', 'Gravées sur la table du marteau, elles font sonner chaque coup d’un pouvoir ancien.'],
-  ember_resonance: ['Résonance des braises', 'Vos coups résonnent dans chaque fourneau de l’atelier.'],
-  molten_resonance: ['Résonance en fusion', 'Toute la forge répond au rythme de votre marteau.'],
-  starforged_resonance: ['Résonance stellaire', 'Chaque coup porte le poids de mille ouvriers.'],
   guild_charter: ['Charte de la guilde', 'Les forgerons du royaume répondent désormais à votre forge.'],
   royal_warrant: ['Brevet royal', 'Par ordre de la couronne, votre fer passe en premier.'],
   dwarven_grip: ['Prise naine', 'Un manche gainé comme le font les gens de la montagne.'],
   imperial_contract: ['Contrat impérial', 'Toutes les armées de l’empire marchent sur votre fer.'],
   merchant_guild: ['Guilde marchande', 'Les caravanes portent votre fer aux quatre coins de la carte.'],
-  titan_resonance: ['Résonance du Titan', 'Votre marteau sonne comme une montagne qui se fend.'],
   dragon_pact: ['Pacte des dragons', 'Les dragons cessent de piller vos caravanes et se mettent à les garder.'],
   titans_oath: ['Serment des Titans', 'Les titans jurent de frapper pour vous jusqu’à ce que les montagnes s’usent.'],
   starmetal_hammer: ['Marteau de métal stellaire', 'Forgé dans la première étoile que vous ayez attrapée.'],
@@ -475,5 +471,19 @@ export const FR_PATCH_NOTES: Record<string, { title: string; changes: string[] }
       'Les vibrations marchent dans l’application.',
       'Aussi dans cette première version : la Maison de la guilde, douze reliques à trouver, un pouvoir pour chaque forme d’enclume, et des commandes de Commune à Légendaire.',
     ],
+  },
+}
+
+/** v0.9.1: the hammer's runes. */
+export const FR_RUNES: Record<string, { name: string; description: string }> = {
+  elan: { name: 'Rune d’Élan', description: 'Vos ouvriers partagent votre combo : la moitié de son bonus va à leur production.' },
+  finisher: {
+    name: 'Rune du Coup final',
+    description: 'Le coup qui atteint « Chauffé à blanc » vaut 12 coups, et le combo retombe à « Fer chaud ».',
+  },
+  hammering: { name: 'Rune de Martelage', description: 'Chaque coup forge aussi une seconde des matériaux de vos ouvriers.' },
+  temper: {
+    name: 'Rune de Trempe',
+    description: 'Chaque coup met une seconde de chaleur en réserve. En votre absence, vos ouvriers la dépensent à plein régime au lieu de moitié.',
   },
 }

@@ -124,13 +124,13 @@ describe('tool workshop', () => {
     expect(getToolEffects({ hammer: 99 }).clickMultiplier).toBe(hammerUpTo(TOOL_MAP.hammer.levels.length)) // capped at max level
   })
 
-  it('hammers multiply the base strike only; the anvil adds a share of production', () => {
-    const purchased = ['steel_hammer', 'ember_resonance']
+  it('hammers multiply the base strike only; the weight and the anvil add a share of production', () => {
+    const purchased = ['steel_hammer']
     const tools = { hammer: 1 }
     const power = 2 * hammerUpTo(1) // 1 × 2 (upgrade) × first hammer
     expect(getClickPower(purchased, tools)).toBe(power)
-    expect(getClickProductionShare(purchased, tools)).toBeCloseTo(0.01) // 1% resonance
-    expect(getClickProductionShare(purchased, tools, 1)).toBeCloseTo(0.02) // + 1% from a level-1 anvil
+    expect(getClickProductionShare(purchased, tools, 0, 2)).toBeCloseTo(0.01) // two levels of weight (v0.9.1)
+    expect(getClickProductionShare(purchased, tools, 1, 2)).toBeCloseTo(0.02) // + 1% from a level-1 anvil
     const gain = computeClickGain({
       clickPower: power,
       productionPerSecond: 1000,

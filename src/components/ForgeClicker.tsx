@@ -9,6 +9,8 @@ import { tComboTier, tEffectName, tEvent } from '../i18n/data'
 import { formatDuration, formatNumber, formatPercent, formatRate } from '../utils/format'
 import { CRYSTAL_SONG, getAnvilForm } from '../systems/anvil'
 import { getToolLevel } from '../systems/tools'
+import { getSocketCount } from '../systems/hammer'
+import { RUNE_MAP, type RuneId } from '../data/hammer'
 import { Anvil } from './Anvil'
 import { IMPACT_POINT } from './anvilGeometry'
 import { EmberField } from './EmberField'
@@ -399,6 +401,17 @@ export function ForgeClicker({ snapshot, engine }: Props) {
       pop(byTestId('ingots'), star ? 2.4 : 1.9)
       sound.jackpot(star)
     }
+    if (result.finisher) {
+      // v0.9.1 Rune of the Final Blow: White heat cashed in, the combo back to Hot iron.
+      addFloat(impact.x, impact.y - 95, L(`Final blow! +${formatRate(result.gain)}`, `Coup final ! +${formatRate(result.gain)}`), 'finisher')
+      spawnSparks(impact.x, impact.y, 40, 1)
+      flash(stageRef.current, 'rgba(255, 190, 90, 0.85)')
+      flash(stageRef.current?.parentElement?.querySelector('.combo__track'), 'rgba(255, 210, 120, 0.9)')
+      shake(stageRef.current, 6)
+      pop(byTestId('ingots'), 2)
+      sound.jackpot(false)
+      if (!result.jackpot) haptics.play('jackpot')
+    }
     if (result.ringing) {
       // Steel anvil (v0.7): the tenth strike of the rhythm rings true.
       addFloat(impact.x - 110, impact.y - 70, L(`Rings true! +${formatRate(result.gain)}`, `Sonne juste ! +${formatRate(result.gain)}`), 'ring')
@@ -448,6 +461,11 @@ export function ForgeClicker({ snapshot, engine }: Props) {
   const musicHeat = combo.floor > 0 && combo.draining && combo.count <= combo.floor ? 0 : heat
   useEffect(() => sound.setHeat(musicHeat), [musicHeat])
 
+  // v0.9.1: the hammer's open sockets, in the colour of the rune set in each.
+  const runeColors = snapshot.state.hammer.slots
+    .slice(0, getSocketCount(getToolLevel(snapshot.state.tools, 'hammer')))
+    .map((id) => (id ? (RUNE_MAP[id as RuneId]?.color ?? null) : null))
+
   return (
     <section className="panel forge" aria-label="Forge" style={{ '--heat': heat } as CSSProperties}>
       <BuffBar effects={snapshot.effects} now={snapshot.now} />
@@ -489,6 +507,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
             ingotRef={ingotRef}
             form={getAnvilForm(snapshot.state.anvil).id}
             hammer={getToolLevel(snapshot.state.tools, 'hammer')}
+            runes={runeColors}
             bonus={strikeBonus}
             trailRef={trailRef}
           />
@@ -559,7 +578,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
             />
           )}
         </p>
-        <ComboMeter combo={snapshot.combo} />
+        <ComboMeter combo={snapshot.combo} elan={snapshot.hammer.elan} />
         <GoalLine state={snapshot.state} />
       </div>
     </section>
@@ -568,12 +587,14 @@ export function ForgeClicker({ snapshot, engine }: Props) {
 
 const percent = (bonus: number) => `+${formatPercent(bonus)}`
 
-function ComboMeter({ combo }: { combo: ComboView }) {
+function ComboMeter({ combo, elan }: { combo: ComboView; elan: number }) {
   // The tiers as they pay now: the bellows add to every tier (v0.7.2).
   const tiers = combo.tiers
   const top = tiers[tiers.length - 1].threshold
+  // v0.9.1 Rune of Drive: the workers get their share of the combo too.
+  const workers = elan > 1.0001 ? L(`, workers ${percent(elan - 1)}`, `, ouvriers ${percent(elan - 1)}`) : ''
   const hint = combo.tierName
-    ? L(`${combo.tierName}: strikes ${percent(combo.multiplier - 1)}`, `${tComboTier(combo.tierName)} : coups ${percent(combo.multiplier - 1)}`)
+    ? L(`${combo.tierName}: strikes ${percent(combo.multiplier - 1)}`, `${tComboTier(combo.tierName)} : coups ${percent(combo.multiplier - 1)}`) + workers
     : L(
         `Keep striking: ${tiers[0].threshold} in a row gives ${percent(tiers[0].bonus)}`,
         `Continuez : ${tiers[0].threshold} coups d’affilée donnent ${percent(tiers[0].bonus)}`,

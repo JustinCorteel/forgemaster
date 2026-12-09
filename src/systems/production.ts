@@ -2,6 +2,7 @@ import { BALANCE } from '../data/balance'
 import { PRODUCERS } from '../data/producers'
 import type { GameState, ProducerDef } from '../types/game'
 import { getAnvilEffects } from './anvil'
+import { HAMMER } from '../data/hammer'
 import { SCROLL_MAP } from '../data/merchant'
 import { getGuildEffects } from './guild'
 import { getLegacyBoosts } from './legacy'
@@ -77,13 +78,18 @@ export function getClickPower(
   )
 }
 
-/** Share of production each strike adds: Resonance and worker upgrades + the anvil. */
+/**
+ * Share of production each strike adds: the hammer's weight (v0.9.1, it replaced the Resonance
+ * upgrades), worker upgrades and the anvil.
+ */
 export function getClickProductionShare(
   purchasedUpgrades: readonly string[],
   tools: Readonly<Record<string, number>> = {},
   anvilLevel = 0,
+  weight = 0,
 ): number {
   return (
+    Math.max(0, weight) * HAMMER.weight.perLevel +
     aggregateEffects(purchasedUpgrades).clickProductionShare +
     getToolEffects(tools).clickProductionShare +
     getAnvilEffects(anvilLevel).share
@@ -123,7 +129,7 @@ export function isProducerAvailable(def: ProducerDef, state: Pick<GameState, 'le
 export interface ClickGainInput {
   clickPower: number
   productionPerSecond: number
-  /** Fraction of production per second added to each strike (resonance upgrades). */
+  /** Fraction of production per second added to each strike (the hammer's weight, worker upgrades, the anvil). */
   productionShare: number
   comboMultiplier: number
   /** Event multipliers (Hammer of Destiny). */

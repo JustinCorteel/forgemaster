@@ -1,4 +1,5 @@
 import type { AnvilFormDef } from '../data/anvil'
+import type { RuneDef } from '../data/hammer'
 import { EVENT_LIST } from '../data/events'
 import { SCROLLS } from '../data/merchant'
 import type { LegendDef } from '../data/legends'
@@ -34,6 +35,7 @@ import {
   FR_SCROLLS,
   FR_TOOLS,
   FR_UPGRADES,
+  FR_RUNES,
 } from './fr'
 import { frTypo, getLang, loc } from '.'
 
@@ -170,4 +172,11 @@ const EFFECT_NAMES_FR: Record<string, string> = Object.fromEntries([
 
 export function tEffectName(english: string): string {
   return fr() ? (EFFECT_NAMES_FR[english] ?? english) : english
+}
+
+/** v0.9.1: a rune of the hammer, in the language in use. */
+export function tRune(def: RuneDef): RuneDef {
+  const t = FR_RUNES[def.id]
+  if (!fr() || !t) return def
+  return { ...def, name: frTypo(t.name), description: frTypo(t.description) }
 }

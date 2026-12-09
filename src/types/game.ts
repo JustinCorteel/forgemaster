@@ -341,6 +341,8 @@ export interface GameState {
   merchant: MerchantState;
   /** The first hour (v0.9): sections shown, tutorial bubbles seen, the current goal. Kept across generations. */
   guide: GuideState;
+  /** The hammer's weight and runes (v0.9.1). Its head is `tools.hammer`. Starts over with an heir. */
+  hammer: HammerState;
 
   /** Derived: base click power × click upgrades. Recomputed after purchases and on load. */
   clickPower: number;
@@ -355,8 +357,20 @@ export interface GameState {
 // Runtime-only state (not saved)
 // ---------------------------------------------------------------------------
 
-/** Parts of the game that appear as the forge grows (v0.9). */
-export type Section = 'upgrades' | 'stock' | 'armory' | 'tools' | 'anvil' | 'relics';
+/** Parts of the game that appear as the forge grows (v0.9; the hammer in v0.9.1). */
+export type Section = 'upgrades' | 'stock' | 'armory' | 'hammer' | 'tools' | 'anvil' | 'relics';
+
+/** v0.9.1: the hammer's weight and runes. */
+export interface HammerState {
+  /** Levels of weight bought. */
+  weight: number;
+  /** Runes bought (by id, see data/hammer.ts). */
+  runes: string[];
+  /** What sits in each of the three sockets (null = empty). */
+  slots: (string | null)[];
+  /** Rune of Temper: seconds of full-rate time away stored by striking. */
+  temper: number;
+}
 
 export interface GuideState {
   /** Sections already shown: they stay, even when an heir starts over. */
@@ -484,6 +498,8 @@ export interface OfflineReport {
   materials?: Record<string, number>;
   /** The offline limit that applied, in seconds (it grows with the Night Watchman). */
   limitSeconds?: number;
+  /** v0.9.1 Rune of Temper: seconds of it paid at full rate (included in `gain`). */
+  temperedSeconds?: number;
 }
 
 export interface ClickResult {
@@ -501,6 +517,8 @@ export interface ClickResult {
   song: boolean;
   /** A relic found on this strike (a Starfall can bring one). */
   relic: string | null;
+  /** v0.9.1 Rune of the Final Blow: this strike cashed the combo in. */
+  finisher?: boolean;
 }
 
 // ---------------------------------------------------------------------------

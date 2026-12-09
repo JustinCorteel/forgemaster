@@ -47,7 +47,9 @@ export function ProductionDialog({ snapshot, onClose }: { snapshot: GameSnapshot
   useLang()
   const b = getBreakdown(snapshot.state)
   const effective = snapshot.effectiveProduction
-  const events = b.perSecond > 0 ? effective / b.perSecond : 1
+  // v0.9.1: the Rune of Drive's share of the combo, apart from the events.
+  const elan = snapshot.hammer.elan
+  const events = b.perSecond > 0 ? effective / (b.perSecond * elan) : 1
   const strike = b.strike
   const strikeNow = snapshot.strikeValue
   const strikerCount = snapshot.state.producers.striker ?? 0
@@ -100,6 +102,12 @@ export function ProductionDialog({ snapshot, onClose }: { snapshot: GameSnapshot
                 <li className="sheet__note">{L('Every worker above already counts these:', 'Chaque ouvrier ci-dessus compte déjà :')}</li>
               )}
               <Factors factors={b.production} snapshot={snapshot} />
+              {elan > 1.0001 && (
+                <li className="sheet__row sheet__row--factor sheet__row--event" data-testid="factor-elan">
+                  <span className="sheet__name">{L('Rune of Drive: your combo, right now', 'Rune d’Élan : votre combo, en ce moment')}</span>
+                  <span className="sheet__value">{formatTimes(elan)}</span>
+                </li>
+              )}
               {events > 1.0001 && (
                 <li className="sheet__row sheet__row--factor sheet__row--event">
                   <span className="sheet__name">{L('Events right now', 'Événements en cours')}</span>
@@ -138,10 +146,20 @@ export function ProductionDialog({ snapshot, onClose }: { snapshot: GameSnapshot
             {strike.share > 0 && (
               <li className="sheet__row" data-testid="sheet-resonance">
                 <span className="sheet__name">
-                  {L(
-                    `Resonance: ${formatPercent(strike.share, 1)} of the production per second`,
-                    `Résonance : ${formatPercent(strike.share, 1)} de la production par seconde`,
-                  )}
+                  {strike.weightShare > 0 && strike.weightShare >= strike.share - 1e-9
+                    ? L(
+                        `The hammer's weight: ${formatPercent(strike.share, 1)} of the production per second`,
+                        `Le poids du marteau : ${formatPercent(strike.share, 1)} de la production par seconde`,
+                      )
+                    : strike.weightShare > 0
+                      ? L(
+                          `The hammer's weight and more: ${formatPercent(strike.share, 1)} of the production per second`,
+                          `Le poids du marteau et plus : ${formatPercent(strike.share, 1)} de la production par seconde`,
+                        )
+                      : L(
+                          `Resonance: ${formatPercent(strike.share, 1)} of the production per second`,
+                          `Résonance : ${formatPercent(strike.share, 1)} de la production par seconde`,
+                        )}
                 </span>
                 <span className="sheet__value">+{formatRate(strike.fromProduction)}</span>
               </li>

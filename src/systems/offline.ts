@@ -40,6 +40,7 @@ export function mergeOfflineReports(a: OfflineReport, b: OfflineReport): Offline
     efficiency: b.efficiency,
     gain: a.gain + b.gain,
     ...(b.limitSeconds !== undefined || a.limitSeconds !== undefined ? { limitSeconds: b.limitSeconds ?? a.limitSeconds } : {}),
+    ...(a.temperedSeconds || b.temperedSeconds ? { temperedSeconds: (a.temperedSeconds ?? 0) + (b.temperedSeconds ?? 0) } : {}),
   }
   const materials: Record<string, number> = { ...a.materials }
   for (const [id, amount] of Object.entries(b.materials ?? {})) materials[id] = (materials[id] ?? 0) + amount

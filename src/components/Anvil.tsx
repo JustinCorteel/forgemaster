@@ -13,10 +13,12 @@ interface AnvilProps {
   trailRef?: Ref<SVGPathElement>
   /** v0.8.3: level of the Hammer tool (0–6): the hammer gets bands, temper colours, a master's polish… */
   hammer?: number
+  /** v0.9.1: the hammer's open sockets: a rune's colour, or null when empty. */
+  runes?: (string | null)[]
 }
 
 /** The central illustration: stump, anvil, glowing bar and the hammer. */
-export function Anvil({ hammerRef, anvilRef, ingotRef, form = 'iron', bonus = null, trailRef, hammer = 0 }: AnvilProps) {
+export function Anvil({ hammerRef, anvilRef, ingotRef, form = 'iron', bonus = null, trailRef, hammer = 0, runes }: AnvilProps) {
   return (
     <svg
       className="anvil-art"
@@ -125,7 +127,7 @@ export function Anvil({ hammerRef, anvilRef, ingotRef, form = 'iron', bonus = nu
           <path className="hammer-flame" d="M222 24 C221 4 228 -6 233 -34 C237 -10 244 2 243 24 Z" />
           <path className="hammer-flame" d="M237 24 C238 10 243 2 247 -12 C250 0 254 10 254 24 Z" />
         </g>
-        <HammerArt p="av-" level={hammer} />
+        <HammerArt p="av-" level={hammer} runes={runes} />
         {/* …and runes burning on it, with its edges lit */}
         <g className="anvil-hammer__epic anvil-hammer__runes" fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d="M212 88 L252 88 L252 46 L246 22 L218 22 L212 46 Z" strokeWidth="2.5" />

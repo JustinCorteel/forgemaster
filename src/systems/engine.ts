@@ -48,6 +48,8 @@ import { canAfford, getPurchaseQuote } from './economy'
 import { addEffect, getTemporaryMultiplier, pruneEffects } from './effects'
 import { computeBlessedReward, createSpawn, scheduleNextEvent, type RandomFn } from './events'
 import { getReachedMilestones } from './milestones'
+import { HAMMER, RUNE_MAP, type RuneId } from '../data/hammer'
+import { getRuneBlocker, getWeightCost, hasRune, withRuneEquipped, withRuneRemoved } from './hammer'
 import { CLOUD_OFF, CLOUD_TIMEOUT_MS, CloudSync, withTimeout, type CloudStatus, type RemoteSaveStore } from './cloudSave'
 import { computeOfflineGain, mergeOfflineReports, offlineCapLeft } from './offline'
 import { computeClickGain, getClickProductionShare, isProducerAvailable, withDerivedValues } from './production'
@@ -142,6 +144,14 @@ export type ImportPreview = { ok: true; state: GameState } | { ok: false; error:
 export interface GameSnapshot {
   now: number
   state: GameState
+  /** v0.9.1: the hammer's runes at work right now. */
+  hammer: {
+    /** Rune of Drive: the workers' share of your combo (1 = nothing now). */
+    elan: number
+    /** Rune of Temper: seconds of full-rate time away stored, and the most it can hold. */
+    temper: number
+    temperMax: number
+  }
   buyMode: BuyMode
   combo: ComboView
   effects: ActiveEffect[]
@@ -396,15 +406,29 @@ export class GameEngine {
   }
 
   private getShare(): number {
-    return getClickProductionShare(this.state.purchasedUpgrades, this.state.tools, this.state.anvil)
+    return getClickProductionShare(this.state.purchasedUpgrades, this.state.tools, this.state.anvil, this.state.hammer.weight)
+  }
+
+  /** Rune of Drive (v0.9.1): while the combo is lit, the workers get its bonus too. */
+  private getElan(now: number): number {
+    if (!hasRune(this.state, 'elan')) return 1
+    const combo = getComboMultiplier(getComboCount(this.combo, now, this.comboMods), this.comboMods)
+    return 1 + (combo - 1) * HAMMER.elanShare
   }
 
   private registerAway(seconds: number): void {
     // Back-to-back absences (the reward modal is still open) share one cap.
     const limit = this.legacyFx.offlineSeconds
-    const offline = {
+    const offline: OfflineReport = {
       ...computeOfflineGain(this.state.productionPerSecond, seconds, offlineCapLeft(this.pendingOffline, limit)),
       limitSeconds: limit,
+    }
+    // Rune of Temper (v0.9.1): the heat stored by striking is spent first, at full rate.
+    if (hasRune(this.state, 'temper') && this.state.hammer.temper > 0 && offline.secondsCounted > 0) {
+      const tempered = Math.min(this.state.hammer.temper, offline.secondsCounted)
+      offline.gain += offline.productionPerSecond * tempered * (1 - offline.efficiency)
+      offline.temperedSeconds = tempered
+      this.state.hammer = { ...this.state.hammer, temper: this.state.hammer.temper - tempered }
     }
     // Materials made while away go straight into the stock (same rules: 50%, same cap).
     const madeAway = addMaterials({}, this.materialRates, offline.secondsCounted, offline.efficiency)
@@ -556,6 +580,17 @@ export class GameEngine {
       criticalMultiplier: isCritical ? this.anvilFx.critMultiplier : 1,
     })
     if (ringing) gain *= this.anvilFx.rhythmMultiplier
+    // Rune of the Final Blow (v0.9.1): the strike that reaches White heat cashes the combo in.
+    // Not while the merchant's Steady Rhythm holds the combo full (every strike would be one).
+    const top = BALANCE.combo.tiers[BALANCE.combo.tiers.length - 1].threshold
+    const finisher =
+      hasRune(this.state, 'finisher') &&
+      this.combo.count >= top &&
+      !this.effects.some((e) => e.kind === 'comboLock' && e.endsAt > now)
+    if (finisher) {
+      gain *= HAMMER.finisherStrikes
+      this.combo = { count: BALANCE.combo.tiers[0].threshold, lastClickAt: now }
+    }
     // Crystal anvil (v0.7.4): every strike fills the crystal; full, it sings and the workers
     // produce ×songMultiplier for songSeconds. It does not fill while it sings.
     let song = false
@@ -600,6 +635,15 @@ export class GameEngine {
     this.addIngots(gain, false)
     this.feedArmory(getStrikeReputation(this.state.productionPerSecond))
     this.state.totalClicks += 1
+    // Rune of Hammering: every strike forges a little of the workers' materials too.
+    if (hasRune(this.state, 'hammering')) {
+      this.state.materials = addMaterials(this.state.materials, this.materialRates, HAMMER.hammeringSeconds)
+    }
+    // Rune of Temper: every strike stores heat for the next absence, up to the offline limit.
+    if (hasRune(this.state, 'temper')) {
+      const temper = Math.min(this.legacyFx.offlineSeconds, this.state.hammer.temper + HAMMER.temperPerStrike)
+      if (temper !== this.state.hammer.temper) this.state.hammer = { ...this.state.hammer, temper }
+    }
     // Coin Mold: now and then a strike drops Gold Coins (only your own strikes, not the anvil's).
     let coins = 0
     if (this.toolFx.coinChance > 0 && this.random() < this.toolFx.coinChance) {
@@ -609,7 +653,7 @@ export class GameEngine {
     }
     this.checkProgression(now)
     this.emit(now)
-    return { gain, isCritical, comboCount: this.combo.count, comboMultiplier, coins, jackpot, ringing, song, relic }
+    return { gain, isCritical, comboCount: this.combo.count, comboMultiplier, coins, jackpot, ringing, song, relic, finisher }
   }
 
   buyProducer = (id: string, mode: BuyMode = this.buyMode): boolean => {
@@ -639,6 +683,59 @@ export class GameEngine {
     this.state.purchasedUpgrades = [...this.state.purchasedUpgrades, def.id]
     this.recalculate()
     this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** v0.9.1: one more level of weight on the hammer, for ingots. */
+  buyWeight = (): boolean => {
+    const now = this.now()
+    this.advance(now)
+    const cost = getWeightCost(this.state.hammer.weight + 1)
+    if (!canAfford(this.state.ingots, cost)) return false
+    this.state.ingots = Math.max(0, this.state.ingots - cost)
+    this.state.hammer = { ...this.state.hammer, weight: this.state.hammer.weight + 1 }
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** v0.9.1: a rune, bought once with its material, set in the first free socket if there is one. */
+  buyRune = (id: string): boolean => {
+    const def = RUNE_MAP[id as RuneId]
+    if (!def) return false
+    const now = this.now()
+    this.advance(now)
+    if (getRuneBlocker(this.state, def) !== null) return false
+    this.state.materials = { ...this.state.materials, [def.material]: (this.state.materials[def.material] ?? 0) - def.amount }
+    this.state.hammer = { ...this.state.hammer, runes: [...this.state.hammer.runes, def.id] }
+    this.state.hammer = withRuneEquipped(this.state, def.id) ?? this.state.hammer
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** Sets a rune you own in the first free socket. */
+  equipRune = (id: string): boolean => {
+    const hammer = withRuneEquipped(this.state, id as RuneId)
+    if (!hammer) return false
+    const now = this.now()
+    this.advance(now)
+    this.state.hammer = hammer
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** Takes a rune out of its socket (it stays yours, to set again for free). */
+  removeRune = (id: string): boolean => {
+    const hammer = withRuneRemoved(this.state.hammer, id as RuneId)
+    if (!hammer) return false
+    const now = this.now()
+    this.advance(now)
+    this.state.hammer = hammer
     this.save(now)
     this.emit(now)
     return true
@@ -1383,7 +1480,7 @@ export class GameEngine {
   }
 
   private getEffectiveProduction(now: number): number {
-    return this.state.productionPerSecond * getTemporaryMultiplier(this.effects, 'productionFrenzy', now)
+    return this.state.productionPerSecond * getTemporaryMultiplier(this.effects, 'productionFrenzy', now) * this.getElan(now)
   }
 
   private getStrikeValue(now: number): number {
@@ -1435,6 +1532,12 @@ export class GameEngine {
         records: { ...this.state.records },
         merchant: { ...this.state.merchant },
         guide: { ...this.state.guide },
+        hammer: { ...this.state.hammer, runes: [...this.state.hammer.runes], slots: [...this.state.hammer.slots] },
+      },
+      hammer: {
+        elan: this.getElan(now),
+        temper: this.state.hammer.temper,
+        temperMax: this.legacyFx.offlineSeconds,
       },
       buyMode: this.buyMode,
       combo: getComboView(this.combo, now, this.comboMods),

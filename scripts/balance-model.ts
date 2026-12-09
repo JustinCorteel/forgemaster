@@ -32,18 +32,23 @@ import { GUILD_UPGRADES } from '../src/data/guild'
 import { RELIC_DROPS, relicChance } from '../src/data/relics'
 import { getGuildCost, getGuildEffects } from '../src/systems/guild'
 import { getRelicBoosts, rollRelic } from '../src/systems/relics'
+import { HAMMER, RUNE_MAP, type RuneId } from '../src/data/hammer'
+import { getSocketCount, getWeightCost } from '../src/systems/hammer'
 
 export interface Profile {
   name: string
   clicksPerSecond: number
   /** Combo tier bonus held while clicking (0.5 = White heat). */
   comboBonus: number
+  /** v0.9.1: runes this player sets in the hammer, first choice first. */
+  runes?: RuneId[]
 }
 
 export const PROFILES: Profile[] = [
-  { name: 'active (4 clicks/s, combo)', clicksPerSecond: 4, comboBonus: 0.5 },
-  { name: 'casual (1 click/s)', clicksPerSecond: 1, comboBonus: 0 },
-  { name: 'idle (1 click every 10 s)', clicksPerSecond: 0.1, comboBonus: 0 },
+  // The Rune of Temper pays for time away, which the bot never takes: it is left out here.
+  { name: 'active (4 clicks/s, combo)', clicksPerSecond: 4, comboBonus: 0.5, runes: ['elan', 'finisher', 'hammering'] },
+  { name: 'casual (1 click/s)', clicksPerSecond: 1, comboBonus: 0, runes: ['hammering'] },
+  { name: 'idle (1 click every 10 s)', clicksPerSecond: 0.1, comboBonus: 0, runes: [] },
 ]
 
 export interface Economy {
@@ -185,6 +190,10 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
   const tools: Record<string, number> = {}
   const fx: Fx = { click: 1, production: 1, share: 0, producer: {}, material: {} }
   let anvilLevel = 0
+  // v0.9.1: the hammer's weight and the runes set in it.
+  let weight = 0
+  const runes = new Set<RuneId>()
+  const rune = (id: RuneId) => runes.has(id)
   // v0.6: the merchant's lasting gifts, and his visits.
   let blessings = 0
   let anvilDiscount = 0
@@ -261,11 +270,19 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
       mode === 'all' ? strikers * fx.click * toolFx.clickMultiplier : mode === 'upgrades' ? strikers * fx.click : strikers
     // v0.7 adamantite: a player striking about once a second keeps the combo at its first tier.
     const floorCombo = anvilFx.comboFloor && profile.clicksPerSecond >= 1 ? 1 + BALANCE.combo.tiers[0].bonus + toolFx.combo.bonus : 1
-    const combo = profile.comboBonus > 0 ? 1 + profile.comboBonus + toolFx.combo.bonus : floorCombo
+    const topCombo = profile.comboBonus > 0 ? 1 + profile.comboBonus + toolFx.combo.bonus : floorCombo
+    // v0.9.1 Final Blow: the combo cycles from Hot iron up to White heat, 25 strikes, the last one
+    // worth HAMMER.finisherStrikes strikes; meanwhile it sits at Hot iron's bonus.
+    const firstTier = 1 + BALANCE.combo.tiers[0].bonus + toolFx.combo.bonus
+    const cycle = BALANCE.combo.tiers[1].threshold - BALANCE.combo.tiers[0].threshold
+    const finishing = rune('finisher') && profile.comboBonus > 0
+    const combo = finishing ? ((cycle - 1) * firstTier + HAMMER.finisherStrikes * topCombo) / cycle : topCombo
+    // v0.9.1 Drive: the workers get the combo's bonus (Hot iron's, when the Final Blow keeps it there).
+    const elan = rune('elan') && profile.comboBonus > 0 ? 1 + ((finishing ? firstTier : topCombo) - 1) * HAMMER.elanShare : 1
     const base =
       BALANCE.baseClickPower * fx.click * toolFx.clickMultiplier * anvilFx.strikeMultiplier * L.strike * guildFx.strike * R.strike +
       strikerPart +
-      (fx.share + toolFx.clickProductionShare + anvilFx.share) * pps
+      (fx.share + toolFx.clickProductionShare + anvilFx.share + weight * HAMMER.weight.perLevel) * pps
     const critical = 1 + anvilFx.critChance * (anvilFx.critMultiplier - 1)
     // v0.7 steel: in a steady rhythm (a strike at least every couple of seconds) every Nth strike rings.
     const rhythm =
@@ -289,7 +306,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
       (sp.chance * (Math.max(strike * sp.strikes, pps * sp.seconds) - strike) +
         sf.chance * (Math.max(strike * sf.strikes, pps * sf.seconds) - strike))
     const clicking = (strike + jackpots) * profile.clicksPerSecond + auto
-    const income = pps * song + clicking
+    const income = pps * song * elan + clicking
     return {
       pps,
       clicking,
@@ -394,7 +411,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     // Workers and upgrades: buy as long as the best option is affordable.
     for (;;) {
       const now = evaluate().income
-      let best: { kind: 'producer' | 'upgrade' | 'anvil'; index: number; cost: number; score: number; push?: boolean } | null = null
+      let best: { kind: 'producer' | 'upgrade' | 'anvil' | 'weight'; index: number; cost: number; score: number; push?: boolean } | null = null
       producers.forEach((p, index) => {
         const n = owned[p.id] ?? 0
         const cost = getUnitPrice(baseCostOf(p), n)
@@ -459,7 +476,19 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
           if (!current || score < current.score) best = { kind: 'anvil', index: 0, cost: iron, score }
         }
       }
-      const pick = best as { kind: 'producer' | 'upgrade' | 'anvil'; index: number; cost: number; score: number; push?: boolean } | null
+      // v0.9.1: the hammer's weight, once the hammer is open (the first Gold Coin, as the tools).
+      if (coinsEarned > 0 || Object.values(tools).some((l) => l > 0)) {
+        const cost = getWeightCost(weight + 1)
+        weight += 1
+        const gain = evaluate().income - now
+        weight -= 1
+        if (gain > 0) {
+          const score = Math.max(0, cost - ingots) / now + cost / gain
+          const current = best as { score: number } | null
+          if (!current || score < current.score) best = { kind: 'weight', index: 0, cost, score }
+        }
+      }
+      const pick = best as { kind: 'producer' | 'upgrade' | 'anvil' | 'weight'; index: number; cost: number; score: number; push?: boolean } | null
       if (process.env.SIM_DEBUG && t % 1800 === 0 && t > 0) {
         const name = !pick ? 'none' : pick.kind === 'producer' ? producers[pick.index].id : pick.kind === 'upgrade' ? upgrades[pick.index].id : 'anvil'
         console.log(`DEBUG ${fmtTime(t)} best=${name} cost=${pick?.cost.toExponential(2)} ingots=${ingots.toExponential(2)} income=${now.toExponential(2)} orders=${armory.orders.length} coins=${coins} anvil=${anvilLevel} spent ${JSON.stringify(Object.fromEntries(Object.entries(spent).map(([k, v]) => [k, v.toExponential(1)])))}`)
@@ -474,7 +503,10 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
         longestPurchaseWaitEnd = t
       }
       lastPurchaseAt = t
-      if (pick.kind === 'anvil' && nextAnvil) {
+      if (pick.kind === 'weight') {
+        weight += 1
+        log(`hammer weight ${weight}`)
+      } else if (pick.kind === 'anvil' && nextAnvil) {
         if (nextAnvil.material) materials[nextAnvil.material] -= nextAnvil.materialAmount
         coins -= nextAnvil.coins
         anvilDiscount = 0
@@ -581,6 +613,15 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
       toolFx = getToolEffects(tools)
       if (toolsMaxedAt === null && TOOLS.every((d) => getToolLevel(tools, d.id) >= d.levels.length)) toolsMaxedAt = t
     }
+    // v0.9.1 runes: the profile's choices, bought with their material as soon as a socket is free.
+    for (const id of profile.runes ?? []) {
+      if (runes.has(id) || runes.size >= getSocketCount(getToolLevel(tools, 'hammer'))) continue
+      const def = RUNE_MAP[id]
+      if (!isMaterialDiscovered(def.material, total) || (materials[def.material] ?? 0) < def.amount) continue
+      materials[def.material] -= def.amount
+      runes.add(id)
+      log(`rune: ${def.name}`)
+    }
     // v0.7 Guild Hall: once the workshop is complete, the cheapest next level, again and again.
     if (toolsMaxedAt !== null) {
       if (guildOpenedAt === null) guildOpenedAt = t
@@ -600,7 +641,8 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     const income = evaluate().income
     ingots += income
     total += income
-    materials = addMaterials(materials, rates, 1)
+    // v0.9.1 Hammering: every strike also forges HAMMER.hammeringSeconds of materials.
+    materials = addMaterials(materials, rates, 1 + (rune('hammering') ? HAMMER.hammeringSeconds * profile.clicksPerSecond : 0))
     const strikeBonus = profile.clicksPerSecond * getStrikeReputation(pps)
     armory = gainReputation(armory, pps + strikeBonus, total, pps, t * 1000, random, rates, armoryBonus())
     // Coin Mold: expected Gold Coins from this second's strikes.
@@ -746,7 +788,9 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     ordersDelivered: armory.delivered,
     coinsEarned,
     toolsMaxedAt,
-    toolLevels: TOOLS.map((d) => `${d.name} ${getToolLevel(tools, d.id)}/${d.levels.length}`).join(', '),
+    toolLevels:
+      TOOLS.map((d) => `${d.name} ${getToolLevel(tools, d.id)}/${d.levels.length}`).join(', ') +
+      `; hammer weight ${weight}, runes ${[...runes].join(', ') || 'none'}`,
     clickShareAtEnd: end.income > 0 ? end.clicking / end.income : 0,
     firstBought,
     ownedAtEnd: { ...owned },

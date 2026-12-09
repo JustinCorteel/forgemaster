@@ -21,7 +21,7 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
   return (
     <div className="side-panel__content side-panel__body" id="tab-tools" role="tabpanel" aria-labelledby="tab-button-tools">
       <p className="side-panel__intro">
-        {L('Better tools make every strike count. You have ', 'De meilleurs outils rendent chaque coup plus fort. Vous avez ')}
+        {L('Better tools for the forge and the armory. You have ', 'De meilleurs outils pour la forge et l’armurerie. Vous avez ')}
         <strong className="coin-amount">
           <Icon id="goldCoin" size={18} /> {L(`${formatNumber(state.goldCoins)} Gold Coins`, `${formatNumber(state.goldCoins)} ${plural(state.goldCoins, 'pièce', 'pièces')} d’or`)}
         </strong>
@@ -31,7 +31,8 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
         <MintBox snapshot={snapshot} engine={engine} />
       )}
       <ul className="tool-list">
-        {TOOLS.map((entry) => {
+        {/* v0.9.1: the hammer has its own place, in Upgrades. */}
+        {TOOLS.filter((entry) => entry.id !== 'hammer').map((entry) => {
           const def = tTool(entry)
           const level = getToolLevel(state.tools, def.id)
           const next = getNextToolLevel(def, level)

@@ -11,14 +11,14 @@ import type { GameState, GuideState, Section } from '../types/game'
 // loop. What the tutorial bubbles say lives with the interface (components/Coach.tsx); which ones
 // were seen is kept here, in the save.
 
-export const SECTIONS: readonly Section[] = ['upgrades', 'stock', 'armory', 'tools', 'anvil', 'relics']
+export const SECTIONS: readonly Section[] = ['upgrades', 'stock', 'armory', 'hammer', 'tools', 'anvil', 'relics']
 
 const CHEAPEST_UPGRADE = Math.min(...GLOBAL_UPGRADES.map((u) => u.cost))
 
 type Progress = Pick<
   GameState,
   'totalProduced' | 'purchasedUpgrades' | 'totalGoldCoins' | 'tools' | 'anvil' | 'legacy' | 'producers' | 'totalClicks' | 'productionPerSecond' | 'armory'
->
+> & { hammer?: Pick<GameState['hammer'], 'weight'> }
 
 /** When each section is worth showing. */
 const REACHED: Record<Section, (s: Progress) => boolean> = {
@@ -27,6 +27,8 @@ const REACHED: Record<Section, (s: Progress) => boolean> = {
   // Copper, the first material workers make.
   stock: (s) => s.totalProduced + 1e-9 >= MILESTONES[1].threshold,
   armory: (s) => s.totalProduced + 1e-9 >= BALANCE.armory.unlockAt,
+  // v0.9.1: the hammer's head costs Gold Coins; it comes with the tools (or with weight, from an old save).
+  hammer: (s) => s.totalGoldCoins > 0 || hasTool(s) || (s.hammer?.weight ?? 0) > 0,
   // The first Gold Coin: something to spend it on.
   tools: (s) => s.totalGoldCoins > 0 || hasTool(s),
   // The first tool bought: the anvil makes the whole forge stronger next.

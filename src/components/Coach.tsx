@@ -76,6 +76,13 @@ const TIPS: readonly TipDef[] = [
   section('upgrades', ['[data-testid="improve-forge"]', '[data-testid="nav-improve"]'], '.upgrades', (s) => s.state.purchasedUpgrades.length > 0),
   section('stock', ['[data-testid="nav-stock"]'], '.resources'),
   section('armory', ['[data-testid="tab-armory"]', '[data-testid="nav-armory"]'], '#tab-armory', (s) => s.state.armory.delivered > 0),
+  // v0.9.1: the hammer, in Upgrades (a tab of the panel on wide screens, of the section on a phone).
+  section(
+    'hammer',
+    ['[data-testid="upgrades-part-hammer"]', '[data-testid="improve-hammer"]', '[data-testid="nav-improve"]'],
+    '#hammer-panel',
+    (s) => (s.state.tools.hammer ?? 0) > 0 || s.state.hammer.weight > 0,
+  ),
   section('tools', ['[data-testid="tab-tools"]', '[data-testid="improve-tools"]', '[data-testid="nav-improve"]'], '#tab-tools', (s) =>
     Object.values(s.state.tools).some((level) => level > 0),
   ),

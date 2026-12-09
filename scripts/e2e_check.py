@@ -481,7 +481,8 @@ with sync_playwright() as p:
     pv.wait_for_timeout(250)
     rep_after = int(pv.locator("[data-testid=reputation]").inner_text().rstrip("%"))
     check("striking brings the next customer closer", rep_after > rep_before, f"{rep_before}% -> {rep_after}%")
-    pv.locator("[data-testid=tab-tools]").click()
+    # v0.9.1: the hammer has its own place, in Upgrades (the panel's Hammer tab on a wide screen).
+    pv.locator("[data-testid=upgrades-part-hammer]").click()
     pv.wait_for_timeout(150)
     before_power = pv.locator("[data-testid=click-power]").inner_text()
     check("first order pays for the first hammer", not pv.locator("[data-testid=upgrade-tool-hammer]").is_disabled())
@@ -490,7 +491,11 @@ with sync_playwright() as p:
     check("buying a hammer raises click power", pv.locator("[data-testid=tool-level-hammer]").inner_text().startswith("1/")
           and pv.locator("[data-testid=click-power]").inner_text() != before_power,
           before_power + " -> " + pv.locator("[data-testid=click-power]").inner_text())
+    pv.locator("[data-testid=upgrades-part-forge]").click()
+    pv.locator("[data-testid=tab-tools]").click()
+    pv.wait_for_timeout(150)
     check("unaffordable tool is disabled", pv.locator("[data-testid=upgrade-tool-tongs]").is_disabled())
+    check("the hammer is no longer in the Tools tab", pv.locator("#tab-tools [data-testid=upgrade-tool-hammer]").count() == 0)
     check("the Anvil is no longer a tool", pv.locator("[data-testid=upgrade-tool-anvil]").count() == 0)
     saved_v2 = pv.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
     check("saved in the current format (8)", saved_v2.get("version") == 8 and saved_v2.get("armory", {}).get("delivered") == 1)
@@ -678,7 +683,7 @@ with sync_playwright() as p:
     pw.wait_for_timeout(800)
     pw.locator("[data-testid=tab-tools]").click()
     pw.wait_for_timeout(200)
-    check("the workshop has six tools", pw.locator("[data-testid^=tool-level-]").count() == 6)
+    check("the workshop has five tools (the hammer is in Upgrades)", pw.locator("#tab-tools [data-testid^=tool-level-]").count() == 5)
     for tool in ("shop_sign", "display_rack", "coin_mold"):
         pw.locator(f"[data-testid=upgrade-tool-{tool}]").click()
         pw.wait_for_timeout(120)
@@ -808,9 +813,13 @@ with sync_playwright() as p:
     check("Anvil powers: rhythm pips and the crystal are shown", pgv.locator("[data-testid=rhythm]").count() == 1
           and pgv.locator("[data-testid=crystal-charge]").count() == 1 and pgv.locator("[data-testid=crystal-gauge]").count() == 1)
     # v0.8.3: the anvil is drawn in its form, the hammer as the Hammer tool's level, in the forge and the tabs.
-    check("Anvil art: the hammer shows the Hammer tool's level, in the forge and in Tools",
+    # (v0.9.1: the hammer's card is in Upgrades > Hammer.)
+    pgv.locator("[data-testid=upgrades-part-hammer]").click()
+    pgv.wait_for_timeout(150)
+    check("Anvil art: the hammer shows the Hammer tool's level, in the forge and in Upgrades",
           pgv.locator(".anvil-art").get_attribute("data-hammer") == "6"
-          and pgv.locator("[data-testid=tool-hammer] .hammer-mini").get_attribute("data-hammer") == "dragonbone")
+          and pgv.locator("[data-testid=hammer-head] .hammer-mini").get_attribute("data-hammer") == "dragonbone")
+    pgv.locator("[data-testid=upgrades-part-forge]").click()
     check("Anvil art: the Crystal-Veined form has glowing veins", pgv.locator(".anvil-art .anvil-glow--veins").count() == 1)
     pgv.locator("[data-testid=tab-anvil]").click()
     pgv.wait_for_timeout(200)
@@ -1270,7 +1279,7 @@ with sync_playwright() as p:
     pl.locator("[data-testid=tab-tools]").click()
     pl.wait_for_timeout(200)
     tools_text = pl.locator("#tab-tools").inner_text()
-    check("language: the Tools tab and its tools in French", "pièces d’or" in tools_text and "Chaque coup frappe plus fort" in tools_text,
+    check("language: the Tools tab and its tools in French", "pièces d’or" in tools_text and "Des combos plus longs" in tools_text,
           tools_text[:120])
     pl.screenshot(path=OUT + "/language_fr.png")
     pl.reload()
@@ -1282,6 +1291,79 @@ with sync_playwright() as p:
     check("language: and back to English", pl.locator("[data-testid=tab-workers]").inner_text().strip() == "Workers")
     check("language: no errors", not l_errors, "; ".join(l_errors)[:200])
     cl.close()
+
+    # --- v0.9.1: the hammer, in Upgrades: head, weight, runes
+    hm = dict(saved_v2)
+    hm.update({"producers": {"apprentice": 40, "blacksmith": 20, "improved_furnace": 20, "industrial_workshop": 5},
+               "purchasedUpgrades": [], "ingots": 1_500_000, "totalProduced": 2_000_000, "goldCoins": 50, "totalGoldCoins": 100,
+               "tools": {"hammer": 4}, "materials": {"copper": 5000, "steel": 2000, "gold": 500},
+               "hammer": {"weight": 0, "runes": [], "slots": [None, None, None], "temper": 0},
+               "lastSavedAt": int(time.time() * 1000)})
+    chm = b.new_context(viewport={"width": 1440, "height": 860})
+    chm.add_init_script("""if (!sessionStorage.getItem('hm')) { sessionStorage.setItem('hm','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(hm)))
+    ph = chm.new_page()
+    h_errors = []
+    ph.on("pageerror", lambda e: h_errors.append(str(e)))
+    ph.goto(URL)
+    ph.wait_for_timeout(900)
+    for t in ph.locator(".toast").all():
+        try:
+            t.click(timeout=300)
+        except Exception:
+            pass
+    ph.locator("[data-testid=upgrades-part-hammer]").click()
+    ph.wait_for_timeout(200)
+    check("hammer: a tab of Upgrades, with the head, the weight and four runes",
+          ph.locator("[data-testid=hammer-panel]").is_visible() and ph.locator("[data-testid^=rune-]").count() == 4
+          and ph.locator(".sockets .socket:not(.socket--closed)").count() == 2)
+    check("hammer: the weight says what it adds", "per strike" in ph.locator("[data-testid=gain-weight]").inner_text(),
+          ph.locator("[data-testid=gain-weight]").inner_text())
+    ph.locator("[data-testid=buy-weight]").click()
+    ph.wait_for_timeout(150)
+    check("hammer: weight bought", ph.locator("[data-testid=weight-level]").inner_text() == "level 1")
+    ph.locator("[data-testid=buy-rune-elan]").click()
+    ph.wait_for_timeout(150)
+    check("hammer: a rune goes into the first socket, and shows on the forge's hammer",
+          "In socket 1" in ph.locator("[data-testid=rune-elan]").inner_text()
+          and ph.locator("[data-testid=hammer-runes] circle").count() >= 2)
+    hb = ph.locator(".anvil-button").bounding_box()
+    for _ in range(30):
+        ph.mouse.click(hb["x"] + hb["width"] * 0.5, hb["y"] + hb["height"] * 0.3)
+        ph.wait_for_timeout(20)
+    check("Rune of Drive: the combo lifts the workers too", "workers" in ph.locator(".combo__hint").inner_text()
+          and ph.locator(".balance__rate--boosted").count() == 1, ph.locator(".combo__hint").inner_text())
+    ph.locator("[data-testid=buy-rune-finisher]").click()
+    ph.wait_for_timeout(100)
+    finished = False
+    for _ in range(40):
+        ph.mouse.click(hb["x"] + hb["width"] * 0.5, hb["y"] + hb["height"] * 0.3)
+        ph.wait_for_timeout(20)
+        finished = finished or ph.locator(".floating-number--finisher").count() > 0
+    check("Rune of the Final Blow: White heat cashes in", finished)
+    ph.screenshot(path=OUT + "/hammer.png")
+    ph.locator("[data-testid=buy-rune-temper]").click()
+    ph.wait_for_timeout(100)
+    check("a third rune waits for a socket", ph.locator("[data-testid=set-rune-temper]").is_disabled())
+    ph.locator("[data-testid=remove-rune-elan]").click()
+    ph.locator("[data-testid=set-rune-temper]").click()
+    ph.wait_for_timeout(150)
+    check("runes swap for free", "In socket 1" in ph.locator("[data-testid=rune-temper]").inner_text()
+          and "not set" in ph.locator("[data-testid=rune-elan]").inner_text())
+    for _ in range(20):
+        ph.mouse.click(hb["x"] + hb["width"] * 0.5, hb["y"] + hb["height"] * 0.3)
+        ph.wait_for_timeout(20)
+    ph.wait_for_timeout(200)
+    check("Rune of Temper: strikes store heat", "Stored: 20 s" in ph.locator("[data-testid=temper-stored]").inner_text().replace("\xa0", " "),
+          ph.locator("[data-testid=temper-stored]").inner_text())
+    if DEV:
+        ph.evaluate("window.__forgemaster.registerAway(120)")
+        ph.wait_for_timeout(300)
+        check("Rune of Temper: spent at full rate while away", ph.locator("[data-testid=offline-temper]").count() == 1
+              and "20 s" in ph.locator("[data-testid=offline-temper]").inner_text().replace("\xa0", " "))
+        ph.locator("[data-testid=collect-offline]").click()
+    check("hammer: no errors", not h_errors, "; ".join(h_errors)[:200])
+    chm.close()
 
     # --- v0.9: the first hour, step by step (tutorial bubbles, goals, what a purchase adds)
     ct = raw_context(viewport={"width": 1440, "height": 860})
