@@ -14,6 +14,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.9.3',
+    date: '2026-12-09',
+    title: 'Stronger runes',
+    changes: [
+      'Every rune now improves up to level 5, for a lot of rarer materials: copper and steel first, then crystals, mithril and adamantite. Drive gives your workers up to all of your combo, Final Blow is worth up to 25 strikes, Hammering forges up to 3 seconds of materials per strike, and Temper stores up to 3 seconds per strike.',
+      'Each rune card shows its level, what the next one does and what it costs. Set and Take out sit next to the socket it is in.',
+      'On phones, the game no longer zooms in by itself: a double tap, a pinch or a tap in a save code field leaves the page as it is.',
+    ],
+  },
+  {
     version: '0.9.1',
     date: '2026-12-09',
     title: 'Your hammer, and a gentler start',

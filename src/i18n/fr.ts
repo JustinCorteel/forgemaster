@@ -419,6 +419,14 @@ export const FR_SCROLLS: Record<string, string> = {
 }
 
 export const FR_PATCH_NOTES: Record<string, { title: string; changes: string[] }> = {
+  '0.9.3': {
+    title: 'Des runes plus fortes',
+    changes: [
+      'Chaque rune s’améliore maintenant jusqu’au niveau 5, contre beaucoup de matériaux de plus en plus rares : cuivre et acier d’abord, puis cristaux, mithril et adamantite. L’Élan donne à vos ouvriers jusqu’à tout votre combo, le Coup final vaut jusqu’à 25 coups, le Martelage forge jusqu’à 3 secondes de matériaux par coup, et la Trempe met jusqu’à 3 secondes en réserve par coup.',
+      'La carte de chaque rune montre son niveau, ce que fait le suivant et ce qu’il coûte. Sertir et Retirer se trouvent à côté de l’emplacement qu’elle occupe.',
+      'Sur téléphone, le jeu ne zoome plus tout seul : un double tap, un pincement ou un tap dans un champ de code de sauvegarde laissent la page comme elle est.',
+    ],
+  },
   '0.9.1': {
     title: 'Votre marteau, et des débuts plus doux',
     changes: [
