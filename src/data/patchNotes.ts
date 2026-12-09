@@ -14,6 +14,19 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.10.1',
+    date: '2026-12-09',
+    title: "The king's commissions, and a new forge",
+    changes: [
+      'After the first hour, the king sends ten commissions, one at a time, all the way to your first heir: hire a Master Blacksmith, deliver 25 orders, reforge a Steel Anvil… Each one pays a reward you collect under the combo: Gold Coins, materials, ingots or a visit from the merchant. The last one gives your heir 3 Embers.',
+      'Time away pays more: 2 hours at half rate as before, then low fires at 15% for up to 8 hours more. An 8-hour night now brings almost twice as much. The return report shows how long the forge burned at full and low fire, and where it stopped.',
+      'From 100 million ingots produced, the Legacy tab tells you what your first heir would receive at 1 billion.',
+      "The smith's journal, the book at the top: a guide to every part of the forge you have opened, with your own numbers, your stats for this generation and for the whole lineage, and a line for each generation. Time at the forge, best strike, orders and events are counted from this version.",
+      'The forge is redrawn: a raised hearth under a stone arch, bricks and flagstones that show their age, the anvil on a stump, the fire lighting it from the left and a window cooling it from the right. Soot over the arch, scale around the anvil, a wet floor by the quenching tub.',
+      "On phones, sound, music, vibration and language sit behind one Settings button, so long numbers fit at the top. The king's commission and the workers' figures take less room.",
+    ],
+  },
+  {
     version: '0.9.3',
     date: '2026-12-09',
     title: 'Stronger runes',

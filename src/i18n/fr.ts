@@ -5,21 +5,69 @@
 type Text = { name: string; description: string }
 
 export const FR_PRODUCERS: Record<string, Text & { plural: string }> = {
-  striker: { name: 'Frappeur', plural: 'Frappeurs', description: 'Manie la grosse masse pendant que vous tenez le fer. Chaque coup frappe plus fort.' },
+  striker: {
+    name: 'Frappeur',
+    plural: 'Frappeurs',
+    description: 'Manie la grosse masse pendant que vous tenez le fer. Chaque coup frappe plus fort.',
+  },
   apprentice: { name: 'Apprenti', plural: 'Apprentis', description: 'Tire le soufflet et balaie la calamine. Apprend à coups de marteau.' },
   blacksmith: { name: 'Forgeron', plural: 'Forgerons', description: 'Un forgeron aguerri, au bras sûr et aux bonnes tenailles.' },
-  improved_furnace: { name: 'Fourneau amélioré', plural: 'Fourneaux améliorés', description: 'Des murs plus épais, des braises plus chaudes, une fonte plus rapide.' },
-  mechanical_hammer: { name: 'Marteau mécanique', plural: 'Marteaux mécaniques', description: 'Un martinet mû par l’eau, qui ne se lasse jamais.' },
-  industrial_workshop: { name: 'Atelier industriel', plural: 'Ateliers industriels', description: 'Toute une halle d’enclumes qui sonnent en rythme.' },
-  master_blacksmith: { name: 'Maître forgeron', plural: 'Maîtres forgerons', description: 'Une légende du métier, qui apprend aux autres à frapper juste.' },
+  improved_furnace: {
+    name: 'Fourneau amélioré',
+    plural: 'Fourneaux améliorés',
+    description: 'Des murs plus épais, des braises plus chaudes, une fonte plus rapide.',
+  },
+  mechanical_hammer: {
+    name: 'Marteau mécanique',
+    plural: 'Marteaux mécaniques',
+    description: 'Un martinet mû par l’eau, qui ne se lasse jamais.',
+  },
+  industrial_workshop: {
+    name: 'Atelier industriel',
+    plural: 'Ateliers industriels',
+    description: 'Toute une halle d’enclumes qui sonnent en rythme.',
+  },
+  master_blacksmith: {
+    name: 'Maître forgeron',
+    plural: 'Maîtres forgerons',
+    description: 'Une légende du métier, qui apprend aux autres à frapper juste.',
+  },
   forge_golem: { name: 'Golem de forge', plural: 'Golems de forge', description: 'De la pierre vivante, avec un fourneau pour cœur.' },
-  enchanted_forge: { name: 'Forge enchantée', plural: 'Forges enchantées', description: 'Des runes gravées dans les briques font couler le fer toutes seules.' },
-  dwarven_foundry: { name: 'Fonderie naine', plural: 'Fonderies naines', description: 'Des salles profondes où la montagne elle-même sert de fourneau.' },
-  volcanic_forge: { name: 'Forge volcanique', plural: 'Forges volcaniques', description: 'Bâtie au bord d’un volcan. La lave se charge de la fonte.' },
-  titan_anvil: { name: 'Enclume du Titan', plural: 'Enclumes du Titan', description: 'Une enclume grande comme une colline, frappée par un titan enchaîné.' },
-  dragonfire_crucible: { name: 'Creuset du dragon', plural: 'Creusets du dragon', description: 'Un dragon souffle sur le creuset en échange d’une part de l’or.' },
-  celestial_foundry: { name: 'Fonderie céleste', plural: 'Fonderies célestes', description: 'On y attrape les étoiles filantes, on les refroidit, on les aplatit au marteau.' },
-  phoenix_hearth: { name: 'Foyer du phénix', plural: 'Foyers du phénix', description: 'Un feu qui est mort et a ressuscité, comme votre forge. Seul un héritier peut l’allumer.' },
+  enchanted_forge: {
+    name: 'Forge enchantée',
+    plural: 'Forges enchantées',
+    description: 'Des runes gravées dans les briques font couler le fer toutes seules.',
+  },
+  dwarven_foundry: {
+    name: 'Fonderie naine',
+    plural: 'Fonderies naines',
+    description: 'Des salles profondes où la montagne elle-même sert de fourneau.',
+  },
+  volcanic_forge: {
+    name: 'Forge volcanique',
+    plural: 'Forges volcaniques',
+    description: 'Bâtie au bord d’un volcan. La lave se charge de la fonte.',
+  },
+  titan_anvil: {
+    name: 'Enclume du Titan',
+    plural: 'Enclumes du Titan',
+    description: 'Une enclume grande comme une colline, frappée par un titan enchaîné.',
+  },
+  dragonfire_crucible: {
+    name: 'Creuset du dragon',
+    plural: 'Creusets du dragon',
+    description: 'Un dragon souffle sur le creuset en échange d’une part de l’or.',
+  },
+  celestial_foundry: {
+    name: 'Fonderie céleste',
+    plural: 'Fonderies célestes',
+    description: 'On y attrape les étoiles filantes, on les refroidit, on les aplatit au marteau.',
+  },
+  phoenix_hearth: {
+    name: 'Foyer du phénix',
+    plural: 'Foyers du phénix',
+    description: 'Un feu qui est mort et a ressuscité, comme votre forge. Seul un héritier peut l’allumer.',
+  },
 }
 
 /** Upgrades, global and per worker: name, description. */
@@ -258,10 +306,18 @@ export const FR_MATERIALS: Record<string, { resource: string; description: strin
   copper: { resource: 'Cuivre', description: 'Doux, brillant et facile à travailler.', found: 'Cuivre découvert' },
   steel: { resource: 'Acier', description: 'Du fer qui a appris la discipline.', found: 'Acier découvert' },
   gold: { resource: 'Or', description: 'Inutile pour les outils. Inestimable pour les rois.', found: 'Or découvert' },
-  magical_crystals: { resource: 'Cristaux magiques', description: 'Ils bourdonnent quand la forge est chaude.', found: 'Cristaux magiques découverts' },
+  magical_crystals: {
+    resource: 'Cristaux magiques',
+    description: 'Ils bourdonnent quand la forge est chaude.',
+    found: 'Cristaux magiques découverts',
+  },
   mithril: { resource: 'Mithril', description: 'Léger comme la soie, plus dur que n’importe quel acier.', found: 'Mithril découvert' },
   adamantite: { resource: 'Adamantite', description: 'Aucun marteau de fer ne l’a jamais bosselée.', found: 'Adamantite découverte' },
-  starmetal: { resource: 'Métal stellaire', description: 'Il est tombé du ciel, et il est encore chaud.', found: 'Métal stellaire découvert' },
+  starmetal: {
+    resource: 'Métal stellaire',
+    description: 'Il est tombé du ciel, et il est encore chaud.',
+    found: 'Métal stellaire découvert',
+  },
 }
 
 export const FR_CLIENTS: Record<string, string> = {
@@ -327,7 +383,10 @@ export const FR_LEGENDS: Record<string, { name: string; lore: string }> = {
   hollowsong: { name: 'Chant-Creux', lore: 'Elle chante dans le vent, une note que seul son chevalier entend.' },
   arrowbane: { name: 'Fléau-des-Flèches', lore: 'Depuis trente ans, aucune flèche n’a atteint le chevalier qu’il abrite.' },
   tower_unbowed: { name: 'La Tour Insoumise', lore: 'Il porte une tour qui n’est jamais tombée, tenu par un chevalier non plus.' },
-  shelter_of_ashford: { name: 'L’Abri de Gué-aux-Cendres', lore: 'Tout un village s’est caché derrière lui, un jour. C’est ce qu’on raconte.' },
+  shelter_of_ashford: {
+    name: 'L’Abri de Gué-aux-Cendres',
+    lore: 'Tout un village s’est caché derrière lui, un jour. C’est ce qu’on raconte.',
+  },
   quiet_seal: { name: 'Le Sceau Silencieux', lore: 'Une pression dans la cire ouvre des portes que l’or seul n’ouvre pas.' },
   heirs_promise: { name: 'La Promesse de l’Héritier', lore: 'Neuf générations d’héritiers ont juré sur elle devant la cour.' },
   duskgold: { name: 'Or-du-Crépuscule', lore: 'Elle luit au couchant, l’heure où le vieux duc a signé la paix.' },
@@ -385,14 +444,43 @@ export const FR_MASTERS: Record<string, { name: string; title: string }> = {
 
 /** Anvil forms: name, short name (the forms grid), description. */
 export const FR_ANVIL_FORMS: Record<string, { name: string; short: string; description: string }> = {
-  iron: { name: 'Enclume de fer', short: 'Fer', description: 'Là où tout forgeron commence. Une bonne table fait résonner chaque coup dans toute la forge.' },
-  copper: { name: 'Enclume cerclée de cuivre', short: 'Cuivre', description: 'Les cerclages de cuivre la font chanter. De temps en temps, un coup tombe parfaitement.' },
-  steel: { name: 'Enclume d’acier', short: 'Acier', description: 'Une table d’acier trempé qui sonne comme une cloche. Gardez un rythme régulier et chaque dixième coup sonne juste.' },
+  iron: {
+    name: 'Enclume de fer',
+    short: 'Fer',
+    description: 'Là où tout forgeron commence. Une bonne table fait résonner chaque coup dans toute la forge.',
+  },
+  copper: {
+    name: 'Enclume cerclée de cuivre',
+    short: 'Cuivre',
+    description: 'Les cerclages de cuivre la font chanter. De temps en temps, un coup tombe parfaitement.',
+  },
+  steel: {
+    name: 'Enclume d’acier',
+    short: 'Acier',
+    description: 'Une table d’acier trempé qui sonne comme une cloche. Gardez un rythme régulier et chaque dixième coup sonne juste.',
+  },
   gilded: { name: 'Enclume dorée', short: 'Dorée', description: 'Les clients paient plus quand ils voient où leur épée a été forgée.' },
-  crystal: { name: 'Enclume veinée de cristal', short: 'Cristal', description: 'Des cristaux parcourent le fer et se remplissent à chaque coup. Pleins, ils chantent, et tout l’atelier travaille au rythme du chant.' },
-  mithril: { name: 'Enclume de mithril', short: 'Mithril', description: 'Si légère qu’elle sonne toute seule : un coup à demi-force chaque seconde.' },
-  adamantite: { name: 'Enclume d’adamantite', short: 'Adamantite', description: 'L’adamantite ne refroidit jamais. Une fois le fer chaud, il reste chaud.' },
-  starmetal: { name: 'Enclume de métal stellaire', short: 'Stellaire', description: 'Forgée dans une étoile tombée. Votre frappe est trois fois plus forte.' },
+  crystal: {
+    name: 'Enclume veinée de cristal',
+    short: 'Cristal',
+    description:
+      'Des cristaux parcourent le fer et se remplissent à chaque coup. Pleins, ils chantent, et tout l’atelier travaille au rythme du chant.',
+  },
+  mithril: {
+    name: 'Enclume de mithril',
+    short: 'Mithril',
+    description: 'Si légère qu’elle sonne toute seule : un coup à demi-force chaque seconde.',
+  },
+  adamantite: {
+    name: 'Enclume d’adamantite',
+    short: 'Adamantite',
+    description: 'L’adamantite ne refroidit jamais. Une fois le fer chaud, il reste chaud.',
+  },
+  starmetal: {
+    name: 'Enclume de métal stellaire',
+    short: 'Stellaire',
+    description: 'Forgée dans une étoile tombée. Votre frappe est trois fois plus forte.',
+  },
 }
 
 export const FR_GUILD: Record<string, { name: string; title: string }> = {
@@ -419,6 +507,17 @@ export const FR_SCROLLS: Record<string, string> = {
 }
 
 export const FR_PATCH_NOTES: Record<string, { title: string; changes: string[] }> = {
+  '0.10.1': {
+    title: 'Les commandes du roi, et une forge neuve',
+    changes: [
+      'Après la première heure, le roi envoie dix commandes, une à la fois, jusqu’à votre premier héritier : embaucher un Maître forgeron, livrer 25 commandes, reforger une Enclume d’acier… Chacune paie une récompense à recevoir sous le combo : pièces d’or, matériaux, lingots ou une visite du marchand. La dernière donne 3 Braises à votre héritier.',
+      'L’absence rapporte plus : 2 heures à moitié de la production comme avant, puis des feux couvés à 15 % pendant 8 heures de plus au maximum. Une nuit de 8 heures rapporte maintenant presque le double. Le rapport de retour montre combien de temps la forge a brûlé à plein feu et en feux couvés, et où elle s’est arrêtée.',
+      'Dès 100 millions de lingots produits, l’onglet Héritage dit ce que recevrait votre premier héritier à 1 milliard.',
+      'Le journal du forgeron, le livre en haut de l’écran : un guide de chaque partie de la forge déjà ouverte, avec vos propres chiffres, vos statistiques pour cette génération et pour toute la lignée, et une ligne par génération. Le temps à la forge, le meilleur coup, les commandes et les événements sont comptés à partir de cette version.',
+      'La forge est redessinée : un foyer surélevé sous une arche de pierre, des briques et des dalles qui ont vécu, l’enclume sur une souche, le feu qui l’éclaire par la gauche et une fenêtre qui la refroidit par la droite. De la suie sur l’arche, de la calamine autour de l’enclume, le sol mouillé près du baquet de trempe.',
+      'Sur téléphone, le son, la musique, les vibrations et la langue passent derrière un seul bouton Réglages, pour que les grands nombres tiennent en haut. La commande du roi et les chiffres des ouvriers prennent moins de place.',
+    ],
+  },
   '0.9.3': {
     title: 'Des runes plus fortes',
     changes: [
