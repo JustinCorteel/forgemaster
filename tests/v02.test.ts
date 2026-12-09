@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BALANCE } from '../src/data/balance'
 import {
   completeOrder,
   EMPTY_ARMORY,
@@ -175,9 +176,13 @@ describe('tool workshop', () => {
 describe('armory: customers come as the forge works', () => {
   const random = () => 0.5
 
-  it('stays closed before 1,000 ingots produced, then opens with one order', () => {
-    expect(gainReputation(EMPTY_ARMORY, 500, 999, 1, T0, random)).toBe(EMPTY_ARMORY)
-    const a = gainReputation(EMPTY_ARMORY, 0, 1000, 1, T0, random)
+  // v0.9: the armory opens at 20,000 ingots produced (it was 1,000), once the forge is going.
+  const OPEN = BALANCE.armory.unlockAt
+
+  it('stays closed before its threshold, then opens with one order', () => {
+    expect(OPEN).toBe(20_000)
+    expect(gainReputation(EMPTY_ARMORY, 500, OPEN - 1, 1, T0, random)).toBe(EMPTY_ARMORY)
+    const a = gainReputation(EMPTY_ARMORY, 0, OPEN, 1, T0, random)
     expect(a.orders).toHaveLength(1)
     expect(a.reputationTarget).toBe(getReputationTarget(1))
     expect(a.reputation).toBe(0)
@@ -185,19 +190,19 @@ describe('armory: customers come as the forge works', () => {
 
   it('production fills the bar; a full board keeps one customer waiting', () => {
     const pps = 10
-    let a = gainReputation(EMPTY_ARMORY, 0, 5000, pps, T0, random)
+    let a = gainReputation(EMPTY_ARMORY, 0, 25_000, pps, T0, random)
     const target = a.reputationTarget
     expect(target).toBe(300 * pps) // five minutes of passive production
-    a = gainReputation(a, target - 1, 5000, pps, T0, random)
+    a = gainReputation(a, target - 1, 25_000, pps, T0, random)
     expect(a.orders).toHaveLength(1)
-    a = gainReputation(a, 1, 5000, pps, T0, random)
+    a = gainReputation(a, 1, 25_000, pps, T0, random)
     expect(a.orders).toHaveLength(2)
-    a = gainReputation(a, target * 10, 5000, pps, T0, random) // a long absence
+    a = gainReputation(a, target * 10, 25_000, pps, T0, random) // a long absence
     expect(a.orders).toHaveLength(3)
     expect(a.reputation).toBe(a.reputationTarget) // bar full: a customer waits outside
     a = completeOrder(a, a.orders[0].id)
     expect(a.orders).toHaveLength(2)
-    a = gainReputation(a, 0, 5000, pps, T0, random)
+    a = gainReputation(a, 0, 25_000, pps, T0, random)
     expect(a.orders).toHaveLength(3) // the waiting customer came in
     expect(a.delivered).toBe(1)
   })
@@ -205,8 +210,8 @@ describe('armory: customers come as the forge works', () => {
   it('strikes count extra towards the next customer', () => {
     const { engine, clock } = makeEngine()
     const s = engine.debugState as { ingots: number; totalProduced: number }
-    s.ingots = 5000
-    s.totalProduced = 5000
+    s.ingots = 25_000
+    s.totalProduced = 25_000
     engine.buyProducer('blacksmith', 1)
     clock.t += 100
     engine.tick(clock.t)
@@ -243,8 +248,8 @@ describe('armory: customers come as the forge works', () => {
   it('delivering costs iron and pays Gold Coins', () => {
     const { engine, clock } = makeEngine()
     const s = engine.debugState as { ingots: number; totalProduced: number }
-    s.ingots = 5000
-    s.totalProduced = 5000
+    s.ingots = 25_000
+    s.totalProduced = 25_000
     clock.t += 100
     engine.tick(clock.t)
     const order = engine.debugState.armory.orders[0]
@@ -254,7 +259,7 @@ describe('armory: customers come as the forge works', () => {
     const rarity = ORDER_RARITY_MAP[order.rarity ?? 'common']
     expect(delivered?.reward).toBe(Math.max(1, Math.round(ORDER_CLIENT_MAP.guard.reward * rarity.reward)))
     expect(engine.debugState.goldCoins).toBe(delivered?.reward)
-    expect(engine.debugState.ingots).toBeCloseTo(5000 - order.cost, 3)
+    expect(engine.debugState.ingots).toBeCloseTo(25_000 - order.cost, 3)
     expect(engine.deliverOrder(order.id)).toBeNull() // once only
   })
 

@@ -1,6 +1,7 @@
 import type { GameSnapshot } from '../systems/engine'
+import { isSectionOpen } from '../systems/guide'
 import { GAME_VERSION } from '../systems/saveSystem'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getLang, L, setLang } from '../i18n'
 import { formatAgo, formatPercent, formatRate, formatSteadyNumber, formatSteadyRate, formatSteadyShort } from '../utils/format'
 import { Icon, UiGlyph } from './Icon'
@@ -18,6 +19,8 @@ interface Props {
   onOpenSaves: () => void
   /** v0.7.8: the version opens the patch notes. */
   onOpenNotes: () => void
+  /** v0.9: the balance opens the production sheet. */
+  onOpenProduction: () => void
 }
 
 /** The compact phone header (see phone.css): long numbers there use the short form ("5.00M"). */
@@ -43,6 +46,7 @@ export function Header({
   onHapticsBlocked,
   onOpenSaves,
   onOpenNotes,
+  onOpenProduction,
 }: Props) {
   const { state, effectiveProduction, strikeValue } = snapshot
   const compact = useCompactHeader()
@@ -58,18 +62,31 @@ export function Header({
         </button>
       </div>
 
-      <div className="balance">
+      {/* v0.9: the production per second sits under the balance; a tap shows where it comes from. */}
+      <button
+        type="button"
+        className="balance"
+        onClick={onOpenProduction}
+        title={L('See where your ingots come from', 'Voir d’où viennent vos lingots')}
+        data-testid="open-production"
+      >
         <span className="balance__icon">
           <Icon id="iron" size={46} />
         </span>
-        <div>
-          <RollingNumber as="div" className="balance__value" testId="ingots" value={state.ingots} format={big} />
-          <div className="balance__label">{L('iron ingots', 'lingots de fer')}</div>
-        </div>
-      </div>
+        <span className="balance__figures">
+          <RollingNumber as="span" className="balance__value" testId="ingots" value={state.ingots} format={big} />
+          <span className={`balance__rate${boosted ? ' balance__rate--boosted' : ''}`}>
+            +<RollingNumber as="span" testId="per-second" value={effectiveProduction} format={formatSteadyRate} />
+            {/* "/s" on a phone, the words on wider screens */}
+            <span className="balance__short">/s</span>
+            <span className="balance__label">{L(' ingots per second', ' lingots par seconde')}</span>
+            <RateFloats perSecond={state.productionPerSecond} />
+          </span>
+        </span>
+      </button>
 
       <div className="purses">
-        {(snapshot.armory.unlocked || state.goldCoins > 0) && (
+        {(isSectionOpen(state, 'armory') || isSectionOpen(state, 'tools') || state.goldCoins > 0) && (
           <div className="coins" title={L('Gold Coins: earned at the armory, spent on tools', 'Pièces d’or : gagnées à l’armurerie, dépensées en outils')}>
             <Icon id="goldCoin" size={34} />
             <div>
@@ -112,10 +129,6 @@ export function Header({
         <div className="stat stat--total">
           <dt>{L('Total produced', 'Total produit')}</dt>
           <RollingNumber as="dd" testId="total-produced" value={state.totalProduced} format={big} />
-        </div>
-        <div className={`stat stat--rate${boosted ? ' stat--boosted' : ''}`}>
-          <dt>{L('Per second', 'Par seconde')}</dt>
-          <RollingNumber as="dd" testId="per-second" value={effectiveProduction} format={formatSteadyRate} />
         </div>
         <div className="stat stat--click">
           <dt>{L('Click power', 'Par coup')}</dt>
@@ -253,6 +266,37 @@ function SaveIndicator({ snapshot }: { snapshot: GameSnapshot }) {
     <span className="save-indicator" data-testid="save-indicator">
       {cloudMark}
       {at === null ? L('Not saved yet', 'Pas encore enregistré') : L(`Saved ${formatAgo(now - at)}`, `Enregistré ${formatAgo(now - at)}`)}
+    </span>
+  )
+}
+
+/**
+ * v0.9: "+9%" rises from the production after a purchase makes the forge faster, so you see what
+ * you just bought do its work. Production only goes up by buying (or a merchant's blessing).
+ */
+function RateFloats({ perSecond }: { perSecond: number }) {
+  const before = useRef(perSecond)
+  const next = useRef(0)
+  const [floats, setFloats] = useState<{ id: number; text: string }[]>([])
+
+  useEffect(() => {
+    const was = before.current
+    before.current = perSecond
+    if (perSecond <= was * 1.0005 + 1e-9) return
+    const text = was > 1e-9 ? `+${formatPercent(perSecond / was - 1, perSecond / was - 1 < 0.0995 ? 1 : 0)}` : `+${formatRate(perSecond)}/s`
+    const id = ++next.current
+    setFloats((list) => [...list.slice(-2), { id, text }])
+    const timer = window.setTimeout(() => setFloats((list) => list.filter((f) => f.id !== id)), 1400)
+    return () => window.clearTimeout(timer)
+  }, [perSecond])
+
+  return (
+    <span className="rate-floats" aria-hidden="true">
+      {floats.map((f) => (
+        <span key={f.id} className="rate-float" data-testid="rate-float">
+          {f.text}
+        </span>
+      ))}
     </span>
   )
 }

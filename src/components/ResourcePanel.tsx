@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { MILESTONES } from '../data/milestones'
-import { isArmoryUnlocked } from '../systems/armory'
+import { isSectionOpen } from '../systems/guide'
 import { L } from '../i18n'
 import { tMaterial, tProducerPlural } from '../i18n/data'
 import { BALANCE } from '../data/balance'
@@ -48,7 +48,7 @@ export function ResourcePanel({
                   note={L('Spend them in the workshop', 'À dépenser dans l’atelier')}
                   amount={state.ingots}
                 />
-                {(isArmoryUnlocked(state.totalProduced) || state.goldCoins > 0) && (
+                {(isSectionOpen(state, 'armory') || isSectionOpen(state, 'tools') || state.goldCoins > 0) && (
                   <StockRow
                     className="material--coins"
                     icon="goldCoin"

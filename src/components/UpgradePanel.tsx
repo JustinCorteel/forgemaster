@@ -11,6 +11,8 @@ import { formatCompact, formatNumber } from '../utils/format'
 import { Icon, UiGlyph } from './Icon'
 import { ImproveTabs, type ImproveNav } from './ImproveTabs'
 import { afterPaint, byTestId, dip, stamp } from './juice'
+import { GainTag } from './GainTag'
+import { gainOfUpgrade, type Gain } from '../systems/preview'
 
 export function UpgradePanel({
   snapshot,
@@ -53,6 +55,7 @@ export function UpgradePanel({
             key={def.id}
             def={def}
             status={canAfford(state.ingots, def.cost) ? 'affordable' : 'available'}
+            gain={gainOfUpgrade(state, def.id)}
             onBuy={buy}
           />
         ))}
@@ -74,7 +77,7 @@ export function UpgradePanel({
           </li>
         )}
         {shelf.purchased.map((def) => (
-          <UpgradeTile key={def.id} def={def} status="owned" onBuy={buy} />
+          <UpgradeTile key={def.id} def={def} status="owned" gain={null} onBuy={buy} />
         ))}
       </ul>
     </section>
@@ -84,10 +87,13 @@ export function UpgradePanel({
 function UpgradeTile({
   def: entry,
   status,
+  gain,
   onBuy,
 }: {
   def: UpgradeDef
   status: 'affordable' | 'available' | 'owned'
+  /** v0.9: what it would add now. */
+  gain: Gain | null
   onBuy: (id: string) => void
 }) {
   const def = tUpgrade(entry)
@@ -99,6 +105,7 @@ function UpgradeTile({
       <div className="upgrade__body">
         <h3 className="upgrade__name">{def.name}</h3>
         <p className="upgrade__effect">{describeEffect(def.effect)}</p>
+        {gain && <GainTag gain={gain} testId={`gain-upgrade-${def.id}`} />}
         <p className="upgrade__desc">{def.description}</p>
         {status === 'owned' ? (
           <span className="upgrade__owned">

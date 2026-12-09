@@ -339,6 +339,8 @@ export interface GameState {
   records: RecordsState;
   /** The wandering merchant (v0.6). */
   merchant: MerchantState;
+  /** The first hour (v0.9): sections shown, tutorial bubbles seen, the current goal. Kept across generations. */
+  guide: GuideState;
 
   /** Derived: base click power × click upgrades. Recomputed after purchases and on load. */
   clickPower: number;
@@ -352,6 +354,18 @@ export interface GameState {
 // ---------------------------------------------------------------------------
 // Runtime-only state (not saved)
 // ---------------------------------------------------------------------------
+
+/** Parts of the game that appear as the forge grows (v0.9). */
+export type Section = 'upgrades' | 'stock' | 'armory' | 'tools' | 'anvil' | 'relics';
+
+export interface GuideState {
+  /** Sections already shown: they stay, even when an heir starts over. */
+  revealed: Section[];
+  /** Tutorial bubbles already seen ('all' = the player knows the game). */
+  tips: string[];
+  /** Index of the current first-hour goal; GOALS.length once all are done. */
+  goal: number;
+}
 
 export type BuyMode = 1 | 10 | 'max';
 

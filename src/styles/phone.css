@@ -49,6 +49,12 @@
     grid-row: 1;
   }
 
+  /* v0.9: no bottom bar while the workers are the only section: the section reaches the bottom. */
+  .app[data-phone-nav='off'] {
+    grid-template-rows: auto minmax(0, 51fr) minmax(0, 49fr);
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+
   .forge {
     grid-row: 2;
     min-height: 0;
@@ -220,6 +226,19 @@
   .forge__footer {
     gap: 4px;
     padding: 0 14px 6px;
+  }
+  .goal-line {
+    padding: 4px 10px 7px;
+    font-size: 13px;
+  }
+  .goal-line__label {
+    font-size: 14.5px;
+  }
+  .coach__title {
+    font-size: 18px;
+  }
+  .coach__text {
+    font-size: 14px;
   }
   .strike-value {
     font-size: 13px;
@@ -438,6 +457,15 @@
     min-width: 0;
     font-size: clamp(22px, 6.6vw, 29px);
   }
+  .balance__figures {
+    gap: 1px;
+  }
+  .balance__rate {
+    font-size: 14px;
+  }
+  .balance__short {
+    display: inline;
+  }
   .purses {
     gap: 14px;
     min-height: 24px;
@@ -501,6 +529,9 @@
 @media (max-width: 1000px) and (min-height: 560px) and (max-height: 760px) {
   .app {
     grid-template-rows: auto minmax(0, 56fr) minmax(0, 44fr) auto;
+  }
+  .app[data-phone-nav='off'] {
+    grid-template-rows: auto minmax(0, 56fr) minmax(0, 44fr);
   }
   .strike-value,
   .combo__notch-label {

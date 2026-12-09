@@ -17,12 +17,15 @@ import { getMaterialStock, isMaterialDiscovered } from '../systems/materials'
 import { formatCompact, formatNumber, formatPercent, formatRate } from '../utils/format'
 import { AnvilIcon } from './anvilArt'
 import { Icon } from './Icon'
+import { GainTag } from './GainTag'
+import { gainOfAnvil } from '../systems/preview'
 import { afterPaint, bounce, byTestId, dip, flash, shake } from './juice'
 
 const MATERIAL = Object.fromEntries(MILESTONES.map((m) => [m.id, m]))
 const pct = (v: number) => formatPercent(v)
 
 const BLOCKER_TEXT: Record<Exclude<AnvilBlocker, 'max' | 'undiscovered'>, () => string> = {
+  locked: () => L('Buy a first tool to open the anvil.', 'Achetez un premier outil pour ouvrir l’enclume.'),
   iron: () => L('Not enough iron yet.', 'Pas encore assez de fer.'),
   material: () => L('Not enough material yet.', 'Pas encore assez de matériau.'),
   coins: () => L('Not enough Gold Coins yet.', 'Pas encore assez de pièces d’or.'),
@@ -134,6 +137,7 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
             .
           </p>
           {next.newForm && <p className="anvil-next__desc">{nextForm?.description}</p>}
+          <GainTag gain={gainOfAnvil(state)} testId="gain-anvil" />
           <div className="anvil-cost">
             <span
               className={`price${state.ingots + 1e-9 >= ironCost ? '' : ' price--short'}`}

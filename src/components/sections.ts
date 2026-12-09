@@ -8,6 +8,7 @@ import { canDeliverOrder } from '../systems/armory'
 import { canAfford } from '../systems/economy'
 import type { GameSnapshot } from '../systems/engine'
 import { canBuyGuild } from '../systems/guild'
+import { isSectionOpen } from '../systems/guide'
 import { canBuyMaster } from '../systems/legacy'
 import { canUpgradeTool } from '../systems/tools'
 import { canPurchaseUpgrade, getUpgradeShelf } from '../systems/upgrades'
@@ -36,6 +37,8 @@ export function getSideTabs(snapshot: GameSnapshot): SideTabInfo[] {
   const anvilReady = canUpgradeAnvil(state)
   const legacyReady = snapshot.legacy.canRetire || MASTERS.some((m) => canBuyMaster(state.legacy, m))
 
+  // v0.9: a tab appears once its section is open (systems/guide.ts).
+  const open = (section: 'armory' | 'tools' | 'anvil') => isSectionOpen(state, section)
   const tabs: SideTabInfo[] = [
     {
       id: 'workers',
@@ -51,7 +54,7 @@ export function getSideTabs(snapshot: GameSnapshot): SideTabInfo[] {
       hint: L('You can afford a tool or Guild Hall upgrade', 'Vous pouvez payer un outil ou une amélioration de la guilde'),
     },
     { id: 'anvil', label: L('Anvil', 'Enclume'), ready: anvilReady, hint: L('You can reforge the anvil', 'Vous pouvez reforger l’enclume') },
-  ]
+  ].filter((t) => t.id === 'workers' || open(t.id as 'armory' | 'tools' | 'anvil')) as SideTabInfo[]
   if (snapshot.legacy.revealed) {
     tabs.push({
       id: 'legacy',
@@ -90,16 +93,51 @@ export function getImproveTabs(snapshot: GameSnapshot, sideTabs: SideTabInfo[] =
   const { state } = snapshot
   const side = (id: SideTab) => sideTabs.find((t) => t.id === id)
   const forgeReady = getUpgradeShelf(state).available.some((def) => canAfford(state.ingots, def.cost))
-  return [
-    {
-      id: 'forge',
-      label: L('Forge', 'Forge'),
-      ready: forgeReady,
-      hint: L('You can afford an upgrade', 'Vous pouvez payer une amélioration'),
-    },
-    { id: 'tools', label: side('tools')?.label ?? '', ready: side('tools')?.ready ?? false, hint: side('tools')?.hint ?? '' },
-    { id: 'anvil', label: side('anvil')?.label ?? '', ready: side('anvil')?.ready ?? false, hint: side('anvil')?.hint ?? '' },
-  ]
+  const tabs: ImproveTabInfo[] = []
+  if (isSectionOpen(state, 'upgrades')) {
+    tabs.push({ id: 'forge', label: L('Forge', 'Forge'), ready: forgeReady, hint: L('You can afford an upgrade', 'Vous pouvez payer une amélioration') })
+  }
+  for (const id of ['tools', 'anvil'] as const) {
+    const t = side(id)
+    if (t) tabs.push({ id, label: t.label, ready: t.ready, hint: t.hint })
+  }
+  return tabs
+}
+
+export interface PhoneNavItem {
+  id: PhoneNavId
+  label: string
+  ready: boolean
+  hint: string
+}
+
+/**
+ * The buttons of the phone's bottom bar. v0.9: only the sections already open; at the very start
+ * there is only the workers, and the bar stays hidden until a second section appears.
+ */
+export function getPhoneNav(snapshot: GameSnapshot, sideTabs: SideTabInfo[] = getSideTabs(snapshot)): PhoneNavItem[] {
+  const { state } = snapshot
+  const info = (id: SideTab) => sideTabs.find((t) => t.id === id)
+  const improve = getImproveTabs(snapshot, sideTabs)
+  const items: PhoneNavItem[] = []
+  const add = (t: SideTabInfo | undefined) => {
+    if (t) items.push({ id: t.id as PhoneNavId, label: t.label, ready: t.ready, hint: t.hint })
+  }
+  add(info('workers'))
+  if (improve.length) {
+    items.push({
+      id: 'improve',
+      label: L('Upgrades', 'Améliorations'),
+      ready: improve.some((t) => t.ready),
+      hint: L('Something to upgrade', 'Quelque chose à améliorer'),
+    })
+  }
+  add(info('armory'))
+  add(info('legacy'))
+  if (isSectionOpen(state, 'stock') || isSectionOpen(state, 'relics')) {
+    items.push({ id: 'stock', label: L('Stock', 'Stock'), ready: false, hint: '' })
+  }
+  return items
 }
 
 /** Which part of Upgrades is on screen, if any. */

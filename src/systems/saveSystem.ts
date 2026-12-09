@@ -1,4 +1,5 @@
 import { STORAGE_PREFIX } from '../config'
+import { createGuide, GOALS, guideForOldSave, SECTIONS } from './guide'
 import { LEGEND_MAP, legendFor } from '../data/legends'
 import { ANVIL_MAX_LEVEL } from '../data/anvil'
 import { MASTER_MAP } from '../data/legacy'
@@ -10,6 +11,8 @@ import type {
   ArmoryOrder,
   ArmoryState,
   GameState,
+  GuideState,
+  Section,
   LegacyState,
   MerchantState,
   OrderRarity,
@@ -19,7 +22,7 @@ import { createLegacy } from './legacy'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
-export const GAME_VERSION = '0.8.6'
+export const GAME_VERSION = '0.9.0'
 /** Most orders that can wait on the armory board (kept in sync with BALANCE.armory.capacity). */
 const MAX_SAVED_ORDERS = 10
 
@@ -57,6 +60,7 @@ export function createInitialState(now: number): GameState {
     legacy: createLegacy(now),
     records: createRecords(),
     merchant: createMerchant(),
+    guide: createGuide(),
   }
 }
 
@@ -216,7 +220,7 @@ export function validateState(raw: unknown): GameState | null {
     if (level > 0 && GUILD_MAP[id]) guild[id] = level
   }
 
-  return {
+  const state: GameState = {
     version: SAVE_VERSION,
     ingots,
     totalProduced,
@@ -237,6 +241,20 @@ export function validateState(raw: unknown): GameState | null {
     legacy,
     records,
     merchant,
+    guide: createGuide(),
+  }
+  // v0.9: the first hour. A save from before has none: it gets what it has reached.
+  state.guide = validateGuide(raw.guide) ?? guideForOldSave(state)
+  return state
+}
+
+function validateGuide(raw: unknown): GuideState | null {
+  if (!isPlainObject(raw)) return null
+  if (!isStringArray(raw.revealed) || !isStringArray(raw.tips) || !isFiniteNonNegative(raw.goal)) return null
+  return {
+    revealed: [...new Set(raw.revealed)].filter((s): s is Section => (SECTIONS as readonly string[]).includes(s)),
+    tips: [...new Set(raw.tips)].slice(0, 100),
+    goal: Math.min(GOALS.length, Math.floor(raw.goal)),
   }
 }
 

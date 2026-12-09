@@ -70,8 +70,11 @@ export const BALANCE = {
   producerRevealShare: 0.5,
 
   armory: {
-    /** Total ingots produced before the armory opens. */
-    unlockAt: 1_000,
+    /**
+     * Total ingots produced before the armory opens. v0.9: 20,000 (was 1,000): the forge and its
+     * workers come first, the armory once that loop is understood (~6 min active, ~35 min casual).
+     */
+    unlockAt: 20_000,
     /** Orders waiting at most. */
     capacity: 3,
     /** A customer comes every this many seconds of passive production (5 min when idle)... */

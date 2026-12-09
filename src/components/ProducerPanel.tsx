@@ -15,6 +15,10 @@ import {
   isProducerAvailable,
 } from '../systems/production'
 import { aggregateEffects, getProducerUpgradeTrack } from '../systems/upgrades'
+import { getGuildEffects } from '../systems/guild'
+import { gainOfUpgrade, gainOfWorkers } from '../systems/preview'
+import { getBlessingMultiplier } from '../systems/production'
+import { gainText } from '../i18n/gain'
 import type { BuyMode } from '../types/game'
 import { formatNumber } from '../utils/format'
 import { MILESTONES } from '../data/milestones'
@@ -39,8 +43,13 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
   const teaser = available[revealed] ?? null
   // Once every worker is found, the heirs-only one shows as a promise of the Legacy tab.
   const heirTeaser = teaser ? null : (PRODUCERS.find((p) => !isProducerAvailable(p, state)) ?? null)
-  // The anvil and the legacy lift every worker: shown in each card's rate.
-  const globalRate = snapshot.anvil.productionMultiplier * snapshot.legacy.boosts.production
+  // The anvil, the legacy, the Guild Hall and the merchant's blessings lift every worker: shown in
+  // each card's rate (v0.9: the guild and the blessings too, so the cards add up to the total).
+  const globalRate =
+    snapshot.anvil.productionMultiplier *
+    snapshot.legacy.boosts.production *
+    getGuildEffects(state.guild ?? {}).production *
+    getBlessingMultiplier(state)
   const onBuy = useCallback(
     (id: string) => {
       if (!engine.buyProducer(id)) return
@@ -114,13 +123,20 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
                 (effects.material[def.byproduct.material] ?? 1) *
                 snapshot.legacy.boosts.materials
               : 0
+          const quote = getPurchaseQuote(def, owned, state.ingots, buyMode, snapshot.legacy.boosts.workerPrice)
+          // v0.9: what this purchase adds (one worker when Max can't afford any yet).
+          const gain = gainOfWorkers(state, def.id, quote.quantity > 0 ? quote.quantity : 1)
+          const offerGain = track.available ? gainOfUpgrade(state, track.available.id) : null
           return (
             <ProducerCard
               key={def.id}
               def={def}
               owned={owned}
               mode={buyMode}
-              quote={getPurchaseQuote(def, owned, state.ingots, buyMode, snapshot.legacy.boosts.workerPrice)}
+              quote={quote}
+              gain={gain}
+              offerGain={offerGain}
+              gainKey={`${gainText(gain)}|${gainText(offerGain)}`}
               unitRate={unitRate}
               totalRate={totalRate}
               shareOfProduction={

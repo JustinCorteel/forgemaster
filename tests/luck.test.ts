@@ -39,6 +39,7 @@ function busyForge(engine: GameEngine) {
   s.producers = { apprentice: 30, blacksmith: 40, improved_furnace: 30, mechanical_hammer: 20 }
   s.totalProduced = 2e6 // (a save never holds more than was produced)
   s.ingots = 1e6
+  s.totalGoldCoins = 1 // v0.9: the merchant comes once there is gold to spend (the tools are open)
   engine.buyProducer('apprentice', 1) // recalculates production
 }
 

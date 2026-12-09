@@ -8,6 +8,8 @@ import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { describeGuild, describeGuildStep, getGuildCost, getGuildLevel } from '../systems/guild'
 import { formatCompact, formatNumber } from '../utils/format'
 import { Icon } from './Icon'
+import { GainTag } from './GainTag'
+import { gainOfGuild } from '../systems/preview'
 import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
 
 /**
@@ -81,6 +83,7 @@ export function GuildHall({ snapshot, engine }: { snapshot: GameSnapshot; engine
                 <p className="tool__role">{def.title}</p>
                 {level > 0 && <p className="tool__total">{describeGuild(def, level)}</p>}
                 <p className="tool__next">{L(`Next level: ${describeGuildStep(def)}.`, `Niveau suivant : ${describeGuildStep(def)}.`)}</p>
+                <GainTag gain={gainOfGuild(state, def.id)} testId={`gain-guild-${def.id}`} />
                 <div className="tool__buy">
                   <span
                     className={`price price--coins${affordable ? '' : ' price--short'}`}

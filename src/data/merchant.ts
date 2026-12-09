@@ -7,6 +7,8 @@ import type { ScrollDef, ScrollRarity } from '../types/game'
  */
 export const MERCHANT = {
   visitEverySeconds: 30 * 60,
+  /** v0.9: he first comes once there is gold to spend (the Tools appear), this long after. */
+  firstVisitSeconds: 90,
   /** Chance for each scroll on the table to be of this rarity. */
   rarityWeights: { common: 0.6, rare: 0.3, epic: 0.1 } satisfies Record<ScrollRarity, number>,
   scrollsPerVisit: 3,

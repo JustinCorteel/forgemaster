@@ -13,6 +13,8 @@ export interface ImproveNav {
  * where each of these has its own place.
  */
 export function ImproveTabs({ tabs, current, onPick }: ImproveNav) {
+  // v0.9: while the forge's upgrades are the only part open, there is nothing to pick.
+  if (tabs.length < 2) return null
   return (
     <div className="improve-tabs" role="tablist" aria-label={L('Upgrades', 'Améliorations')}>
       {tabs.map((t) => {

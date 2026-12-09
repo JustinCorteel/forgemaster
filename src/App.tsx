@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { haptics } from './audio/haptics'
 import { sound } from './audio/sound'
 import { AchievementPanel } from './components/AchievementPanel'
+import { Coach } from './components/Coach'
 import { ConfirmResetDialog } from './components/ConfirmResetDialog'
 import { ForgeClicker } from './components/ForgeClicker'
 import { Header } from './components/Header'
@@ -9,8 +10,10 @@ import { IconDefs } from './components/Icon'
 import { OfflineRewardModal } from './components/OfflineRewardModal'
 import { PatchNotesDialog } from './components/PatchNotesDialog'
 import { PhoneNav } from './components/PhoneNav'
+import { ProductionDialog } from './components/ProductionDialog'
 import {
   getImproveTabs,
+  getPhoneNav,
   getSideTabs,
   improveShown,
   phoneNavShown,
@@ -30,6 +33,7 @@ import { UpdateBanner } from './components/UpdateBanner'
 import { UpgradePanel } from './components/UpgradePanel'
 import { PATCH_NOTES } from './data/patchNotes'
 import { L, useLang } from './i18n'
+import { isSectionOpen } from './systems/guide'
 import { useGame, useHapticsSetting, useMusicSetting, usePatchNotes, useSoundSetting } from './hooks/useGame'
 
 export default function App() {
@@ -39,7 +43,7 @@ export default function App() {
   const [soundOn, toggleSound] = useSoundSetting()
   const [musicOn, toggleMusic] = useMusicSetting()
   const hapticsSetting = useHapticsSetting()
-  const [dialog, setDialog] = useState<'none' | 'saves' | 'reset' | 'notes'>('none')
+  const [dialog, setDialog] = useState<'none' | 'saves' | 'reset' | 'notes' | 'production'>('none')
   const notes = usePatchNotes(snapshot.state.totalProduced > 0)
   // The right column's tab, shared with the phone's bottom bar, and what a phone shows under the forge.
   const [sideTab, setSideTab] = useState<SideTab>('workers')
@@ -57,7 +61,10 @@ export default function App() {
     setSideTab(tab)
   }
 
-  const showImprove = (part: ImproveTab) => {
+  const showImprove = (wanted: ImproveTab) => {
+    // The part last opened, or the first one open (v0.9: the forge's upgrades may not be there yet).
+    const open = getImproveTabs(snapshot, sideTabs)
+    const part = open.some((t) => t.id === wanted) ? wanted : (open[0]?.id ?? 'forge')
     setImproveTab(part)
     if (part === 'forge') setPhoneView('upgrades')
     else showSide(part)
@@ -77,6 +84,10 @@ export default function App() {
 
   const improvePart = improveShown(phoneView, sideShown)
   const improve = improvePart ? { tabs: getImproveTabs(snapshot, sideTabs), current: improvePart, onPick: showImprove } : null
+  // v0.9: panels appear as their sections open (systems/guide.ts).
+  const { state } = snapshot
+  const upgradesOpen = isSectionOpen(state, 'upgrades')
+  const phoneNavOn = getPhoneNav(snapshot, sideTabs).length > 1
 
   useLayoutEffect(() => {
     if (!resetSideScroll.current) return
@@ -88,7 +99,12 @@ export default function App() {
   return (
     <>
       <IconDefs />
-      <div className="app" data-phone-view={phoneView}>
+      <div
+        className="app"
+        data-phone-view={phoneView}
+        data-phone-nav={phoneNavOn ? 'on' : 'off'}
+        data-upgrades={upgradesOpen ? 'on' : 'off'}
+      >
         <Header
           snapshot={snapshot}
           soundOn={soundOn}
@@ -108,20 +124,26 @@ export default function App() {
           }
           onOpenSaves={() => setDialog('saves')}
           onOpenNotes={() => setDialog('notes')}
+          onOpenProduction={() => setDialog('production')}
         />
         <main className="columns">
           <div className="column column--left" data-view="stock">
-            <ResourcePanel state={snapshot.state} materialRates={snapshot.materialRates} />
-            <RelicPanel state={snapshot.state} armoryOpen={snapshot.armory.unlocked} />
-            <AchievementPanel state={snapshot.state} />
+            {isSectionOpen(state, 'stock') && <ResourcePanel state={state} materialRates={snapshot.materialRates} />}
+            {isSectionOpen(state, 'relics') && <RelicPanel state={state} />}
+            <AchievementPanel state={state} />
           </div>
           <ForgeClicker snapshot={snapshot} engine={engine} />
           <SidePanel snapshot={snapshot} engine={engine} tab={sideTab} onTab={setSideTab} improve={improvePart !== 'forge' ? improve : null} />
         </main>
-        <UpgradePanel snapshot={snapshot} engine={engine} improve={improvePart === 'forge' ? improve : null} />
+        {upgradesOpen && <UpgradePanel snapshot={snapshot} engine={engine} improve={improvePart === 'forge' ? improve : null} />}
         <PhoneNav snapshot={snapshot} tab={sideTab} view={phoneView} onPick={pickPhoneSection} />
       </div>
 
+      <Coach
+        snapshot={snapshot}
+        engine={engine}
+        hidden={!snapshot.active || dialog !== 'none' || snapshot.offlineReport != null || notes.unread.length > 0}
+      />
       <Toasts toasts={snapshot.toasts} onDismiss={engine.dismissToast} />
       <UpdateBanner />
 
@@ -163,6 +185,8 @@ export default function App() {
           }}
         />
       )}
+
+      {dialog === 'production' && <ProductionDialog snapshot={snapshot} onClose={() => setDialog('none')} />}
 
       {dialog === 'reset' && (
         <ConfirmResetDialog

@@ -1,7 +1,7 @@
 import { ANVIL, ANVIL_FORMS, ANVIL_MAX_LEVEL, type AnvilFormDef, type AnvilPerk } from '../data/anvil'
 import { BALANCE } from '../data/balance'
 import { L } from '../i18n'
-import type { ActiveEffect, GameState, LegacyState, MerchantState } from '../types/game'
+import type { ActiveEffect, GameState, GuideState, LegacyState, MerchantState } from '../types/game'
 import { formatPercent } from '../utils/format'
 import { roundPrice } from './armory'
 import { isMaterialDiscovered } from './materials'
@@ -139,12 +139,15 @@ export function getAnvilLevelCost(level: number): AnvilLevelCost | null {
   }
 }
 
-export type AnvilBlocker = 'max' | 'undiscovered' | 'iron' | 'material' | 'coins'
+export type AnvilBlocker = 'max' | 'locked' | 'undiscovered' | 'iron' | 'material' | 'coins'
 
 /** Why the next level can't be bought right now (null = it can). */
 type AnvilPurse = Pick<GameState, 'anvil' | 'ingots' | 'materials' | 'goldCoins' | 'totalProduced'> & {
   merchant?: Pick<MerchantState, 'anvilDiscount'>
   legacy?: Pick<LegacyState, 'relics'>
+  /** v0.9: the anvil opens with the first tool bought. */
+  guide?: Pick<GuideState, 'revealed'>
+  tools?: GameState['tools']
 }
 
 /**
@@ -161,6 +164,8 @@ export function getAnvilIronCost(state: Pick<AnvilPurse, 'anvil' | 'merchant' | 
 export function getAnvilBlocker(state: AnvilPurse): AnvilBlocker | null {
   const next = getAnvilLevelCost(state.anvil + 1)
   if (!next) return 'max'
+  const toolBought = Object.values(state.tools ?? {}).some((level) => level > 0)
+  if (state.guide && state.anvil === 0 && !toolBought && !state.guide.revealed.includes('anvil')) return 'locked'
   if (next.material && !isMaterialDiscovered(next.material, state.totalProduced)) return 'undiscovered'
   if (state.ingots + 1e-9 < getAnvilIronCost(state)) return 'iron'
   if (next.material && (state.materials[next.material] ?? 0) + 1e-9 < next.materialAmount) return 'material'

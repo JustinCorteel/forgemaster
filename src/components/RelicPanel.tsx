@@ -9,11 +9,11 @@ import { Icon } from './Icon'
 /**
  * The relic case (v0.7): twelve velvet slots, the found relics shining, the others as dark
  * shapes. Tap one to read it. Relics belong to the lineage: passing the forge on keeps them.
+ * v0.9: the case appears with the first relic found (systems/guide.ts).
  */
-export function RelicPanel({ state, armoryOpen }: { state: GameState; armoryOpen: boolean }) {
+export function RelicPanel({ state }: { state: GameState }) {
   const found = state.legacy.relics
   const [picked, setPicked] = useState<string | null>(null)
-  if (!armoryOpen && found.length === 0) return null
   const shown = picked && RELIC_MAP[picked] ? tRelic(RELIC_MAP[picked]) : null
   const isFound = (id: string) => found.includes(id)
   return (

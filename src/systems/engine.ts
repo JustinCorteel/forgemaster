@@ -1,4 +1,6 @@
 import { BALANCE } from '../data/balance'
+import { SECTION_TEXT } from '../i18n/guide'
+import { ALL_TIPS, currentGoal, isSectionOpen, newSections } from './guide'
 import { L, plural } from '../i18n'
 import { formatInteger } from '../utils/format'
 import {
@@ -467,8 +469,9 @@ export class GameEngine {
       const discovered = reached > Math.max(1, this.milestonesReached)
       this.milestonesReached = reached
       this.materialRates = getMaterialRates(this.state)
-      // A new material (Copper onwards) brings the merchant, news travels fast.
-      if (firstMaterial || discovered) this.merchantArrives(now)
+      // A new material (Copper onwards) brings the merchant, news travels fast, once there is gold
+      // to spend (v0.9).
+      if ((firstMaterial || discovered) && isSectionOpen(this.state, 'tools')) this.merchantArrives(now)
     }
     if (!this.legacyRevealed && isLegacyRevealed(this.state)) {
       this.legacyRevealed = true
@@ -483,6 +486,51 @@ export class GameEngine {
         now,
       )
     }
+    this.checkGuide(now)
+  }
+
+  /** v0.9: sections appear as they become useful; the first-hour goals move on. */
+  private checkGuide(now: number): void {
+    let guide = this.state.guide
+    const fresh = newSections(this.state)
+    if (fresh.length) {
+      guide = { ...guide, revealed: [...guide.revealed, ...fresh] }
+      // With the tutorial on, a bubble points at what appeared; without it, a notice says it.
+      if (guide.tips.includes(ALL_TIPS)) {
+        for (const section of fresh) {
+          if (section === 'relics') continue
+          const t = SECTION_TEXT[section]
+          this.pushToast('info', t.title(), t.text(), t.icon, now)
+        }
+      }
+      // The merchant hears there is gold to spend.
+      if (fresh.includes('tools') && !this.state.merchant.offer) {
+        this.state.merchant = {
+          ...this.state.merchant,
+          nextVisitIn: Math.min(this.state.merchant.nextVisitIn, MERCHANT.firstVisitSeconds),
+        }
+      }
+    }
+    const goal = currentGoal({ ...this.state, guide })
+    if (goal !== guide.goal) guide = { ...guide, goal }
+    if (guide !== this.state.guide) this.state.guide = guide
+  }
+
+  /** v0.9: a tutorial bubble was read (`ALL_TIPS`: the player knows the game). */
+  seeTip = (id: string): void => {
+    if (this.state.guide.tips.includes(id)) return
+    const now = this.now()
+    this.state.guide = { ...this.state.guide, tips: [...this.state.guide.tips, id] }
+    this.save(now)
+    this.emit(now)
+  }
+
+  /** v0.9: shows the tutorial bubbles again (from Save & load). */
+  replayTips = (): void => {
+    const now = this.now()
+    this.state.guide = { ...this.state.guide, tips: [] }
+    this.save(now)
+    this.emit(now)
   }
 
   // -------------------------------------------------------------------------
@@ -928,6 +976,8 @@ export class GameEngine {
       totalGoldCoins: old.totalGoldCoins,
       legacy: { ...legacy, inherited: purse },
       records: old.records,
+      // v0.9: what the lineage has seen stays shown, and an heir needs no tutorial.
+      guide: { ...old.guide, tips: [ALL_TIPS] },
     })
     this.combo = EMPTY_COMBO
     this.effects = []
@@ -1224,6 +1274,8 @@ export class GameEngine {
   private merchantClock(now: number, seconds: number): void {
     const merchant = this.state.merchant
     if (merchant.offer) return
+    // v0.9: he waits until there is gold to spend.
+    if (!isSectionOpen(this.state, 'tools')) return
     const left = merchant.nextVisitIn - seconds
     if (left > 0) {
       this.state.merchant = { ...merchant, nextVisitIn: left }
@@ -1382,6 +1434,7 @@ export class GameEngine {
         legacy: { ...this.state.legacy, masters: { ...this.state.legacy.masters } },
         records: { ...this.state.records },
         merchant: { ...this.state.merchant },
+        guide: { ...this.state.guide },
       },
       buyMode: this.buyMode,
       combo: getComboView(this.combo, now, this.comboMods),

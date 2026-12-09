@@ -1,7 +1,7 @@
 import { L } from '../i18n'
 import type { GameSnapshot } from '../systems/engine'
 import { Icon } from './Icon'
-import { getImproveTabs, getSideTabs, phoneNavShown, shownSideTab, type PhoneNavId, type PhoneView, type SideTab } from './sections'
+import { getPhoneNav, getSideTabs, phoneNavShown, shownSideTab, type PhoneNavId, type PhoneView, type SideTab } from './sections'
 
 const ICONS: Record<PhoneNavId, string> = {
   workers: 'apprentice',
@@ -23,26 +23,14 @@ interface Props {
  * what shows between the two. Hidden on wider screens, where every panel already has its place.
  * v0.8.6: five buttons at most (four before the Legacy); Upgrades holds the forge's upgrades, the
  * tools and the anvil, picked at the top of the section (ImproveTabs).
+ * v0.9: only the sections already open, and no bar at all while the workers are the only one.
  */
 export function PhoneNav({ snapshot, tab, view, onPick }: Props) {
   const sideTabs = getSideTabs(snapshot)
   const side = shownSideTab(tab, sideTabs)
-  const improve = getImproveTabs(snapshot, sideTabs)
-  const info = (id: SideTab) => sideTabs.find((t) => t.id === id)
-
-  const items: { id: PhoneNavId; label: string; ready: boolean; hint: string }[] = [
-    { id: 'workers', label: info('workers')?.label ?? '', ready: info('workers')?.ready ?? false, hint: info('workers')?.hint ?? '' },
-    {
-      id: 'improve',
-      label: L('Upgrades', 'Améliorations'),
-      ready: improve.some((t) => t.ready),
-      hint: L('Something to upgrade', 'Quelque chose à améliorer'),
-    },
-    { id: 'armory', label: info('armory')?.label ?? '', ready: info('armory')?.ready ?? false, hint: info('armory')?.hint ?? '' },
-  ]
-  const legacy = info('legacy')
-  if (legacy) items.push({ id: 'legacy', label: legacy.label, ready: legacy.ready, hint: legacy.hint })
-  items.push({ id: 'stock', label: L('Stock', 'Stock'), ready: false, hint: '' })
+  const items = getPhoneNav(snapshot, sideTabs)
+  // v0.9: a bar with one button has nothing to pick.
+  if (items.length < 2) return null
   const current = phoneNavShown(view, side)
 
   return (

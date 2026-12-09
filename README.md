@@ -1,6 +1,39 @@
-# FORGEMASTER — Prototype 0.8.6
+# FORGEMASTER — Prototype 0.9.0
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.9.0 — la première heure, pas à pas
+
+Retour des joueurs : on se perd, on ne comprend pas ce que change un achat, tout est visible trop tôt.
+
+- **Les sections apparaissent quand elles servent** (`src/systems/guide.ts`) :
+  - au départ, la forge et les ouvriers seuls ; sur téléphone, pas de barre du bas tant qu’il n’y a qu’une section ;
+  - les améliorations quand la première est à moitié payée (200 lingots produits) ;
+  - les matériaux avec le cuivre (10 000) ;
+  - l’armurerie à **20 000** lingots produits (1 000 avant), les pièces d’or avec elle ;
+  - les outils avec la première pièce d’or, l’enclume avec le premier outil, les reliques avec la première trouvée.
+
+  Une section montrée le reste, d’une génération à l’autre. Le marchand attend que les outils soient ouverts (il y a alors de l’or à dépenser) et passe 90 s plus tard.
+- **Un tutoriel en bulles** (`Coach.tsx`) : une seule note à la fois, posée à côté de ce qu’il faut faire.
+  - Les notes : frapper, embaucher un Apprenti, le combo, attraper un événement, le marchand, puis une note par section qui apparaît.
+  - Une note s’en va quand on fait la chose, ou quand on ouvre la section : sur téléphone, elle montre d’abord le bouton de la barre, puis l’onglet en haut d’Améliorations.
+  - « Compris » lit une note, « Je connais le jeu » les coupe toutes : les nouvelles sections sont alors annoncées par un avis.
+  - « Revoir le tutoriel » dans Sauvegarde. Les sauvegardes déjà avancées (armurerie atteinte, ou forge déjà transmise) et les héritiers n’ont pas le tutoriel.
+- **Une ligne d’objectif** sous le combo (`GoalLine.tsx`), avec sa progression. Dix objectifs, de « Frapper l’enclume 20 fois » à « Produire 1 million de lingots ». Un objectif atteint reste coché un instant, puis la ligne passe au suivant et disparaît après le dernier.
+- **Ce que change un achat** (`src/systems/preview.ts`, `GainTag.tsx`) :
+  - sur chaque ouvrier, à côté du prix : « +0,4/s (+9 %) » pour la quantité choisie (×1, ×10, Max) ;
+  - pour un Frappeur, le gain est par coup ;
+  - aussi sur les améliorations des ouvriers, les améliorations de la forge, les outils, l’enclume et la Maison de la guilde ;
+  - un petit effet secondaire à côté d’un gros gain n’est pas affiché.
+- **La production lisible** :
+  - « +32,5 lingots par seconde » sous le solde, en vert, ou en orange quand un événement la booste ;
+  - « +9 % » monte à côté après un achat qui accélère la forge ;
+  - les cartes d’ouvrier disent « En tout : 2,83/s (9 %) ».
+- **La fiche de production** : un tap sur le solde l’ouvre.
+  - Par seconde : chaque ouvrier avec sa part, puis ce qui les multiplie (améliorations, enclume, héritage, guilde, bénédictions, événements en cours).
+  - Par coup : votre frappe et ses multiplicateurs, les Frappeurs, la Résonance, et la valeur avec le combo du moment.
+- **Équilibrage** (simulateur, mêmes profils qu’avant) : l’arrivée à 1T ne bouge pratiquement pas (actif 8 h 35, casual 17 h 16, idle 18 h 54). Le début est un peu plus lent : 100K en 15 min au lieu de 13 en actif, 1 h 02 au lieu de 56 min en casual.
+- Tests : `tests/guide.test.ts` et `tests/preview.test.ts`. Les e2e passent la première bulle de chaque forge de test (« Je connais le jeu ») et vérifient le tutoriel à part.
 
 ## 0.8.6 — moins de boutons sur téléphone
 

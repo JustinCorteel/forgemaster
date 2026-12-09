@@ -147,7 +147,9 @@ describe('anvil effects', () => {
 
 describe('reforging', () => {
   it('says what is missing', () => {
-    const base = { ...createInitialState(0), ingots: 0 }
+    const fresh = { ...createInitialState(0), ingots: 0 }
+    expect(getAnvilBlocker(fresh)).toBe('locked') // v0.9: the anvil opens with the first tool
+    const base = { ...fresh, guide: { ...fresh.guide, revealed: ['anvil' as const] } }
     expect(getAnvilBlocker(base)).toBe('iron')
     expect(getAnvilBlocker({ ...base, ingots: 1e9 })).toBeNull() // level 1 needs only iron
     const copper = { ...base, anvil: 5, ingots: 1e9 }

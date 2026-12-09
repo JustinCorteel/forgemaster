@@ -13,7 +13,8 @@ export const ORDER_CLIENTS: readonly OrderClientDef[] = [
   {
     id: 'guard',
     name: 'Town Guard',
-    unlockAt: 1_000,
+    // v0.9: with the armory (was 1,000)
+    unlockAt: 20_000,
     productionMinutes: 0.5,
     minimumCost: 150,
     reward: 4,

@@ -39,11 +39,17 @@ with sync_playwright() as p:
     NOTES_READ = ";try { localStorage.setItem('forgemaster.notes', '999.0.0') } catch (e) {}"
     raw_context = b.new_context
 
+    # v0.9: the tutorial's bubbles would sit over what the older checks click. Every test forge
+    # answers "I know the game" to the first one, as a returning player would; the tutorial has its
+    # own checks further down (raw_context).
+    SKIP_COACH = """;(() => { const skip = () => { const b = document.querySelector('[data-testid=coach-skip]'); if (b) b.click() };
+      new MutationObserver(skip).observe(document, { childList: true, subtree: true }) })()"""
+
     def new_context(*args, **kwargs):
         c = raw_context(*args, **kwargs)
         add = c.add_init_script
         c.add_init_script = lambda script=None, **kw: add((script or "") + "\n" + NOTES_READ, **kw)
-        add(NOTES_READ)
+        add(NOTES_READ + SKIP_COACH)
         return c
 
     b.new_context = new_context
@@ -78,8 +84,10 @@ with sync_playwright() as p:
           page.locator(".producer-list > li").first.get_attribute("data-testid") == "producer-striker")
     check("later workers stay hidden at the start",
           page.locator("[data-testid=producer-blacksmith]").count() == 0 and page.locator("[data-testid=producer-teaser]").count() == 1)
-    materials = page.locator(".materials .material__name").all_inner_texts()
-    check("no Coal: Iron leads straight to Copper", "Coal" not in materials and materials[1] == "Copper", str(materials[:3]))
+    # v0.9: a new forge shows the workers alone; the rest appears as it becomes useful.
+    check("a new forge hides what isn't useful yet (materials, upgrades, armory)",
+          page.locator(".resources").count() == 0 and page.locator(".upgrades").count() == 0
+          and page.locator("[data-testid=tab-armory]").count() == 0 and page.locator("[data-testid=gold-coins]").count() == 0)
 
     # --- clicking
     click_anvil(15)
@@ -442,7 +450,8 @@ with sync_playwright() as p:
 
     # --- v0.2: a 0.1 save migrates, the armory pays Gold Coins, tools upgrade
     now_ms = int(time.time() * 1000)
-    v1 = {"version": 1, "gameVersion": "0.1.0", "ingots": 6000, "totalProduced": 9000, "totalClicks": 400,
+    # v0.9: the armory opens at 20,000 ingots produced (it was 1,000).
+    v1 = {"version": 1, "gameVersion": "0.1.0", "ingots": 6000, "totalProduced": 25000, "totalClicks": 400,
           "producers": {"apprentice": 8, "blacksmith": 3}, "purchasedUpgrades": ["steel_hammer"],
           "unlockedAchievements": ["first_strike", "apprentice"], "clickPower": 2, "productionPerSecond": 3.8,
           "lastSavedAt": now_ms}
@@ -825,7 +834,7 @@ with sync_playwright() as p:
           and pgv.locator(".crystal-gauge__label").inner_text().startswith("×"))
     check("Crystal song: listed with the other effects", pgv.locator(".buff:has-text('Crystal Song')").count() == 1,
           pgv.locator(".buffs").inner_text())
-    check("Crystal song: production shows as boosted", pgv.locator(".stat--rate.stat--boosted").count() == 1)
+    check("Crystal song: production shows as boosted", pgv.locator(".balance__rate--boosted").count() == 1)
     pgv.locator(".forge").screenshot(path=OUT + "/crystal_song.png")
     # v0.7.2: the combo meter reads what the tiers pay with the bellows, not the bare +25% / +50%.
     notches = pgv.locator(".combo__notch-label").all_inner_texts()
@@ -1115,6 +1124,8 @@ with sync_playwright() as p:
     pmt = cmt.new_page()
     pmt.goto(URL)
     pmt.wait_for_timeout(800)
+    names = [n for n in pmt.locator(".materials .material__name").all_inner_texts() if n != "Gold Coins"]
+    check("no Coal: Iron leads straight to Copper", "Coal" not in names and len(names) > 1 and names[1] == "Copper", str(names[:3]))
     first = pmt.locator(".material__amount").all_inner_texts()
     heights = set()
     for _ in range(40):
@@ -1251,7 +1262,7 @@ with sync_playwright() as p:
     check("language: the button switches the whole game to French",
           lang_btn.get_attribute("data-lang") == "fr"
           and pl.locator("[data-testid=tab-workers]").inner_text().strip() == "Ouvriers"
-          and "lingots de fer" in pl.locator(".balance").inner_text()
+          and "lingots par seconde" in pl.locator(".balance").inner_text()
           and pl.evaluate("document.documentElement.lang") == "fr",
           pl.locator("[data-testid=tab-workers]").inner_text())
     first_card = pl.locator(".producer").first.inner_text()
@@ -1271,6 +1282,90 @@ with sync_playwright() as p:
     check("language: and back to English", pl.locator("[data-testid=tab-workers]").inner_text().strip() == "Workers")
     check("language: no errors", not l_errors, "; ".join(l_errors)[:200])
     cl.close()
+
+    # --- v0.9: the first hour, step by step (tutorial bubbles, goals, what a purchase adds)
+    ct = raw_context(viewport={"width": 1440, "height": 860})
+    ct.add_init_script(NOTES_READ)
+    pt = ct.new_page()
+    t_errors = []
+    pt.on("pageerror", lambda e: t_errors.append(str(e)))
+    pt.goto(URL)
+    pt.wait_for_timeout(900)
+    coach = pt.locator("[data-testid=coach]")
+    tip = lambda: coach.get_attribute("data-tip") if coach.count() else None
+    goal = lambda: pt.locator("[data-testid=goal-line]").get_attribute("data-goal") if pt.locator("[data-testid=goal-line]").count() else None
+    check("tutorial: a new forge starts with a note on the anvil", tip() == "strike", str(tip()))
+    check("tutorial: the first goal is to strike 20 times", goal() == "strike"
+          and pt.locator("[data-testid=goal-count]").inner_text().replace("\u202f", " ") == "0 / 20")
+    pt.screenshot(path=OUT + "/tutorial_strike.png")
+    tbox = pt.locator(".anvil-button").bounding_box()
+    for _ in range(20):
+        pt.mouse.click(tbox["x"] + tbox["width"] * 0.5, tbox["y"] + tbox["height"] * 0.3)
+        pt.wait_for_timeout(30)
+    pt.wait_for_timeout(400)
+    check("tutorial: striking reads the note, the goal is ticked", tip() == "hire" and "goal-line--done" in (pt.locator("[data-testid=goal-line]").get_attribute("class") or ""),
+          f"{tip()} / {pt.locator('[data-testid=goal-line]').get_attribute('class')}")
+    check("tutorial: the note points at the Apprentice", "coach-target" in (pt.locator("[data-testid=buy-apprentice]").get_attribute("class") or ""))
+    pt.screenshot(path=OUT + "/tutorial_hire.png")
+    gain = pt.locator("[data-testid=gain-apprentice]").inner_text()
+    check("a worker card says what hiring adds", gain == "+0.04/s", gain)
+    pt.locator("[data-testid=buy-apprentice]").click()
+    pt.wait_for_timeout(1900)
+    check("tutorial: hiring reads the note, next goal", tip() is None and goal() == "apprentices", f"{tip()} / {goal()}")
+    check("buying shows what it added by the production", pt.locator("[data-testid=rate-float]").count() <= 1)
+    check("the production per second sits under the balance", pt.locator(".balance [data-testid=per-second]").get_attribute("data-value") == "0.04")
+    pt.locator("[data-testid=open-production]").click()
+    pt.wait_for_timeout(250)
+    sheet = pt.locator("[data-testid=production-sheet]")
+    check("tapping the balance opens the production sheet", sheet.count() == 1
+          and "1 Apprentice" in pt.locator("[data-testid=sheet-worker-apprentice]").inner_text()
+          and pt.locator("[data-testid=sheet-per-strike]").inner_text() == "1", sheet.inner_text()[:160] if sheet.count() else "none")
+    pt.screenshot(path=OUT + "/production_sheet.png")
+    pt.locator("[data-testid=close-production]").click()
+    if DEV:
+        # Jump past 200 ingots produced: the upgrades come into view, with a note.
+        # (A save never holds more ingots than were produced: it would not be written.)
+        pt.evaluate("() => { const e = window.__forgemaster; e.debugState.totalProduced = 460; e.debugState.ingots = 450; e.recalculate() }")
+        pt.wait_for_timeout(600)
+        check("tutorial: the upgrades appear with their note", pt.locator(".upgrades").count() == 1 and tip() == "upgrades", str(tip()))
+        upgrade_gain = pt.locator("[data-testid=gain-upgrade-steel_hammer]").inner_text()
+        check("an upgrade says what it adds now", upgrade_gain == "+1 per strike (+100%)", upgrade_gain)
+        pt.locator("[data-testid=coach-ok]").click()
+        pt.wait_for_timeout(400)
+        check("tutorial: Got it reads a note", tip() is None and "upgrades" in pt.evaluate("JSON.parse(localStorage.getItem('forgemaster.save')).guide.tips"))
+        pt.evaluate("() => { const e = window.__forgemaster; e.debugState.totalProduced = 12000; e.recalculate() }")
+        pt.wait_for_timeout(600)
+        check("tutorial: copper brings the materials, with a note", tip() == "stock" and pt.locator(".resources").count() == 1, str(tip()))
+        pt.locator("[data-testid=coach-ok]").click()
+        pt.evaluate("() => { const e = window.__forgemaster; e.debugState.totalProduced = 20000; e.recalculate() }")
+        pt.wait_for_timeout(600)
+        check("tutorial: the armory tab appears at 20,000 ingots, pointed at", pt.locator("[data-testid=tab-armory]").count() == 1
+              and tip() == "armory" and "coach-target" in (pt.locator("[data-testid=tab-armory]").get_attribute("class") or ""), str(tip()))
+        pt.screenshot(path=OUT + "/tutorial_armory.png")
+        pt.locator("[data-testid=tab-armory]").click()
+        pt.wait_for_timeout(500)
+        check("tutorial: opening the tab reads its note", tip() is None and pt.locator("#tab-armory").count() == 1, str(tip()))
+    pt.locator("[data-testid=coach-skip]").count() and pt.locator("[data-testid=coach-skip]").click()
+    pt.locator("[data-testid=open-saves]").click()
+    pt.locator("[data-testid=replay-tips]").click()
+    pt.wait_for_timeout(300)
+    check("Save & load can show the tutorial again", pt.evaluate("JSON.parse(localStorage.getItem('forgemaster.save')).guide.tips") == [])
+    check("tutorial: no errors", not t_errors, "; ".join(t_errors)[:200])
+    ct.close()
+
+    # A fresh phone: only the workers, no bottom bar until a second section opens.
+    cpt = raw_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    cpt.add_init_script(NOTES_READ)
+    ppt = cpt.new_page()
+    ppt.goto(URL)
+    ppt.wait_for_timeout(800)
+    check("phone: no bottom bar while the workers are the only section", ppt.locator(".phone-nav").count() == 0
+          and ppt.locator("[data-testid=producer-apprentice]").is_visible())
+    check("phone: the tutorial's note fits the screen", ppt.locator("[data-testid=coach]").count() == 1
+          and ppt.locator("[data-testid=coach]").bounding_box()["x"] >= 0
+          and ppt.locator("[data-testid=coach]").bounding_box()["x"] + ppt.locator("[data-testid=coach]").bounding_box()["width"] <= 390)
+    ppt.screenshot(path=OUT + "/tutorial_phone.png")
+    cpt.close()
 
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)

@@ -4,7 +4,10 @@ import type { TierStatus } from '../systems/upgrades'
 import { describeEffect, isWideEffect, shortEffect } from '../systems/upgrades'
 import { L, useLang } from '../i18n'
 import { tProducer, tUpgrade } from '../i18n/data'
-import { formatCompact, formatNumber, formatRate } from '../utils/format'
+import type { Gain } from '../systems/preview'
+import { formatCompact, formatNumber, formatPercent, formatRate } from '../utils/format'
+import { gainText } from '../i18n/gain'
+import { GainTag } from './GainTag'
 import { Icon } from './Icon'
 
 export interface TierView {
@@ -35,6 +38,11 @@ interface Props {
   byproductRate: number
   byproductName: string | null
   byproductIcon: string | null
+  /** v0.9: what buying (the quantity of the current mode) adds, and the upgrade on offer. */
+  gain: Gain | null
+  offerGain: Gain | null
+  /** Their words, so memo compares strings rather than new objects every tick. */
+  gainKey: string
   onBuy: (id: string) => void
   onBuyUpgrade: (id: string) => void
 }
@@ -54,7 +62,7 @@ function tierTitle(tier: TierView): string {
 /** Re-render only when something shown on the card changed (the panel re-renders 10 times a second). */
 function sameCard(a: Props, b: Props): boolean {
   for (const key of Object.keys(a) as (keyof Props)[]) {
-    if (key === 'tiers' || key === 'quote') continue
+    if (key === 'tiers' || key === 'quote' || key === 'gain' || key === 'offerGain') continue
     if (a[key] !== b[key]) return false
   }
   return (
@@ -77,6 +85,8 @@ export const ProducerCard = memo(function ProducerCard({
   byproductRate,
   byproductName,
   byproductIcon,
+  gain,
+  offerGain,
   onBuy,
   onBuyUpgrade,
 }: Props) {
@@ -108,7 +118,7 @@ export const ProducerCard = memo(function ProducerCard({
                 <span>{L(`+${formatRate(unitRate)} per strike each`, `+${formatRate(unitRate)} par coup chacun`)}</span>
                 {owned > 0 && (
                   <span className="producer__total">
-                    {L(`+${formatRate(totalRate)} per strike total`, `+${formatRate(totalRate)} par coup au total`)}
+                    {L(`In all: +${formatRate(totalRate)} per strike`, `En tout : +${formatRate(totalRate)} par coup`)}
                   </span>
                 )}
               </>
@@ -116,13 +126,16 @@ export const ProducerCard = memo(function ProducerCard({
               <>
                 <span>{L(`${formatRate(unitRate)}/s each`, `${formatRate(unitRate)}/s chacun`)}</span>
                 {owned > 0 && (
-                  <span className="producer__total">
-                    {L(`${formatRate(totalRate)}/s total`, `${formatRate(totalRate)}/s au total`)}
-                    {shareOfProduction > 0 &&
-                      L(
-                        ` (${shareOfProduction < 0.01 ? '<1' : Math.round(shareOfProduction * 100)}%)`,
-                        ` (${shareOfProduction < 0.01 ? '<1' : Math.round(shareOfProduction * 100)} %)`,
-                      )}
+                  <span className="producer__total" data-testid={`total-${def.id}`}>
+                    {L(`In all: ${formatRate(totalRate)}/s`, `En tout : ${formatRate(totalRate)}/s`)}
+                    {shareOfProduction > 0 && (
+                      <span
+                        className="producer__share"
+                        title={L('Of all your production', 'De toute votre production')}
+                      >
+                        {` (${shareOfProduction < 0.01 ? '<1%' : formatPercent(shareOfProduction)})`}
+                      </span>
+                    )}
                   </span>
                 )}
                 {byproductRate > 0 && byproductName && (
@@ -133,12 +146,15 @@ export const ProducerCard = memo(function ProducerCard({
               </>
             )}
           </p>
-          <span
-            className={`price${quote.affordable ? '' : ' price--short'}`}
-            title={L(`${formatNumber(quote.cost)} ingots`, `${formatNumber(quote.cost)} lingots`)}
-          >
-            <Icon id="iron" size={20} />
-            {formatCompact(quote.cost)}
+          <span className="producer__deal">
+            <GainTag gain={gain} short testId={`gain-${def.id}`} />
+            <span
+              className={`price${quote.affordable ? '' : ' price--short'}`}
+              title={L(`${formatNumber(quote.cost)} ingots`, `${formatNumber(quote.cost)} lingots`)}
+            >
+              <Icon id="iron" size={20} />
+              {formatCompact(quote.cost)}
+            </span>
           </span>
           <button
             type="button"
@@ -181,7 +197,10 @@ export const ProducerCard = memo(function ProducerCard({
           </ol>
           {offer ? (
             <div className="worker-upgrades__offer">
-              <span className="worker-upgrades__text" title={`${offer.name}: ${offer.description}`}>
+              <span
+                className="worker-upgrades__text"
+                title={`${offer.name}: ${offer.description}${offerGain ? ` (${gainText(offerGain)})` : ''}`}
+              >
                 <span className="worker-upgrades__name">{offer.name}</span>
                 <span
                   className={`worker-upgrades__effect${isWideEffect(offer.effect) ? ' worker-upgrades__effect--wide' : ''}`}
@@ -189,6 +208,7 @@ export const ProducerCard = memo(function ProducerCard({
                 >
                   {shortEffect(offer.effect)}
                 </span>
+                <GainTag gain={offerGain} short ratio={false} testId={`gain-upgrade-${offer.id}`} />
               </span>
               <span
                 className={`price price--small${offerAffordable ? '' : ' price--short'}`}

@@ -255,6 +255,17 @@ export function SaveDialog({ snapshot, engine, onClose, onRequestReset, onOpenNo
           <button type="button" className="button button--parchment" onClick={onOpenNotes} data-testid="open-notes-saves">
             {L(`What's new in ${GAME_VERSION}`, `Nouveautés de la ${GAME_VERSION}`)}
           </button>
+          <button
+            type="button"
+            className="button button--parchment"
+            onClick={() => {
+              engine.replayTips()
+              onClose()
+            }}
+            data-testid="replay-tips"
+          >
+            {L('Show the tutorial again', 'Revoir le tutoriel')}
+          </button>
           {notice?.where === 'status' && (
             <span className="save-notice" role="status">
               {notice.text}

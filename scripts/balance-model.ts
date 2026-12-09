@@ -189,6 +189,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
   let blessings = 0
   let anvilDiscount = 0
   let merchantIn = MERCHANT.visitEverySeconds
+  let merchantSeen = false
   let materialsFound = 0
   const scrollsTaken: Record<string, number> = {}
   let jackpotIngots = 0
@@ -351,6 +352,8 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
   const anvilCandidate = () => {
     const next = getAnvilLevelCost(anvilLevel + 1)
     if (!next) return null
+    // v0.9: the anvil opens with the first tool bought.
+    if (anvilLevel === 0 && !Object.values(tools).some((l) => l > 0)) return null
     if (next.material && !isMaterialDiscovered(next.material, total)) return null
     if (next.material && (materials[next.material] ?? 0) < next.materialAmount) return null
     if (coins < next.coins) return null
@@ -611,8 +614,14 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
       const found = getReachedMilestones(total).length
       const newMaterial = found > Math.max(1, materialsFound)
       materialsFound = found
-      merchantIn -= 1
-      if (newMaterial || merchantIn <= 0) {
+      // v0.9: he first comes once there is gold to spend, firstVisitSeconds after the first coin.
+      const goldOpen = coinsEarned > 0 || Object.values(tools).some((l) => l > 0)
+      if (goldOpen && !merchantSeen) {
+        merchantSeen = true
+        merchantIn = Math.min(merchantIn, MERCHANT.firstVisitSeconds)
+      }
+      if (goldOpen) merchantIn -= 1
+      if (goldOpen && (newMaterial || merchantIn <= 0)) {
         merchantIn = MERCHANT.visitEverySeconds
         const e = evaluate()
         const rates = materialRates()

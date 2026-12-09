@@ -46,7 +46,7 @@ describe('Shop Sign', () => {
     expect(getReputationTarget(100, 0.5)).toBe(getReputationTarget(100) / 2)
     const guard = ORDER_CLIENTS[0]
     expect(priceOrder(guard, 1000, 0.5)).toBe(priceOrder(guard, 1000) / 2)
-    const order = createOrder(1, 0, 1e4, 1000, () => 0, {}, 0.5)
+    const order = createOrder(1, 0, BALANCE.armory.unlockAt, 1000, () => 0, {}, 0.5)
     // A roll of 0 is a common order: ×0.7 on top of the sign's ×0.5.
     expect(order.rarity).toBe('common')
     expect(order.cost).toBe(priceOrder(guard, 1000, 0.5 * 0.7))

@@ -10,6 +10,8 @@ import { formatNumber } from '../utils/format'
 import { BALANCE } from '../data/balance'
 import { getMaterialStock, getMintableCoins, isMaterialDiscovered } from '../systems/materials'
 import { GuildHall } from './GuildHall'
+import { GainTag } from './GainTag'
+import { gainOfTool } from '../systems/preview'
 import { HammerIcon } from './anvilArt'
 import { Icon } from './Icon'
 import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
@@ -61,6 +63,7 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
                       {L('Next: ', 'Ensuite : ')}
                       <strong>{next.name}</strong>. {describeToolEffect(next.effect)}.
                     </p>
+                    <GainTag gain={gainOfTool(state, def.id)} testId={`gain-tool-${def.id}`} />
                     <div className="tool__buy">
                       <span className={`price price--coins${affordable ? '' : ' price--short'}`}>
                         <Icon id="goldCoin" size={18} />

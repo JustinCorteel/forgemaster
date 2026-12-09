@@ -16,6 +16,7 @@ import { ForgeBackdrop, type BackdropHandle } from './ForgeBackdrop'
 import { workshopFor } from './workshopProps'
 import { prefersReducedMotion } from './forgeScene'
 import { FloatingNumber, type FloatItem } from './FloatingNumber'
+import { GoalLine } from './GoalLine'
 import { Icon } from './Icon'
 import { byTestId, flash, pop, shake } from './juice'
 import { MerchantDialog } from './MerchantDialog'
@@ -559,6 +560,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
           )}
         </p>
         <ComboMeter combo={snapshot.combo} />
+        <GoalLine state={snapshot.state} />
       </div>
     </section>
   )

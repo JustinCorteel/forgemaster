@@ -181,3 +181,10 @@
     min-height: 440px;
   }
 }
+
+/* v0.9: before the first upgrade is in sight, the forge and the workers fill the screen. */
+@media (min-width: 1001px) {
+  .app[data-upgrades='off'] {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
