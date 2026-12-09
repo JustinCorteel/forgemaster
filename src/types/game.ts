@@ -245,6 +245,10 @@ export interface LegacyState {
   bestRun: number
   /** When this run started (ms). */
   runStartedAt: number
+  /** v0.10: time with the forge open this run, in seconds. */
+  runPlayed: number
+  /** v0.10: the generations before this one, oldest first (the last 50). */
+  history: RunRecord[]
 }
 
 // ---------------------------------------------------------------------------
@@ -261,6 +265,23 @@ export interface RecordsState {
   scrolls: number
   /** Legendary armory orders delivered (v0.6.1; missing in older saves). */
   legendaryOrders: number
+  /** v0.10, for the stats page (0 in older saves): time with the forge open, in seconds… */
+  playedSeconds: number
+  /** …the best single strike… */
+  bestStrike: number
+  /** …events caught, orders delivered, over the whole lineage. */
+  eventsCaught: number
+  ordersDelivered: number
+}
+
+/** v0.10: one generation that passed the forge on, for the lineage's history. */
+export interface RunRecord {
+  generation: number
+  /** Time with the forge open during that run, in seconds. */
+  played: number
+  produced: number
+  embers: number
+  endedAt: number
 }
 
 export type ScrollRarity = 'common' | 'rare' | 'epic'
@@ -381,6 +402,8 @@ export interface GuideState {
   tips: string[];
   /** Index of the current first-hour goal; GOALS.length once all are done. */
   goal: number;
+  /** v0.10: the king's commissions collected (index of the next one; COMMISSIONS.length once all are). */
+  commission: number;
 }
 
 export type BuyMode = 1 | 10 | 'max';
@@ -502,6 +525,11 @@ export interface OfflineReport {
   limitSeconds?: number;
   /** v0.9.1 Rune of Temper: seconds of it paid at full rate (included in `gain`). */
   temperedSeconds?: number;
+  /** v0.10: after the limit, seconds counted at the low fires' rate (`slowEfficiency`), and their gain (in `gain`). */
+  slowSeconds?: number;
+  slowEfficiency?: number;
+  /** The low fires' longest stretch (BALANCE.offline.slowSeconds). */
+  slowLimitSeconds?: number;
 }
 
 export interface ClickResult {

@@ -790,6 +790,7 @@ export function UiGlyph({
     | 'vibrate'
     | 'vibrateOff'
     | 'save'
+    | 'journal'
   size?: number
 }) {
   const common = {
@@ -839,6 +840,15 @@ export function UiGlyph({
       return (
         <svg {...common}>
           <path d="M5 12.5 L10 17 L19 7" />
+        </svg>
+      )
+    case 'journal':
+      // v0.10: a bound book with a bookmark: help, stats and the lineage.
+      return (
+        <svg {...common}>
+          <path d="M5 4.5 A1.5 1.5 0 0 1 6.5 3 H19 V18 H6.5 A1.5 1.5 0 0 0 5 19.5 Z" fill="currentColor" fillOpacity=".25" />
+          <path d="M5 19.5 A1.5 1.5 0 0 0 6.5 21 H19 V18" />
+          <path d="M14 3 V9.5 L15.75 8.2 L17.5 9.5 V3" />
         </svg>
       )
     case 'close':

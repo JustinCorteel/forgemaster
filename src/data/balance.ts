@@ -19,6 +19,12 @@ export const BALANCE = {
      * stage of the game (8 h used to skip about 2 h of play per return).
      */
     maxSeconds: 2 * 3600,
+    /**
+     * v0.10: then the fires burn low. Up to this much more at `slowEfficiency`, so a night away
+     * (8 h) brings about 1 h 55 of production instead of 1 h: still worth less than playing.
+     */
+    slowSeconds: 8 * 3600,
+    slowEfficiency: 0.15,
     /** Shorter absences are credited silently, without the reward modal. */
     modalMinSeconds: 30,
   },

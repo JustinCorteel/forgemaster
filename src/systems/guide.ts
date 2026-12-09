@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance'
+import { COMMISSIONS, type CommissionDef } from '../data/commissions'
 import { MILESTONES } from '../data/milestones'
 import { GLOBAL_UPGRADES } from '../data/upgrades'
 import type { GameState, GuideState, Section } from '../types/game'
@@ -41,7 +42,7 @@ function hasTool(s: Pick<GameState, 'tools'>): boolean {
 }
 
 export function createGuide(): GuideState {
-  return { revealed: [], tips: [], goal: 0 }
+  return { revealed: [], tips: [], goal: 0, commission: 0 }
 }
 
 /** Shown already, or reached now. */
@@ -97,9 +98,33 @@ export function guideForOldSave(state: Progress & { guide?: GuideState }): Guide
   const withGuide = { ...state, guide: base }
   const revealed = SECTIONS.filter((s) => REACHED[s](withGuide))
   const veteran = state.totalProduced >= BALANCE.armory.unlockAt || state.legacy.retirements > 0
-  const guide: GuideState = { revealed, tips: veteran ? [ALL_TIPS] : [], goal: 0 }
+  const guide: GuideState = { revealed, tips: veteran ? [ALL_TIPS] : [], goal: 0, commission: firstCommission(state) }
   return { ...guide, goal: currentGoal({ ...state, guide }) }
 }
 
 /** In `tips`: the player said "I know" to the tutorial. */
 export const ALL_TIPS = 'all'
+
+// ------------------------------------------------------------------ the king's commissions (v0.10)
+
+/** A smith who has already passed the forge on doesn't get the commissions (they lead to that). */
+export function firstCommission(state: { legacy: { retirements: number } }): number {
+  return state.legacy.retirements > 0 ? COMMISSIONS.length : 0
+}
+
+export interface CommissionView {
+  index: number
+  def: CommissionDef
+  value: number
+  done: boolean
+}
+
+/** The commission on offer: after the first hour's goals, until all ten are collected. */
+export function currentCommission(state: GameState): CommissionView | null {
+  if (state.guide.goal < GOALS.length) return null
+  const index = state.guide.commission
+  const def = COMMISSIONS[index]
+  if (!def) return null
+  const value = def.progress(state)
+  return { index, def, value: Math.min(def.target, value), done: value + 1e-9 >= def.target }
+}

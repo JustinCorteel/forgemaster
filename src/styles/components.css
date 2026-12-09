@@ -4819,3 +4819,273 @@ p.save-notice {
   font-weight: 700;
   color: var(--color-success);
 }
+
+/* ================================================================ King's commissions (v0.10) */
+
+.goal-line--commission {
+  border-color: rgba(201, 160, 94, 0.55);
+  background: linear-gradient(90deg, rgba(74, 46, 20, 0.6), rgba(26, 17, 11, 0.5));
+}
+
+/* A wax seal: the king's mark. */
+.goal-line__seal {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d2453a, #7c1a14 70%);
+  box-shadow: 0 0 0 2px rgba(124, 26, 20, 0.35);
+}
+
+.goal-line__step {
+  margin-left: 6px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-faint);
+}
+
+.goal-line__reward {
+  display: block;
+  font-size: 12.5px;
+  color: var(--color-gold);
+}
+
+.goal-line__collect {
+  flex: none;
+}
+
+.goal-line--ready {
+  border-color: rgba(128, 166, 106, 0.85);
+  animation: goal-done 1600ms ease-out infinite;
+}
+
+.goal-line--ready .goal-line__label {
+  color: var(--color-success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goal-line--ready {
+    animation: none;
+  }
+}
+
+/* v0.10: the absence along the fires: full, then low, then the forge waits. */
+.offline-fires {
+  position: relative;
+  display: flex;
+  height: 26px;
+  margin: 10px 0 14px;
+  border: 1px solid rgba(94, 63, 34, 0.45);
+  border-radius: 5px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.offline-fires__full,
+.offline-fires__low {
+  flex-basis: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.offline-fires__full {
+  color: #fff3d6;
+  background: linear-gradient(90deg, #d9701f, #b8521a);
+}
+
+.offline-fires__low {
+  color: var(--color-parchment-ink);
+  background: linear-gradient(90deg, rgba(185, 110, 50, 0.45), rgba(120, 80, 45, 0.2));
+}
+
+/* Where the absence ended. */
+.offline-fires__mark {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--color-parchment-ink);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+
+/* v0.10: what an heir would get, before the forge can pass on. */
+.legacy-retire__preview {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.legacy-retire__preview strong {
+  color: var(--color-ember-light);
+}
+
+/* ================================================================ The smith's journal (v0.10) */
+
+.journal {
+  display: grid;
+  gap: 14px;
+  text-align: left;
+}
+
+.journal__tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid rgba(94, 63, 34, 0.35);
+}
+
+.journal__tab {
+  margin-bottom: -1px;
+  padding: 6px 14px 7px;
+  border: 1px solid transparent;
+  border-radius: 4px 4px 0 0;
+  background: none;
+  color: var(--color-parchment-muted);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.journal__tab:hover {
+  color: var(--color-parchment-ink);
+}
+
+.journal__tab--on {
+  color: var(--color-parchment-ink);
+  border-color: rgba(94, 63, 34, 0.35);
+  border-bottom-color: #efe0bb;
+  background: rgba(255, 246, 222, 0.55);
+}
+
+.journal__tab:focus-visible {
+  outline: 2px solid var(--color-ember);
+  outline-offset: 1px;
+}
+
+.journal__intro {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--color-parchment-muted);
+}
+
+.journal__topic {
+  border-bottom: 1px solid rgba(94, 63, 34, 0.2);
+}
+
+.journal__topic > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 2px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.journal__topic > summary::-webkit-details-marker {
+  display: none;
+}
+
+.journal__topic > summary::before {
+  content: '';
+  flex: none;
+  width: 0;
+  height: 0;
+  border-left: 6px solid var(--color-bronze);
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  transition: rotate 150ms ease-out;
+}
+
+.journal__topic[open] > summary::before {
+  rotate: 90deg;
+}
+
+.journal__topic > summary:focus-visible {
+  outline: 2px solid var(--color-ember);
+  outline-offset: 1px;
+}
+
+.journal__topic > p {
+  margin: 0 0 8px 14px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.journal__topic > p:last-child {
+  margin-bottom: 12px;
+}
+
+.lineage {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lineage th,
+.lineage td {
+  padding: 6px 6px;
+  text-align: right;
+  border-bottom: 1px solid rgba(94, 63, 34, 0.2);
+}
+
+.lineage th:first-child {
+  text-align: left;
+}
+
+.lineage thead th {
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--color-parchment-muted);
+  border-bottom-color: rgba(94, 63, 34, 0.4);
+}
+
+.lineage__now {
+  background: rgba(255, 246, 222, 0.5);
+}
+
+.lineage__now td:last-child {
+  color: var(--color-ember);
+  font-weight: 700;
+}
+
+.lineage__tag {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--color-parchment-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal__topic > summary::before {
+    transition: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .journal__tab {
+    padding: 6px 10px 7px;
+    font-size: 16px;
+  }
+
+  .lineage {
+    font-size: 13.5px;
+  }
+
+  .lineage th,
+  .lineage td {
+    padding: 6px 3px;
+  }
+}

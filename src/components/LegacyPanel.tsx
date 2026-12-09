@@ -3,7 +3,7 @@ import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
 import { LEGACY, MASTERS } from '../data/legacy'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
-import { describeMaster, getMasterCost, getMasterLevel, isMasterMaxed } from '../systems/legacy'
+import { describeMaster, getMasterCost, getMasterLevel, isMasterMaxed, totalEmbersFor } from '../systems/legacy'
 import { L, plural } from '../i18n'
 import { tMaster } from '../i18n/data'
 import { formatCompact, formatDuration, formatFixed, formatNumber, formatPercent } from '../utils/format'
@@ -26,6 +26,9 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
   const runTime = legacy.runStartedAt > 0 ? formatDuration((now - legacy.runStartedAt) / 1000) : null
   const toNextEmber = Math.max(0, view.nextEmberAt - state.totalProduced)
   const heirMultiplier = 1 + perEmber * (legacy.totalEmbers + view.pending)
+  // v0.10: before the forge can pass on, what an heir would get at the threshold.
+  const embersAtUnlock = Math.max(0, totalEmbersFor(legacy.pastProduced + LEGACY.unlockAt) - legacy.totalEmbers)
+  const heirAtUnlock = 1 + perEmber * (legacy.totalEmbers + embersAtUnlock)
 
   const retire = () => {
     setConfirming(false)
@@ -106,6 +109,21 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
                 `${formatCompact(view.runProduced)} sur ${formatCompact(LEGACY.unlockAt)}`,
               )}
             </p>
+            {embersAtUnlock > 0 && (
+              <p className="legacy-retire__preview" data-testid="legacy-preview">
+                {L('There, your heir would receive ', 'À ce moment-là, votre héritier recevrait ')}
+                <strong>
+                  {L(
+                    `${formatNumber(embersAtUnlock)} Embers`,
+                    `${formatNumber(embersAtUnlock)} ${plural(embersAtUnlock, 'Braise', 'Braises')}`,
+                  )}
+                </strong>
+                {L(
+                  `: ×${mult(heirAtUnlock)} production and blow from the first strike, for good. And more if you keep forging first.`,
+                  ` : ×${mult(heirAtUnlock)} en production et en frappe dès le premier coup, pour toujours. Et plus encore si vous continuez de forger avant.`,
+                )}
+              </p>
+            )}
           </>
         ) : view.pending < 1 ? (
           <p className="legacy-retire__text">

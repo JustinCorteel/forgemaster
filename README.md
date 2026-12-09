@@ -1,6 +1,34 @@
-# FORGEMASTER — Prototype 0.9.3
+# FORGEMASTER — Prototype 0.10.0
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.10.0 — un but après la première heure, et un journal
+
+- **Les commandes du roi.** Quand les objectifs de la première heure sont faits, la ligne sous l'enclume propose dix commandes plus longues, une à la fois, chacune avec sa récompense à recevoir (bouton « Recevoir ») :
+
+  | # | Commande | Récompense |
+  |---|---|---|
+  | 1 | Embaucher un Maître forgeron | 25 pièces d'or |
+  | 2 | Livrer 25 commandes | 30 min de matériaux |
+  | 3 | Enclume d'acier (niveau 11) | visite du marchand |
+  | 4 | Un Golem de forge | 20 min de production |
+  | 5 | Deux runes serties | 60 pièces d'or |
+  | 6 | Une relique | 1 h de matériaux |
+  | 7 | Enclume dorée (niveau 16) | 150 pièces d'or |
+  | 8 | 100 millions de lingots produits | visite du marchand |
+  | 9 | 1 milliard produit | 30 min de production |
+  | 10 | Transmettre la forge | 3 Braises, reçues par l'héritier |
+
+  Elles vont de la fin de la première heure au premier Héritage (1 milliard vers 3 h 15 en jeu actif, 7 h 30 en casual, d'après le simulateur). Une visite du marchand attend s'il est déjà à l'établi. Une lignée qui a déjà transmis la forge ne les reçoit pas.
+- **L'absence rapporte plus.** 2 h à 50 % comme avant, puis des « feux couvés » à 15 % pendant 8 h de plus au maximum. Une nuit de 8 h rapporte environ 1 h 55 de production au lieu de 1 h, toujours moins que jouer. Le rapport de retour montre une frise : la part à plein feu, la part en feux couvés, et l'endroit où la forge s'est arrêtée si l'absence a dépassé 10 h. Le Veilleur de nuit et la Trempe allongent toujours la première partie.
+- **L'Héritage se voit plus tôt.** Dès 100 millions, l'onglet Héritage dit ce que le premier héritier recevrait à 1 milliard (20 Braises, ×1,60 production et frappe).
+  - Le seuil reste à 1 milliard. À 300 millions, le casual ne gagnerait qu'environ 1 h 30 (6 h au lieu de 7 h 28), et le premier héritier partirait avec 9 Braises au lieu de 20 : un départ plus faible pour un gain de temps modeste.
+- **Le journal du forgeron** (le livre dans l'en-tête), en trois onglets :
+  - **Guide** : une fiche par partie du jeu déjà ouverte, avec vos chiffres du moment (ce que rapporte un coup, les paliers du combo avec vos soufflets, vos runes et leur niveau, l'enclume, le marchand, l'absence avec votre durée de Veilleur de nuit…). Les nouvelles parties s'ajoutent à mesure qu'elles s'ouvrent.
+  - **Statistiques** : la génération en cours (temps à la forge, lingots, production, commandes) et toute la lignée (temps, lingots, coups, meilleur coup, commandes, commandes légendaires, événements, étincelles, étoiles filantes, parchemins, reliques, héritiers, Braises).
+  - **Lignée** : une ligne par génération (temps à la forge, lingots, Braises), la partie en cours en tête.
+- **Ce qui est compté depuis la 0.10** : temps à la forge, meilleur coup, commandes livrées et événements attrapés sur toute la lignée. Ils partent de 0 dans une ancienne sauvegarde. Les générations transmises avant la 0.10 n'ont pas de ligne dans l'historique (le journal le dit). Une entrée d'historique abîmée est ignorée, la sauvegarde reste valide.
+- Pas d'indicateur « forge pleine dans X » pendant l'absence : sans serveur, le jeu ne peut pas prévenir quand il est fermé. L'information est dans le rapport de retour et dans la fiche « Pendant votre absence » du guide.
 
 ## 0.9.3 — les runes s'améliorent
 

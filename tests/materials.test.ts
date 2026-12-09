@@ -112,7 +112,7 @@ describe('materials', () => {
     expect(made).toBeCloseTo(5 * FURNACE * 3600 * BALANCE.offline.efficiency, 0)
   })
 
-  it('materials made while away stop at the same limit as iron', () => {
+  it('materials made while away follow the same rules as iron (2 h at 50%, then the low fires)', () => {
     const storage = createMemoryStorage()
     const first = makeEngine(storage)
     const s = first.engine.debugState as { producers: Record<string, number>; totalProduced: number; ingots: number }
@@ -124,7 +124,8 @@ describe('materials', () => {
     const before = first.engine.debugState.materials.copper ?? 0
     const { engine } = makeEngine(storage, first.clock.t + 2 * 86_400_000)
     const made = (engine.debugState.materials.copper ?? 0) - before
-    expect(made).toBeCloseTo(5 * FURNACE * BALANCE.offline.maxSeconds * BALANCE.offline.efficiency, 0)
+    const o = BALANCE.offline
+    expect(made).toBeCloseTo(5 * FURNACE * (o.maxSeconds * o.efficiency + o.slowSeconds * o.slowEfficiency), 0)
     expect(engine.getSnapshot().offlineReport?.materials?.copper).toBeCloseTo(made, 0)
   })
 

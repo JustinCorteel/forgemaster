@@ -1,5 +1,6 @@
 import { STORAGE_PREFIX } from '../config'
-import { createGuide, GOALS, guideForOldSave, SECTIONS } from './guide'
+import { createGuide, firstCommission, GOALS, guideForOldSave, SECTIONS } from './guide'
+import { COMMISSIONS } from '../data/commissions'
 import { createHammer, migrateResonance } from './hammer'
 import { RUNE_MAP, RUNE_MAX_LEVEL } from '../data/hammer'
 import { LEGEND_MAP, legendFor } from '../data/legends'
@@ -20,12 +21,13 @@ import type {
   MerchantState,
   OrderRarity,
   RecordsState,
+  RunRecord,
 } from '../types/game'
 import { createLegacy } from './legacy'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
-export const GAME_VERSION = '0.9.3'
+export const GAME_VERSION = '0.10.0'
 /** Most orders that can wait on the armory board (kept in sync with BALANCE.armory.capacity). */
 const MAX_SAVED_ORDERS = 10
 
@@ -69,7 +71,17 @@ export function createInitialState(now: number): GameState {
 }
 
 export function createRecords(): RecordsState {
-  return { bestStep: 0, sparks: 0, starfalls: 0, scrolls: 0, legendaryOrders: 0 }
+  return {
+    bestStep: 0,
+    sparks: 0,
+    starfalls: 0,
+    scrolls: 0,
+    legendaryOrders: 0,
+    playedSeconds: 0,
+    bestStrike: 0,
+    eventsCaught: 0,
+    ordersDelivered: 0,
+  }
 }
 
 /** Kept here (not in systems/merchant) so saves don't pull in the whole merchant system. */
@@ -255,7 +267,7 @@ export function validateState(raw: unknown): GameState | null {
     hammer,
   }
   // v0.9: the first hour. A save from before has none: it gets what it has reached.
-  state.guide = validateGuide(raw.guide) ?? guideForOldSave(state)
+  state.guide = validateGuide(raw.guide, state.legacy.retirements) ?? guideForOldSave(state)
   return state
 }
 
@@ -282,13 +294,17 @@ function validateHammer(raw: unknown): HammerState | null {
   return { weight: Math.min(1000, Math.floor(weight)), runes, levels, slots, temper: Math.min(temper, 365 * 86_400) }
 }
 
-function validateGuide(raw: unknown): GuideState | null {
+function validateGuide(raw: unknown, retirements: number): GuideState | null {
   if (!isPlainObject(raw)) return null
   if (!isStringArray(raw.revealed) || !isStringArray(raw.tips) || !isFiniteNonNegative(raw.goal)) return null
+  // v0.10: the king's commissions (a save from before starts them, unless it has an heir already).
+  const commission = raw.commission === undefined ? firstCommission({ legacy: { retirements } }) : raw.commission
+  if (!isFiniteNonNegative(commission)) return null
   return {
     revealed: [...new Set(raw.revealed)].filter((s): s is Section => (SECTIONS as readonly string[]).includes(s)),
     tips: [...new Set(raw.tips)].slice(0, 100),
     goal: Math.min(GOALS.length, Math.floor(raw.goal)),
+    commission: Math.min(COMMISSIONS.length, Math.floor(commission)),
   }
 }
 
@@ -299,12 +315,22 @@ function validateRecords(raw: unknown): RecordsState | null {
   // Legendary orders delivered: added in 0.6.1, so older saves don't have it.
   const legendaryOrders = raw.legendaryOrders === undefined ? 0 : raw.legendaryOrders
   if (!isFiniteNonNegative(legendaryOrders)) return null
+  // v0.10: the stats page's counters (0 in older saves).
+  const extra = (key: string) => (raw[key] === undefined ? 0 : raw[key])
+  const [playedSeconds, bestStrike, eventsCaught, ordersDelivered] = ['playedSeconds', 'bestStrike', 'eventsCaught', 'ordersDelivered'].map(
+    extra,
+  )
+  if (![playedSeconds, bestStrike, eventsCaught, ordersDelivered].every(isFiniteNonNegative)) return null
   return {
     bestStep: bestStep as number,
     sparks: Math.floor(sparks as number),
     starfalls: Math.floor(starfalls as number),
     scrolls: Math.floor(scrolls as number),
     legendaryOrders: Math.floor(legendaryOrders),
+    playedSeconds: playedSeconds as number,
+    bestStrike: bestStrike as number,
+    eventsCaught: Math.floor(eventsCaught as number),
+    ordersDelivered: Math.floor(ordersDelivered as number),
   }
 }
 
@@ -356,6 +382,25 @@ function validateLegacy(raw: unknown): LegacyState | null {
     if (!def || level === 0) continue // a master removed from the game: dropped
     masters[id] = def.maxLevel === undefined ? level : Math.min(def.maxLevel, level)
   }
+  // v0.10: time played this run and the history of generations (absent from older saves).
+  const runPlayed = raw.runPlayed === undefined ? 0 : raw.runPlayed
+  if (!isFiniteNonNegative(runPlayed)) return null
+  // The history is only told, never used for a number: a broken entry is dropped, not the save.
+  const history: RunRecord[] = []
+  if (Array.isArray(raw.history)) {
+    for (const entry of raw.history.slice(-50)) {
+      if (!isPlainObject(entry)) continue
+      const { generation, played, produced, embers: got, endedAt } = entry
+      if (![generation, played, produced, got, endedAt].every(isFiniteNonNegative)) continue
+      history.push({
+        generation: Math.floor(generation as number),
+        played: played as number,
+        produced: produced as number,
+        embers: Math.floor(got as number),
+        endedAt: endedAt as number,
+      })
+    }
+  }
   return {
     embers: Math.floor(embers),
     totalEmbers: Math.floor(totalEmbers),
@@ -366,6 +411,8 @@ function validateLegacy(raw: unknown): LegacyState | null {
     relics,
     bestRun,
     runStartedAt,
+    runPlayed,
+    history,
   }
 }
 
@@ -553,7 +600,11 @@ export function decodeSaveText(text: string): { state: GameState | null; error?:
   const at = trimmed.indexOf(SAVE_CODE_PREFIX)
   if (at < 0) return decodeCodeBody(trimmed.replace(/\s+/g, ''))
   // Pieces of code split by line breaks; try them all, then fewer, in case a sentence follows.
-  const pieces = trimmed.slice(at + SAVE_CODE_PREFIX.length).match(/^[A-Za-z0-9+/=_-]+(?:\s+[A-Za-z0-9+/=_-]+)*/)?.[0].split(/\s+/) ?? []
+  const pieces =
+    trimmed
+      .slice(at + SAVE_CODE_PREFIX.length)
+      .match(/^[A-Za-z0-9+/=_-]+(?:\s+[A-Za-z0-9+/=_-]+)*/)?.[0]
+      .split(/\s+/) ?? []
   let last: { state: GameState | null; error?: string } = { state: null, error: 'not a save code' }
   for (let count = pieces.length; count >= 1; count--) {
     last = decodeCodeBody(pieces.slice(0, count).join(''))

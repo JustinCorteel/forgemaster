@@ -16,6 +16,8 @@ export function createLegacy(now: number): LegacyState {
     relics: [],
     bestRun: 0,
     runStartedAt: now,
+    runPlayed: 0,
+    history: [],
   }
 }
 

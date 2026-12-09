@@ -17,6 +17,7 @@ import { getBlessingMultiplier } from '../src/systems/production'
 import {
   createInitialState,
   createMemoryStorage,
+  createRecords,
   parseSave,
   SAVE_VERSION,
   serializeState,
@@ -247,7 +248,7 @@ describe('v0.6 saves', () => {
     delete v6.merchant
     const { state } = parseSave(JSON.stringify(v6))
     expect(state?.version).toBe(SAVE_VERSION)
-    expect(state?.records).toEqual({ bestStep: 0, sparks: 0, starfalls: 0, scrolls: 0, legendaryOrders: 0 })
+    expect(state?.records).toEqual(createRecords())
     expect(state?.merchant.offer).toBeNull()
   })
 

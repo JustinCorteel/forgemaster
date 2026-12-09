@@ -21,6 +21,8 @@ interface Props {
   onOpenNotes: () => void
   /** v0.9: the balance opens the production sheet. */
   onOpenProduction: () => void
+  /** v0.10: the smith's journal (guide, stats, lineage). */
+  onOpenJournal: () => void
 }
 
 /** The compact phone header (see phone.css): long numbers there use the short form ("5.00M"). */
@@ -47,6 +49,7 @@ export function Header({
   onOpenSaves,
   onOpenNotes,
   onOpenProduction,
+  onOpenJournal,
 }: Props) {
   const { state, effectiveProduction, strikeValue } = snapshot
   const compact = useCompactHeader()
@@ -190,6 +193,16 @@ export function Header({
             <UiGlyph name={haptics.enabled ? 'vibrate' : 'vibrateOff'} />
           </button>
         )}
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onOpenJournal}
+          aria-label={L('Journal: guide, stats and lineage', 'Journal : guide, statistiques et lignée')}
+          title={L('Journal: how the forge works, your stats, your lineage', 'Journal : comment marche la forge, vos statistiques, votre lignée')}
+          data-testid="open-journal"
+        >
+          <UiGlyph name="journal" />
+        </button>
         <LanguageButton />
         <button
           type="button"

@@ -1,6 +1,6 @@
 import { BALANCE } from '../data/balance'
 import { SECTION_TEXT } from '../i18n/guide'
-import { ALL_TIPS, currentGoal, isSectionOpen, newSections } from './guide'
+import { ALL_TIPS, currentCommission, currentGoal, isSectionOpen, newSections } from './guide'
 import { L, plural } from '../i18n'
 import { formatInteger } from '../utils/format'
 import {
@@ -48,6 +48,7 @@ import { canAfford, getPurchaseQuote } from './economy'
 import { addEffect, getTemporaryMultiplier, pruneEffects } from './effects'
 import { computeBlessedReward, createSpawn, scheduleNextEvent, type RandomFn } from './events'
 import { getReachedMilestones } from './milestones'
+import type { CommissionReward } from '../data/commissions'
 import { RUNE_MAP, type RuneId } from '../data/hammer'
 import {
   getRuneBlocker,
@@ -61,7 +62,7 @@ import {
   withRuneRemoved,
 } from './hammer'
 import { CLOUD_OFF, CLOUD_TIMEOUT_MS, CloudSync, withTimeout, type CloudStatus, type RemoteSaveStore } from './cloudSave'
-import { computeOfflineGain, mergeOfflineReports, offlineCapLeft } from './offline'
+import { computeOfflineGain, mergeOfflineReports, offlineCapLeft, slowCapLeft } from './offline'
 import { computeClickGain, getClickProductionShare, isProducerAvailable, withDerivedValues } from './production'
 import {
   canBuyMaster,
@@ -385,6 +386,9 @@ export class GameEngine {
     } else {
       this.addIngots(this.getEffectiveProduction(now) * (elapsedMs / 1000))
       this.state.materials = addMaterials(this.state.materials, this.materialRates, elapsedMs / 1000)
+      // v0.10: time with the forge open (time away doesn't count).
+      this.state.records = { ...this.state.records, playedSeconds: this.state.records.playedSeconds + elapsedMs / 1000 }
+      this.state.legacy = { ...this.state.legacy, runPlayed: this.state.legacy.runPlayed + elapsedMs / 1000 }
       this.autoStrike(now, elapsedMs / 1000)
       this.merchantClock(now, elapsedMs / 1000)
     }
@@ -430,7 +434,7 @@ export class GameEngine {
     // Back-to-back absences (the reward modal is still open) share one cap.
     const limit = this.legacyFx.offlineSeconds
     const offline: OfflineReport = {
-      ...computeOfflineGain(this.state.productionPerSecond, seconds, offlineCapLeft(this.pendingOffline, limit)),
+      ...computeOfflineGain(this.state.productionPerSecond, seconds, offlineCapLeft(this.pendingOffline, limit), slowCapLeft(this.pendingOffline)),
       limitSeconds: limit,
     }
     // Rune of Temper (v0.9.1): the heat stored by striking is spent first, at full rate.
@@ -440,8 +444,13 @@ export class GameEngine {
       offline.temperedSeconds = tempered
       this.state.hammer = { ...this.state.hammer, temper: this.state.hammer.temper - tempered }
     }
-    // Materials made while away go straight into the stock (same rules: 50%, same cap).
-    const madeAway = addMaterials({}, this.materialRates, offline.secondsCounted, offline.efficiency)
+    // Materials made while away go straight into the stock (same rules: 50%, then the low fires).
+    const madeAway = addMaterials(
+      addMaterials({}, this.materialRates, offline.secondsCounted, offline.efficiency),
+      this.materialRates,
+      offline.slowSeconds ?? 0,
+      offline.slowEfficiency ?? 0,
+    )
     this.state.materials = addMaterials(this.state.materials, madeAway, 1)
     const report = Object.keys(madeAway).length ? { ...offline, materials: madeAway } : offline
     if (this.pendingOffline) {
@@ -643,6 +652,7 @@ export class GameEngine {
       }
     }
     this.addIngots(gain, false)
+    if (gain > this.state.records.bestStrike) this.state.records = { ...this.state.records, bestStrike: gain }
     this.feedArmory(getStrikeReputation(this.state.productionPerSecond))
     this.state.totalClicks += 1
     // Rune of Hammering: every strike forges a little of the workers' materials too.
@@ -696,6 +706,48 @@ export class GameEngine {
     this.save(now)
     this.emit(now)
     return true
+  }
+
+  /**
+   * v0.10: collects the king's commission on offer, once done. A merchant's visit waits while he is
+   * already at the workbench (take a scroll first).
+   */
+  collectCommission = (): CommissionReward | null => {
+    const now = this.now()
+    this.advance(now)
+    const view = currentCommission(this.state)
+    if (!view || !view.done) return null
+    const reward = view.def.reward
+    if (reward.type === 'merchant' && this.state.merchant.offer) return null
+    switch (reward.type) {
+      case 'coins':
+        this.state.goldCoins += reward.amount
+        this.state.totalGoldCoins += reward.amount
+        break
+      case 'materials':
+        this.state.materials = addMaterials(this.state.materials, this.materialRates, reward.minutes * 60)
+        break
+      case 'ingots':
+        this.addIngots(scrollIngots(this.state, reward.minutes))
+        break
+      case 'merchant':
+        this.merchantArrives(now)
+        break
+      case 'embers':
+        this.state.legacy = {
+          ...this.state.legacy,
+          embers: this.state.legacy.embers + reward.amount,
+          totalEmbers: this.state.legacy.totalEmbers + reward.amount,
+        }
+        this.state = withDerivedValues(this.state)
+        this.legacyFx = getLegacyBoosts(this.state.legacy)
+        break
+    }
+    this.state.guide = { ...this.state.guide, commission: view.index + 1 }
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return reward
   }
 
   /** v0.9.1: one more level of weight on the hammer, for ingots. */
@@ -796,6 +848,7 @@ export class GameEngine {
       this.pushToast('event', tEvent(def).name, L(`+${formatInteger(reward)} ingots`, `+${formatInteger(reward)} lingots`), def.icon, now)
     }
     this.spawned = null
+    this.state.records = { ...this.state.records, eventsCaught: this.state.records.eventsCaught + 1 }
     this.nextEventAt = scheduleNextEvent(now, this.random, false, this.toolFx.events.frequency)
     this.checkProgression(now)
     this.emit(now)
@@ -839,6 +892,7 @@ export class GameEngine {
     this.state.goldCoins += reward
     this.state.totalGoldCoins += reward
     this.state.armory = completeOrder(this.state.armory, orderId)
+    this.state.records = { ...this.state.records, ordersDelivered: this.state.records.ordersDelivered + 1 }
     if (order.rarity === 'legendary') {
       this.state.records = { ...this.state.records, legendaryOrders: this.state.records.legendaryOrders + 1 }
       // The named piece leaves the forge with its story (v0.8.4).
@@ -1088,6 +1142,12 @@ export class GameEngine {
       retirements: old.legacy.retirements + 1,
       bestRun: Math.max(old.legacy.bestRun, runProduced),
       runStartedAt: now,
+      // v0.10: the run joins the lineage's history; the heir's clock starts at zero.
+      runPlayed: 0,
+      history: [
+        ...old.legacy.history,
+        { generation: old.legacy.retirements + 1, played: old.legacy.runPlayed, produced: runProduced, embers: gained, endedAt: now },
+      ].slice(-50),
     }
     const purse = getLegacyBoosts(legacy).startIngots
     this.state = withDerivedValues({

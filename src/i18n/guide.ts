@@ -1,4 +1,8 @@
+import { ANVIL_FORMS } from '../data/anvil'
 import { BALANCE } from '../data/balance'
+import { PRODUCER_MAP } from '../data/producers'
+import { tAnvilForm, tProducer } from './data'
+import type { CommissionReward } from '../data/commissions'
 import type { Section } from '../types/game'
 import { formatInteger } from '../utils/format'
 import { L } from '.'
@@ -127,4 +131,55 @@ export const COACH_WORDS = {
   skip: () => L('I know the game', 'Je connais le jeu'),
   goal: () => L('Goal', 'Objectif'),
   done: () => L('Done!', 'Fait !'),
+}
+
+const worker = (id: string) => tProducer(PRODUCER_MAP[id]).name
+const form = (id: string) => tAnvilForm(ANVIL_FORMS.find((f) => f.id === id)!).name
+
+/** v0.10: the king's commissions (data/commissions.ts), in order. */
+export const COMMISSION_TEXT: Record<string, () => string> = {
+  master: () => L(`Hire a ${worker('master_blacksmith')}`, `Embaucher un ${worker('master_blacksmith')}`),
+  orders: () => L('Deliver 25 orders at the armory', 'Livrer 25 commandes à l’armurerie'),
+  steelAnvil: () => L(`Reforge the anvil into the ${form('steel')}`, `Reforger l’enclume en ${form('steel')}`),
+  golem: () => L(`Hire a ${worker('forge_golem')}`, `Embaucher un ${worker('forge_golem')}`),
+  runes: () => L('Set two runes in your hammer', 'Sertir deux runes dans votre marteau'),
+  relic: () => L('Find a relic', 'Trouver une relique'),
+  gildedAnvil: () => L(`Reforge the anvil into the ${form('gilded')}`, `Reforger l’enclume en ${form('gilded')}`),
+  hundredMillion: () =>
+    L(`Produce ${formatInteger(1e8)} ingots in all`, `Produire ${formatInteger(1e8)} lingots en tout`),
+  billion: () =>
+    L(
+      `Produce ${formatInteger(1e9)} ingots: then the forge can pass to an heir`,
+      `Produire ${formatInteger(1e9)} lingots : la forge pourra alors passer à un héritier`,
+    ),
+  heir: () =>
+    L(
+      'Pass the forge on (Legacy tab): your heir starts over, stronger for good',
+      'Transmettre la forge (onglet Héritage) : votre héritier recommence, plus fort pour toujours',
+    ),
+}
+
+/** What a commission gives, in a few words. */
+export function describeCommissionReward(reward: CommissionReward): string {
+  switch (reward.type) {
+    case 'coins':
+      return L(`${reward.amount} Gold Coins`, `${reward.amount} pièces d’or`)
+    case 'materials':
+      return reward.minutes >= 60
+        ? L(`an hour of your materials`, `une heure de vos matériaux`)
+        : L(`${reward.minutes} minutes of your materials`, `${reward.minutes} minutes de vos matériaux`)
+    case 'ingots':
+      return L(`${reward.minutes} minutes of production`, `${reward.minutes} minutes de production`)
+    case 'merchant':
+      return L('a visit from the merchant', 'une visite du marchand')
+    case 'embers':
+      return L(`${reward.amount} Embers for your lineage`, `${reward.amount} Braises pour votre lignée`)
+  }
+}
+
+export const COMMISSION_WORDS = {
+  label: () => L('King’s commission', 'Commande du roi'),
+  reward: () => L('Reward:', 'Récompense :'),
+  collect: () => L('Collect', 'Recevoir'),
+  merchantBusy: () => L('Take a scroll from the merchant first', 'Prenez d’abord un parchemin du marchand'),
 }

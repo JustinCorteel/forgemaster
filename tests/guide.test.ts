@@ -145,7 +145,7 @@ describe('the merchant waits for gold to spend', () => {
 describe('saves', () => {
   it('keep the guide', () => {
     const s = createInitialState(T0)
-    const saved = { ...s, guide: { revealed: ['upgrades' as const], tips: ['strike'], goal: 2 } }
+    const saved = { ...s, guide: { revealed: ['upgrades' as const], tips: ['strike'], goal: 2, commission: 0 } }
     const { state } = parseSave(serializeState(saved, T0)!)
     expect(state?.guide).toEqual(saved.guide)
   })

@@ -11,6 +11,7 @@ import { OfflineRewardModal } from './components/OfflineRewardModal'
 import { PatchNotesDialog } from './components/PatchNotesDialog'
 import { PhoneNav } from './components/PhoneNav'
 import { ProductionDialog } from './components/ProductionDialog'
+import { JournalDialog } from './components/JournalDialog'
 import {
   getImproveTabs,
   getPhoneNav,
@@ -44,7 +45,7 @@ export default function App() {
   const [soundOn, toggleSound] = useSoundSetting()
   const [musicOn, toggleMusic] = useMusicSetting()
   const hapticsSetting = useHapticsSetting()
-  const [dialog, setDialog] = useState<'none' | 'saves' | 'reset' | 'notes' | 'production'>('none')
+  const [dialog, setDialog] = useState<'none' | 'saves' | 'reset' | 'notes' | 'production' | 'journal'>('none')
   const notes = usePatchNotes(snapshot.state.totalProduced > 0)
   // The right column's tab, shared with the phone's bottom bar, and what a phone shows under the forge.
   const [sideTab, setSideTab] = useState<SideTab>('workers')
@@ -132,6 +133,7 @@ export default function App() {
           onOpenSaves={() => setDialog('saves')}
           onOpenNotes={() => setDialog('notes')}
           onOpenProduction={() => setDialog('production')}
+          onOpenJournal={() => setDialog('journal')}
         />
         <main className="columns">
           <div className="column column--left" data-view="stock">
@@ -208,6 +210,7 @@ export default function App() {
       )}
 
       {dialog === 'production' && <ProductionDialog snapshot={snapshot} onClose={() => setDialog('none')} />}
+      {dialog === 'journal' && <JournalDialog snapshot={snapshot} onClose={() => setDialog('none')} />}
 
       {dialog === 'reset' && (
         <ConfirmResetDialog

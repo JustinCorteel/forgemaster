@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PRODUCER_MAP } from '../src/data/producers'
 import { getComboCount, getComboMultiplier, registerComboClick } from '../src/systems/combo'
 import { getBulkPrice, getMaxAffordable, getPurchaseQuote, getUnitPrice } from '../src/systems/economy'
-import { computeOfflineGain, mergeOfflineReports, offlineCapLeft } from '../src/systems/offline'
+import { computeOfflineGain, mergeOfflineReports, offlineCapLeft, slowCapLeft } from '../src/systems/offline'
 import { formatDuration } from '../src/utils/format'
 import { computeClickGain, getClickPower, getProductionPerSecond } from '../src/systems/production'
 import { aggregateEffects, describeReveal, getUpgradeShelf, isUpgradeUnlocked } from '../src/systems/upgrades'
@@ -131,33 +131,45 @@ describe('combo', () => {
 
 describe('offline', () => {
   const LIMIT = BALANCE.offline.maxSeconds
+  const SLOW = BALANCE.offline.slowSeconds
+  /** What the low fires pay for `s` seconds at 100 ingots/s (v0.10). */
+  const low = (s: number) => 100 * s * BALANCE.offline.slowEfficiency
 
-  it('gives 50% of production, up to a 2-hour limit', () => {
+  it('gives 50% of production for 2 hours, then 15% for up to 8 hours more', () => {
     expect(LIMIT).toBe(2 * 3600)
+    expect(SLOW).toBe(8 * 3600)
     expect(computeOfflineGain(100, 3600).gain).toBe(180_000) // example from the brief
-    expect(computeOfflineGain(100, 10 * 3600).gain).toBe(100 * LIMIT * 0.5)
+    const night = computeOfflineGain(100, 8 * 3600)
+    expect(night.secondsCounted).toBe(LIMIT)
+    expect(night.slowSeconds).toBe(6 * 3600)
+    expect(night.gain).toBeCloseTo(100 * LIMIT * 0.5 + low(6 * 3600))
     expect(computeOfflineGain(100, -50).gain).toBe(0)
     expect(computeOfflineGain(Number.NaN, 100).gain).toBe(0)
   })
 
-  it('two days away pay exactly what the limit pays', () => {
+  it('two days away pay exactly what the end of the low fires pays', () => {
     const twoDays = computeOfflineGain(100, 2 * 86_400)
     expect(twoDays.secondsAway).toBe(2 * 86_400)
     expect(twoDays.secondsCounted).toBe(LIMIT)
-    expect(twoDays.gain).toBe(computeOfflineGain(100, LIMIT).gain)
+    expect(twoDays.slowSeconds).toBe(SLOW)
+    expect(twoDays.gain).toBe(computeOfflineGain(100, LIMIT + SLOW).gain)
   })
 
   it('a reduced cap is used for back-to-back absences, never a larger one', () => {
     const first = computeOfflineGain(100, 1.5 * 3600)
-    const second = computeOfflineGain(100, 3 * 3600, offlineCapLeft(first))
+    const second = computeOfflineGain(100, 3 * 3600, offlineCapLeft(first), slowCapLeft(first))
     expect(second.secondsCounted).toBe(LIMIT - 1.5 * 3600)
+    expect(second.slowSeconds).toBe(2.5 * 3600)
     const merged = mergeOfflineReports(first, second)
     expect(merged.secondsAway).toBe(4.5 * 3600)
     expect(merged.secondsCounted).toBe(LIMIT)
-    expect(merged.gain).toBe(100 * LIMIT * 0.5)
+    expect(merged.slowSeconds).toBe(2.5 * 3600)
+    expect(merged.gain).toBeCloseTo(100 * LIMIT * 0.5 + low(2.5 * 3600))
+    const third = computeOfflineGain(100, 9 * 3600, offlineCapLeft(merged), slowCapLeft(merged))
+    expect(third.slowSeconds).toBe(SLOW - 2.5 * 3600) // the low fires are shared too
     expect(computeOfflineGain(100, 3600, 99 * 3600).secondsCounted).toBe(3600)
     expect(computeOfflineGain(100, 99 * 3600, 5 * 3600).secondsCounted).toBe(5 * 3600) // Old Tom's longer limit
-    expect(computeOfflineGain(100, 3600, -5).gain).toBe(0)
+    expect(computeOfflineGain(100, 3600, -5, -5).gain).toBe(0)
   })
 
   it('long absences read in days, numbers stay with their unit', () => {

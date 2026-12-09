@@ -174,15 +174,17 @@ describe('engine: saving, loading and offline', () => {
     const back = clock.t + 2 * 86_400_000 // two days later
     const first = setup(storage, back)
     const report = first.engine.getSnapshot().offlineReport
+    // v0.10: 2 h at 50%, then the low fires (8 h at 15%).
+    const paid = (LIMIT * 0.5 + BALANCE.offline.slowSeconds * BALANCE.offline.slowEfficiency) * SMITH
     expect(report?.secondsAway).toBe(2 * 86_400)
     expect(report?.secondsCounted).toBe(LIMIT)
-    expect(report?.gain).toBeCloseTo(LIMIT * 0.5 * SMITH)
+    expect(report?.gain).toBeCloseTo(paid)
 
     // The pending reward is already in the save, stamped "now": reloading again gives nothing extra.
     first.engine.save(back)
     const second = setup(storage, back)
     expect(second.engine.getSnapshot().offlineReport).toBeNull()
-    expect(second.engine.debugState.ingots).toBeCloseTo(savedIngots + LIMIT * 0.5 * SMITH)
+    expect(second.engine.debugState.ingots).toBeCloseTo(savedIngots + paid)
   })
 
   it('absences in a row before collecting share one limit', () => {
@@ -197,7 +199,8 @@ describe('engine: saving, loading and offline', () => {
     const report = engine.getSnapshot().offlineReport
     expect(report?.secondsAway).toBeCloseTo(4.5 * 3600)
     expect(report?.secondsCounted).toBe(LIMIT)
-    expect(report?.gain).toBeCloseTo(LIMIT * 0.5 * SMITH)
+    expect(report?.slowSeconds).toBeCloseTo(2.5 * 3600)
+    expect(report?.gain).toBeCloseTo((LIMIT * 0.5 + 2.5 * 3600 * BALANCE.offline.slowEfficiency) * SMITH)
   })
 
   it('keeps the previous save when the main slot is corrupted', () => {

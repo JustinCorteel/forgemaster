@@ -579,7 +579,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
           )}
         </p>
         <ComboMeter combo={snapshot.combo} elan={snapshot.hammer.elan} />
-        <GoalLine state={snapshot.state} />
+        <GoalLine snapshot={snapshot} engine={engine} />
       </div>
     </section>
   )

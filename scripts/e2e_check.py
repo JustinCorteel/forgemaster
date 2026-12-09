@@ -590,8 +590,10 @@ with sync_playwright() as p:
     check("offline modal after two days", po.locator("[data-testid=collect-offline]").count() == 1)
     plain = lambda sel: po.locator(sel).inner_text().replace("\xa0", " ")
     check("away time reads in days", "2 d 4 h" in plain(".modal"))
-    check("only the 2-hour limit is counted", plain("[data-testid=offline-counted]") == "2 h (limit)", plain("[data-testid=offline-counted]"))
-    check("the modal explains the limit", "stops after 2 h" in plain("[data-testid=offline-limit]"))
+    # v0.10: 2 h at full fires, then 8 h of low fires, then the forge waits.
+    check("2 hours at full fires, then 8 of low fires", plain("[data-testid=offline-counted]") == "2 h"
+          and plain("[data-testid=offline-slow]") == "8 h", plain(".offline-stats"))
+    check("the modal explains the limit", "stops after 10 h" in plain("[data-testid=offline-limit]"))
     po.screenshot(path=OUT + "/offline_limit.png")
     co.close()
 
@@ -1473,6 +1475,69 @@ with sync_playwright() as p:
           and ppt.locator("[data-testid=coach]").bounding_box()["x"] + ppt.locator("[data-testid=coach]").bounding_box()["width"] <= 390)
     ppt.screenshot(path=OUT + "/tutorial_phone.png")
     cpt.close()
+
+    # --- v0.10: the king's commissions, the smith's journal, the Legacy preview
+    kc = dict(saved_v2)
+    kc.update({
+        "producers": {"apprentice": 60, "blacksmith": 40, "improved_furnace": 30, "mechanical_hammer": 20,
+                      "industrial_workshop": 10, "master_blacksmith": 1},
+        "ingots": 1e8, "totalProduced": 2e8, "goldCoins": 5, "totalGoldCoins": 40, "anvil": 3,
+        "lastSavedAt": int(time.time() * 1000),
+    })
+    kc["guide"] = dict(kc["guide"], goal=11, commission=0, tips=["all"],
+                       revealed=["upgrades", "stock", "armory", "hammer", "tools", "anvil"])
+    ckc = b.new_context(viewport={"width": 1440, "height": 900})
+    ckc.add_init_script("""if (!sessionStorage.getItem('kc')) { sessionStorage.setItem('kc','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(kc)))
+    pk = ckc.new_page()
+    k_errors = []
+    pk.on("pageerror", lambda e: k_errors.append(str(e)))
+    pk.goto(URL)
+    pk.wait_for_timeout(1000)
+    goal_line = pk.locator("[data-testid=goal-line]")
+    check("commissions: the first one follows the first hour's goals", goal_line.get_attribute("data-goal") == "commission-master"
+          and "1/10" in goal_line.inner_text(), goal_line.inner_text()[:120])
+    check("commissions: done, it can be collected", pk.locator("[data-testid=collect-commission]").is_enabled())
+    pk.screenshot(path=OUT + "/commission_ready.png")
+    pk.locator("[data-testid=collect-commission]").click()
+    pk.wait_for_timeout(400)
+    saved_k = pk.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
+    check("commissions: collecting pays and shows the next one", saved_k["guide"]["commission"] == 1
+          and saved_k["goldCoins"] == 30 and goal_line.get_attribute("data-goal") == "commission-orders",
+          f"{saved_k['guide']['commission']} {saved_k['goldCoins']} {goal_line.get_attribute('data-goal')}")
+    check("commissions: the next one counts", pk.locator("[data-testid=goal-count]").inner_text().replace(" ", " ").strip().endswith("/ 25"),
+          pk.locator("[data-testid=goal-count]").inner_text())
+
+    # Legacy: shown from a tenth of the way, with what the first heir would get.
+    pk.locator("[data-testid=tab-legacy]").click()
+    pk.wait_for_timeout(300)
+    check("legacy preview: what passing on at 1 billion would give", pk.locator("[data-testid=legacy-preview]").is_visible()
+          and any(ch.isdigit() for ch in pk.locator("[data-testid=legacy-preview]").inner_text()),
+          pk.locator("[data-testid=legacy-preview]").inner_text()[:160] if pk.locator("[data-testid=legacy-preview]").count() else "none")
+
+    # The journal: the guide (open parts only), the stats, the lineage.
+    pk.locator("[data-testid=open-journal]").click()
+    pk.wait_for_timeout(300)
+    topics = [e.get_attribute("data-testid") for e in pk.locator(".journal__topic").all()]
+    check("journal: the guide speaks of the open parts", "journal-topic-hammer" in topics and "journal-topic-armory" in topics
+          and "journal-topic-relics" not in topics, ",".join(topics))
+    pk.locator("[data-testid=journal-topic-away] summary").click()
+    away_text = pk.locator("[data-testid=journal-topic-away]").inner_text().replace("\xa0", " ").replace("\u202f", " ")
+    check("journal: the absence rule with the player's numbers", "2 h" in away_text and "8 h" in away_text and "15" in away_text, away_text[:200])
+    pk.locator("[data-testid=journal-tab-stats]").click()
+    pk.wait_for_timeout(200)
+    check("journal: stats of the run and the lineage", pk.locator("[data-testid=stat-run-produced]").is_visible()
+          and pk.locator("[data-testid=stat-clicks]").is_visible())
+    pk.locator("[data-testid=journal-tab-lineage]").click()
+    pk.wait_for_timeout(200)
+    check("journal: the lineage shows the run in progress", pk.locator("[data-testid=lineage-now]").count() == 1
+          and pk.locator("[data-testid=lineage-row]").count() == 0)
+    pk.screenshot(path=OUT + "/journal_lineage.png")
+    pk.keyboard.press("Escape")
+    pk.wait_for_timeout(200)
+    check("journal: Escape closes it", pk.locator("[data-testid=journal]").count() == 0)
+    check("v0.10: no errors", not k_errors, "; ".join(k_errors)[:200])
+    ckc.close()
 
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)
