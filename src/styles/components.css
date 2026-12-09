@@ -5089,3 +5089,89 @@ p.save-notice {
     padding: 6px 3px;
   }
 }
+
+/* ================================================================ Phone settings menu (v0.10.1) */
+
+/* The switches' written names only show in the phone's menu. */
+.header__switch-text {
+  display: none;
+}
+
+.header__settings {
+  position: relative;
+}
+
+.header__settings-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 228px;
+  padding: 8px;
+  border: 1px solid var(--color-bronze);
+  border-radius: 8px;
+  background: #2a1c14;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6);
+}
+
+.header__actions .header__settings-menu .icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 12px;
+  color: var(--color-text);
+}
+
+.header__settings-menu .icon-button--lang .header__lang-code {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  font-size: 13px;
+}
+
+.header__settings-menu .header__switch-text {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.header__switch-state {
+  font-size: 13px;
+  color: var(--color-text-faint);
+}
+
+.header__settings-menu [aria-pressed='true'] .header__switch-state {
+  color: var(--color-success);
+}
+
+/* v0.10.1: the commission's task and its reward. Wide: the label on the left, the reward under the
+   task. A phone (see phone.css): the label joins the reward on the second line. */
+.goal-line__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.goal-line__body > .goal-line__text {
+  display: block;
+}
+
+.goal-line__meta {
+  display: block;
+}
+
+.goal-line__label--inline {
+  display: none;
+}

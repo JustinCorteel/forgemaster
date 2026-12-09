@@ -96,10 +96,19 @@ function Commission({ snapshot, engine }: { snapshot: GameSnapshot; engine: Game
           {view.index + 1}/{COMMISSIONS.length}
         </span>
       </span>
-      <span className="goal-line__text">
-        {COMMISSION_TEXT[def.id]()}
-        <span className="goal-line__reward" data-testid="commission-reward">
-          {COMMISSION_WORDS.reward()} {reward}
+      {/* On a phone (v0.10.1) the label moves under the task, beside the reward: two full-width lines. */}
+      <span className="goal-line__body">
+        <span className="goal-line__text">{COMMISSION_TEXT[def.id]()}</span>
+        <span className="goal-line__meta">
+          <span className="goal-line__label goal-line__label--inline" aria-hidden="true">
+            {COMMISSION_WORDS.label()}
+            <span className="goal-line__step">
+              {view.index + 1}/{COMMISSIONS.length}
+            </span>
+          </span>
+          <span className="goal-line__reward" data-testid="commission-reward">
+            {COMMISSION_WORDS.reward()} {reward}
+          </span>
         </span>
       </span>
       {done ? (

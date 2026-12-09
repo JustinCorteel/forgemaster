@@ -160,10 +160,7 @@ const ICONS: Record<string, () => ReactNode> = {
       <path d="M24 12 C24 3 40 3 40 12" fill="none" stroke="#7a4e2e" strokeWidth="3" />
       <path d="M12 29 L5 37 M52 29 L59 37" strokeWidth="6" fill="none" />
       <path d="M12 29 L5 37 M52 29 L59 37" stroke="#7a4e2e" strokeWidth="2.6" fill="none" />
-      <path
-        d="M22 11 L42 11 L43 25 C50 25 52 28 52 32 L50 56 C42 60 22 60 14 56 L12 32 C12 28 14 25 21 25 Z"
-        fill="url(#fm-leather)"
-      />
+      <path d="M22 11 L42 11 L43 25 C50 25 52 28 52 32 L50 56 C42 60 22 60 14 56 L12 32 C12 28 14 25 21 25 Z" fill="url(#fm-leather)" />
       <path d="M17 29 H47" stroke="#4a2c18" strokeWidth="1.4" strokeDasharray="2.5 2.5" fill="none" />
       <rect x="29.5" y="28" width="4.5" height="14" rx="1.5" fill="url(#fm-wood)" strokeWidth="1.8" />
       <rect x="25" y="24.5" width="13.5" height="6" rx="1.2" fill="url(#fm-iron)" strokeWidth="1.8" />
@@ -255,7 +252,12 @@ const ICONS: Record<string, () => ReactNode> = {
       <path d="M10 53 L10 34 C10 20 20 12 32 12 C44 12 54 20 54 34 L54 53 Z" fill="url(#fm-stone)" />
       <path d="M21 53 L21 42 C21 35 26 32 32 32 C38 32 43 35 43 42 L43 53 Z" fill={OUT} />
       <path d="M24 53 C24 46 28 47 28 41 C31 45 33 43 32 36 C37 41 40 47 40 53 Z" fill="url(#fm-arcaneFire)" stroke="none" />
-      <path d="M15 27 L18 23 L21 27 M27 18 L29 14 L31 18 M33 18 L35 14 L37 18 M43 27 L46 23 L49 27" stroke="#f0c35e" strokeWidth="2" fill="none" />
+      <path
+        d="M15 27 L18 23 L21 27 M27 18 L29 14 L31 18 M33 18 L35 14 L37 18 M43 27 L46 23 L49 27"
+        stroke="#f0c35e"
+        strokeWidth="2"
+        fill="none"
+      />
       <path d="M32 2 L37 8 L32 14 L27 8 Z" fill="#cfe9e6" strokeWidth="1.8" />
       <rect x="5" y="52" width="54" height="7" rx="2" fill="url(#fm-iron)" />
     </g>
@@ -295,7 +297,15 @@ const ICONS: Record<string, () => ReactNode> = {
       </g>
       <MiniAnvil y={6} />
       <path d="M9 27 L14 31 M55 27 L52 30" stroke={OUT} strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M33 39 L30 44 L34 48 L31 54" stroke="#ffb347" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" fill="none" opacity=".55" />
+      <path
+        d="M33 39 L30 44 L34 48 L31 54"
+        stroke="#ffb347"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+        opacity=".55"
+      />
       <path d="M33 39 L30 44 L34 48 L31 54" stroke="#fff1b0" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </>
   ),
@@ -378,8 +388,23 @@ const ICONS: Record<string, () => ReactNode> = {
     <>
       <circle cx="33" cy="30" r="22" fill="url(#fm-goldglow)" />
       <MiniAnvil y={4} />
-      <path d="M27 31 L30 28 L33 31 L36 28 L39 31 L42 28 L45 31" stroke="#ffb347" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" opacity=".45" />
-      <path d="M27 31 L30 28 L33 31 L36 28 L39 31 L42 28 L45 31" stroke="#ffe39a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path
+        d="M27 31 L30 28 L33 31 L36 28 L39 31 L42 28 L45 31"
+        stroke="#ffb347"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+        opacity=".45"
+      />
+      <path
+        d="M27 31 L30 28 L33 31 L36 28 L39 31 L42 28 L45 31"
+        stroke="#ffe39a"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
       <Sparkle x={14} y={12} r={6} />
     </>
   ),
@@ -575,10 +600,7 @@ const ICONS: Record<string, () => ReactNode> = {
   ),
   armor: () => (
     <g {...line}>
-      <path
-        d="M16 13 L26 9 C28 15 36 15 38 9 L48 13 L53 24 L46 28 L46 52 C40 57 24 57 18 52 L18 28 L11 24 Z"
-        fill="url(#fm-steel)"
-      />
+      <path d="M16 13 L26 9 C28 15 36 15 38 9 L48 13 L53 24 L46 28 L46 52 C40 57 24 57 18 52 L18 28 L11 24 Z" fill="url(#fm-steel)" />
       <path d="M32 17 V53 M18 34 C24 37 40 37 46 34" stroke="#5b666d" strokeWidth="1.8" fill="none" />
       <path d="M22 18 C24 22 26 24 29 25" stroke="rgba(255,255,255,.7)" strokeWidth="1.8" fill="none" />
     </g>
@@ -642,7 +664,11 @@ const ICONS: Record<string, () => ReactNode> = {
       <circle cx="32" cy="40" r="22" fill="url(#fm-arcane)" stroke="none" />
       <rect x="27" y="5" width="10" height="7" rx="1.5" fill="url(#fm-wood)" />
       <path d="M26 12 H38 V24 C46 28 51 34 51 42 C51 52 43 59 32 59 C21 59 13 52 13 42 C13 34 18 28 26 24 Z" fill="rgba(220,240,240,.35)" />
-      <path d="M15.5 40 C22 37 27 43 32 41 C38 39 43 37 48.5 40 C48.5 51 41 56 32 56 C23 56 15.5 51 15.5 40 Z" fill="#6fd39a" stroke="none" />
+      <path
+        d="M15.5 40 C22 37 27 43 32 41 C38 39 43 37 48.5 40 C48.5 51 41 56 32 56 C23 56 15.5 51 15.5 40 Z"
+        fill="#6fd39a"
+        stroke="none"
+      />
       <circle cx="27" cy="48" r="2" fill="#d9ffe8" stroke="none" />
       <circle cx="35" cy="45" r="1.4" fill="#d9ffe8" stroke="none" />
       <path d="M19 33 C17 37 17 41 18 44" stroke="rgba(255,255,255,.75)" strokeWidth="1.8" fill="none" />
@@ -661,7 +687,13 @@ const ICONS: Record<string, () => ReactNode> = {
     <g {...line}>
       <circle cx="32" cy="38" r="26" fill="url(#fm-glow)" stroke="none" />
       <path d="M12 44 L16 26 L30 16 L46 20 L54 34 L48 52 L28 56 Z" fill="#2c2420" />
-      <path d="M18 30 L27 34 L24 45 M27 34 L40 30 L45 40 M40 30 L38 21 M24 45 L36 50" stroke="#ffb347" strokeWidth="3.6" fill="none" opacity=".45" />
+      <path
+        d="M18 30 L27 34 L24 45 M27 34 L40 30 L45 40 M40 30 L38 21 M24 45 L36 50"
+        stroke="#ffb347"
+        strokeWidth="3.6"
+        fill="none"
+        opacity=".45"
+      />
       <path d="M18 30 L27 34 L24 45 M27 34 L40 30 L45 40 M40 30 L38 21 M24 45 L36 50" stroke="#ffe08a" strokeWidth="1.5" fill="none" />
       <path d="M17 28 L29 19" stroke="rgba(255,255,255,.25)" strokeWidth="1.4" fill="none" />
     </g>
@@ -791,6 +823,7 @@ export function UiGlyph({
     | 'vibrateOff'
     | 'save'
     | 'journal'
+    | 'settings'
   size?: number
 }) {
   const common = {
@@ -882,6 +915,18 @@ export function UiGlyph({
         <svg {...common}>
           <rect x="8" y="4" width="8" height="16" rx="1.6" />
           <path d="M4 4 L20 20" />
+        </svg>
+      )
+    case 'settings':
+      // v0.10.1: a cog, for the phone's settings menu.
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="6" fill="currentColor" fillOpacity=".25" />
+          <circle cx="12" cy="12" r="2.4" />
+          <path
+            d="M12 2.6 V5.4 M12 18.6 V21.4 M2.6 12 H5.4 M18.6 12 H21.4 M5.4 5.4 L7.4 7.4 M16.6 16.6 L18.6 18.6 M5.4 18.6 L7.4 16.6 M16.6 7.4 L18.6 5.4"
+            strokeWidth="2.6"
+          />
         </svg>
       )
     case 'save':

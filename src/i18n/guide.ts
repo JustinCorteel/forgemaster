@@ -15,7 +15,10 @@ export const SECTION_TEXT: Record<Section, { title: () => string; text: () => st
   upgrades: {
     title: () => L('Upgrades', 'Améliorations'),
     text: () =>
-      L('Upgrades multiply your strikes and your workers. The first doubles your blow.', 'Les améliorations multiplient vos coups et vos ouvriers. La première double votre frappe.'),
+      L(
+        'Upgrades multiply your strikes and your workers. The first doubles your blow.',
+        'Les améliorations multiplient vos coups et vos ouvriers. La première double votre frappe.',
+      ),
     icon: 'steelHammer',
   },
   stock: {
@@ -98,10 +101,7 @@ export const TIP_TEXT: Record<string, { title: () => string; text: () => string 
   hire: {
     title: () => L('Hire an Apprentice', 'Embauchez un Apprenti'),
     text: () =>
-      L(
-        'He forges for you every second, even while you are away.',
-        'Il forge pour vous chaque seconde, même quand vous êtes absent.',
-      ),
+      L('He forges for you every second, even while you are away.', 'Il forge pour vous chaque seconde, même quand vous êtes absent.'),
   },
   combo: {
     title: () => L('Combo!', 'Combo !'),
@@ -145,8 +145,7 @@ export const COMMISSION_TEXT: Record<string, () => string> = {
   runes: () => L('Set two runes in your hammer', 'Sertir deux runes dans votre marteau'),
   relic: () => L('Find a relic', 'Trouver une relique'),
   gildedAnvil: () => L(`Reforge the anvil into the ${form('gilded')}`, `Reforger l’enclume en ${form('gilded')}`),
-  hundredMillion: () =>
-    L(`Produce ${formatInteger(1e8)} ingots in all`, `Produire ${formatInteger(1e8)} lingots en tout`),
+  hundredMillion: () => L(`Produce ${formatInteger(1e8)} ingots in all`, `Produire ${formatInteger(1e8)} lingots en tout`),
   billion: () =>
     L(
       `Produce ${formatInteger(1e9)} ingots: then the forge can pass to an heir`,
@@ -167,9 +166,9 @@ export function describeCommissionReward(reward: CommissionReward): string {
     case 'materials':
       return reward.minutes >= 60
         ? L(`an hour of your materials`, `une heure de vos matériaux`)
-        : L(`${reward.minutes} minutes of your materials`, `${reward.minutes} minutes de vos matériaux`)
+        : L(`${reward.minutes} min of your materials`, `${reward.minutes} min de vos matériaux`)
     case 'ingots':
-      return L(`${reward.minutes} minutes of production`, `${reward.minutes} minutes de production`)
+      return L(`${reward.minutes} min of production`, `${reward.minutes} min de production`)
     case 'merchant':
       return L('a visit from the merchant', 'une visite du marchand')
     case 'embers':

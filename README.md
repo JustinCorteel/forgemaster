@@ -25,6 +25,10 @@ Le décor derrière l'enclume, repris en trois passes, toujours en vectoriel.
   - le sol mouillé autour du baquet de trempe.
 - **Les objets des ouvriers suivent** : le soufflet est dessiné de profil comme le reste de la scène (deux planches articulées, le cuir plissé, le bec en laiton vers le feu ; c'était l'icône du jeu vue de dessus), reculé au pied du foyer, plus petit, le bec vers le cendrier, et la hotte coiffe le foyer surélevé.
 - **Performances** : le décor fixe reste une seule image calculée une fois par taille d'écran, et ses briques, dalles et éclats sont placés par un tirage fixe (la même forge à chaque chargement). Rien de plus ne bouge à chaque coup.
+- **Sur téléphone** :
+  - **Réglages** : le son, la musique, les vibrations et la langue passent derrière un seul bouton qui ouvre un petit menu, avec le nom et l'état de chaque réglage. Un toucher ailleurs ou Échap le referme. Avec le bouton du journal, il y avait six boutons dans l'en-tête, et un solde un peu long (« 2,40 M ») passait sous le bouton du son. Il en reste trois : Réglages, Journal, Sauvegarde. Sur grand écran, rien ne change.
+  - **La commande du roi tient en deux lignes** : la tâche et son compteur, puis le numéro de la commande et la récompense. Elle en prenait quatre et rétrécissait l'enclume. Les récompenses disent « 30 min » au lieu de « 30 minutes ».
+  - **Cartes d'ouvriers** : « chacun » et « en tout » prennent une ligne sur toute la largeur de la carte, au lieu d'une colonne de quelques lettres sur cinq lignes. Le gain, le prix et le bouton suivent, à droite.
 
 ## 0.10.0 — un but après la première heure, et un journal
 

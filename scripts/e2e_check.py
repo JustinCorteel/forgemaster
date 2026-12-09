@@ -1006,9 +1006,23 @@ with sync_playwright() as p:
     pp.locator("[data-testid=nav-workers]").tap()
     pp.wait_for_timeout(200)
     pp.screenshot(path=OUT + "/phone_workers.png")
+    # v0.10.1: on a phone the switches sit behind the Settings button.
+    check("phone: sound, music, vibration and language behind one Settings button",
+          pp.locator("[data-testid=open-settings]").is_visible() and pp.locator("[data-testid=toggle-sound]").count() == 0)
+    pp.locator("[data-testid=open-settings]").tap()
+    pp.wait_for_timeout(200)
     hbtn = pp.locator("[data-testid=toggle-haptics]")
     check("phone: a vibration switch where the phone can vibrate", hbtn.is_visible() and hbtn.get_attribute("aria-pressed") == "true")
+    check("phone: the settings menu names each switch and its state",
+          "Vibration" in hbtn.inner_text() and pp.locator("[data-testid=toggle-language]").is_visible())
     hbtn.tap()
+    pp.wait_for_timeout(100)
+    check("phone: the menu stays open while you switch things", pp.locator("[data-testid=toggle-haptics]").is_visible())
+    # A tap on the forge, away from the menu (it lies over the top of the forge)
+    stage = pp.locator(".anvil-button").bounding_box()
+    pp.touchscreen.tap(stage["x"] + 24, stage["y"] + stage["height"] - 24)
+    pp.wait_for_timeout(150)
+    check("phone: a tap elsewhere closes the settings menu", pp.locator("[data-testid=toggle-haptics]").count() == 0)
     pp.wait_for_timeout(100)
     n = len(pp.evaluate("window.__vib"))
     for _ in range(3):
@@ -1017,7 +1031,11 @@ with sync_playwright() as p:
     check("phone: vibration off means no vibration", len(pp.evaluate("window.__vib")) == n)
     pp.reload()
     pp.wait_for_timeout(800)
+    pp.locator("[data-testid=open-settings]").tap()
+    pp.wait_for_timeout(200)
     check("phone: the vibration choice is remembered", pp.locator("[data-testid=toggle-haptics]").get_attribute("aria-pressed") == "false")
+    pp.keyboard.press("Escape")
+    pp.wait_for_timeout(150)
     if DEV:
         pp.evaluate("for (let i = 0; i < 3; i++) document.querySelector('[data-testid=buy-apprentice]').click()")
         check("quick purchases climb in pitch", pp.evaluate("window.__forgemasterSound.buyRun") == 2,
@@ -1065,11 +1083,20 @@ with sync_playwright() as p:
     pfr.set_content(f'<iframe src="{URL}" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>')
     pfr.wait_for_timeout(1500)
     game = next(f for f in pfr.frames if f.url.startswith(URL))
+
+    def open_game_settings():
+        # The host page here has no viewport tag, so the game lays out wide: no Settings menu then.
+        if game.locator("[data-testid=open-settings]").count():
+            game.locator("[data-testid=open-settings]").tap()
+            game.wait_for_timeout(200)
+
+    open_game_settings()
     hb = game.locator("[data-testid=toggle-haptics]")
     check("inside another page: the vibration switch says it is blocked", hb.count() == 1 and hb.get_attribute("data-blocked") == "true")
     game.locator(".anvil-button").tap()
     game.wait_for_timeout(100)
     check("inside another page: no vibration is attempted", game.evaluate("window.__vib.length") == 0)
+    open_game_settings()
     hb.tap()
     game.wait_for_timeout(200)
     check("inside another page: tapping the switch explains why", game.locator(".toast", has_text="Vibration is blocked here").count() == 1)
@@ -1538,6 +1565,34 @@ with sync_playwright() as p:
     check("journal: Escape closes it", pk.locator("[data-testid=journal]").count() == 0)
     check("v0.10: no errors", not k_errors, "; ".join(k_errors)[:200])
     ckc.close()
+
+    # --- v0.10.1: the phone header, the commission and a worker card fit a 390 px screen
+    cph10 = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    long_kc = dict(kc)
+    long_kc.update({"ingots": 123.45e9, "totalProduced": 2e11, "lastSavedAt": int(time.time() * 1000)})
+    long_kc["producers"] = dict(kc["producers"], striker=25)
+    cph10.add_init_script("""if (!sessionStorage.getItem('p10')) { sessionStorage.setItem('p10','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(long_kc)))
+    p10 = cph10.new_page()
+    p10.goto(URL)
+    p10.wait_for_timeout(1200)
+    val = p10.locator("[data-testid=ingots]").bounding_box()
+    acts = p10.locator(".header__actions").bounding_box()
+    check("phone: a long balance stays clear of the header's buttons", val["x"] + val["width"] <= acts["x"],
+          f"{val['x'] + val['width']:.0f} vs {acts['x']:.0f}")
+    check("phone: the long balance is really there", p10.locator("[data-testid=ingots]").inner_text().startswith("123"),
+          p10.locator("[data-testid=ingots]").inner_text())
+    gl = p10.locator("[data-testid=goal-line]")
+    check("phone: a commission is on offer", (gl.get_attribute("data-goal") or "").startswith("commission-"), gl.get_attribute("data-goal") or "")
+    one_line = p10.evaluate("""(() => {
+      const one = (sel) => { const el = document.querySelector('[data-testid=goal-line] ' + sel);
+        return el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) * 1.4 }
+      return one('.goal-line__text') && one('.goal-line__meta')
+    })()""")
+    check("phone: the king's commission fits in two lines (the task, then the reward)", one_line, f"{gl.bounding_box()['height']:.0f}px")
+    rate = p10.locator("[data-testid=producer-striker] .producer__rate").bounding_box()
+    check("phone: a worker's figures take one line across the card", rate["height"] <= 24, f"{rate['height']:.0f}px")
+    cph10.close()
 
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)
