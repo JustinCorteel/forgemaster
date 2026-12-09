@@ -62,12 +62,12 @@ export const WORKSHOP_PROPS: WorkshopProp[] = [
   {
     id: 'bellows',
     producer: 'apprentice',
-    box: { x0: 40, y0: 486, x1: 262, y1: 574 },
+    box: { x0: 92, y0: 426, x1: 252, y1: 494 },
     // v0.10.1: a forge bellows seen from the side, like the anvil and the stump (it was the game's
     // icon seen from above, lying flat): two boards hinged at the head, the pleated leather between
-    // them, handles at the back, the brass nozzle toward the fire. Lit from the hearth, up to its right;
-    // out of the corner, where the vignette would swallow it.
-    svg: `<g transform="translate(40 0)">
+    // them, handles at the back, the brass nozzle toward the fire. Lit from the hearth, up to its right.
+    // Set back against the hearth (smaller, its foot near the wall), its nozzle at the ash pit.
+    svg: `<g transform="translate(92.5 89.8) scale(0.7)">
 <ellipse cx="114" cy="566" rx="104" ry="8" fill="#000" opacity=".45"/>
 <g stroke="${OUTLINE}" stroke-linejoin="round" stroke-linecap="round">
 <path d="M42 505 L14 495 M42 556 L14 561" stroke-width="9"/>

@@ -23,7 +23,7 @@ Le décor derrière l'enclume, repris en trois passes, toujours en vectoriel.
   - de la calamine autour du billot ;
   - des coulures de rouille sous les crochets ;
   - le sol mouillé autour du baquet de trempe.
-- **Les objets des ouvriers suivent** : le soufflet est dessiné de profil comme le reste de la scène (deux planches articulées, le cuir plissé, le bec en laiton vers le feu ; c'était l'icône du jeu vue de dessus), sorti du coin sombre, et la hotte coiffe le foyer surélevé.
+- **Les objets des ouvriers suivent** : le soufflet est dessiné de profil comme le reste de la scène (deux planches articulées, le cuir plissé, le bec en laiton vers le feu ; c'était l'icône du jeu vue de dessus), reculé au pied du foyer, plus petit, le bec vers le cendrier, et la hotte coiffe le foyer surélevé.
 - **Performances** : le décor fixe reste une seule image calculée une fois par taille d'écran, et ses briques, dalles et éclats sont placés par un tirage fixe (la même forge à chaque chargement). Rien de plus ne bouge à chaque coup.
 
 ## 0.10.0 — un but après la première heure, et un journal
