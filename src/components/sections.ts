@@ -5,11 +5,12 @@ import { TOOLS } from '../data/tools'
 import { PRODUCER_UPGRADES } from '../data/upgrades'
 import { canUpgradeAnvil } from '../systems/anvil'
 import { canDeliverOrder } from '../systems/armory'
+import { canAfford } from '../systems/economy'
 import type { GameSnapshot } from '../systems/engine'
 import { canBuyGuild } from '../systems/guild'
 import { canBuyMaster } from '../systems/legacy'
 import { canUpgradeTool } from '../systems/tools'
-import { canPurchaseUpgrade } from '../systems/upgrades'
+import { canPurchaseUpgrade, getUpgradeShelf } from '../systems/upgrades'
 
 // Which panel shows where: the right column's tabs, and what a phone shows under the forge.
 
@@ -69,8 +70,48 @@ export function shownSideTab(tab: SideTab, tabs: SideTabInfo[]): SideTab {
 
 /** What fills the lower half of the screen on a phone: the right column, the upgrades, or materials and achievements. */
 export type PhoneView = 'side' | 'upgrades' | 'stock'
-export type PhoneNavId = SideTab | 'upgrades' | 'stock'
 
-export function viewOf(id: PhoneNavId): PhoneView {
-  return id === 'upgrades' ? 'upgrades' : id === 'stock' ? 'stock' : 'side'
+/**
+ * The phone's bottom bar (v0.8.6): five buttons at most. Upgrades gathers what makes the forge
+ * stronger, picked at the top of the section: the forge's upgrades, the tools, the anvil.
+ */
+export type PhoneNavId = 'workers' | 'improve' | 'armory' | 'legacy' | 'stock'
+export type ImproveTab = 'forge' | 'tools' | 'anvil'
+
+export interface ImproveTabInfo {
+  id: ImproveTab
+  label: string
+  ready: boolean
+  hint: string
+}
+
+/** The three parts of Upgrades on a phone, each with its "something to buy here" flag. */
+export function getImproveTabs(snapshot: GameSnapshot, sideTabs: SideTabInfo[] = getSideTabs(snapshot)): ImproveTabInfo[] {
+  const { state } = snapshot
+  const side = (id: SideTab) => sideTabs.find((t) => t.id === id)
+  const forgeReady = getUpgradeShelf(state).available.some((def) => canAfford(state.ingots, def.cost))
+  return [
+    {
+      id: 'forge',
+      label: L('Forge', 'Forge'),
+      ready: forgeReady,
+      hint: L('You can afford an upgrade', 'Vous pouvez payer une amélioration'),
+    },
+    { id: 'tools', label: side('tools')?.label ?? '', ready: side('tools')?.ready ?? false, hint: side('tools')?.hint ?? '' },
+    { id: 'anvil', label: side('anvil')?.label ?? '', ready: side('anvil')?.ready ?? false, hint: side('anvil')?.hint ?? '' },
+  ]
+}
+
+/** Which part of Upgrades is on screen, if any. */
+export function improveShown(view: PhoneView, side: SideTab): ImproveTab | null {
+  if (view === 'upgrades') return 'forge'
+  if (view === 'side' && (side === 'tools' || side === 'anvil')) return side
+  return null
+}
+
+/** The button of the bottom bar that is lit. */
+export function phoneNavShown(view: PhoneView, side: SideTab): PhoneNavId {
+  if (view === 'stock') return 'stock'
+  if (improveShown(view, side)) return 'improve'
+  return side === 'armory' || side === 'legacy' ? side : 'workers'
 }

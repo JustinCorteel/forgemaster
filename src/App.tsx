@@ -9,7 +9,17 @@ import { IconDefs } from './components/Icon'
 import { OfflineRewardModal } from './components/OfflineRewardModal'
 import { PatchNotesDialog } from './components/PatchNotesDialog'
 import { PhoneNav } from './components/PhoneNav'
-import { getSideTabs, shownSideTab, viewOf, type PhoneNavId, type PhoneView, type SideTab } from './components/sections'
+import {
+  getImproveTabs,
+  getSideTabs,
+  improveShown,
+  phoneNavShown,
+  shownSideTab,
+  type ImproveTab,
+  type PhoneNavId,
+  type PhoneView,
+  type SideTab,
+} from './components/sections'
 import { SidePanel } from './components/SidePanel'
 import { RelicPanel } from './components/RelicPanel'
 import { ResourcePanel } from './components/ResourcePanel'
@@ -34,23 +44,39 @@ export default function App() {
   // The right column's tab, shared with the phone's bottom bar, and what a phone shows under the forge.
   const [sideTab, setSideTab] = useState<SideTab>('workers')
   const [phoneView, setPhoneView] = useState<PhoneView>('side')
+  // The part of Upgrades last opened on a phone: its button comes back to it (v0.8.6).
+  const [improveTab, setImproveTab] = useState<ImproveTab>('forge')
   const resetSideScroll = useRef(false)
+  const sideTabs = getSideTabs(snapshot)
+  const sideShown = shownSideTab(sideTab, sideTabs)
+
+  /** Show a tab of the right column under the forge; another tab starts at its top. */
+  const showSide = (tab: SideTab) => {
+    if (tab !== sideShown) resetSideScroll.current = true
+    setPhoneView('side')
+    setSideTab(tab)
+  }
+
+  const showImprove = (part: ImproveTab) => {
+    setImproveTab(part)
+    if (part === 'forge') setPhoneView('upgrades')
+    else showSide(part)
+  }
 
   const pickPhoneSection = (id: PhoneNavId) => {
-    const view = viewOf(id)
-    const current = phoneView === 'side' ? shownSideTab(sideTab, getSideTabs(snapshot)) : phoneView
-    if (id === current) {
+    if (id === phoneNavShown(phoneView, sideShown)) {
       // Tapping the section you are in takes you back to its top.
+      const view = phoneView === 'side' ? 'side' : phoneView
       document.querySelector(`[data-view="${view}"]`)?.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    setPhoneView(view)
-    if (view === 'side') {
-      // Another tab of the column starts at its top; coming back to the same tab keeps your place.
-      if (id !== shownSideTab(sideTab, getSideTabs(snapshot))) resetSideScroll.current = true
-      setSideTab(id as SideTab)
-    }
+    if (id === 'stock') setPhoneView('stock')
+    else if (id === 'improve') showImprove(improveTab)
+    else showSide(id)
   }
+
+  const improvePart = improveShown(phoneView, sideShown)
+  const improve = improvePart ? { tabs: getImproveTabs(snapshot, sideTabs), current: improvePart, onPick: showImprove } : null
 
   useLayoutEffect(() => {
     if (!resetSideScroll.current) return
@@ -90,9 +116,9 @@ export default function App() {
             <AchievementPanel state={snapshot.state} />
           </div>
           <ForgeClicker snapshot={snapshot} engine={engine} />
-          <SidePanel snapshot={snapshot} engine={engine} tab={sideTab} onTab={setSideTab} />
+          <SidePanel snapshot={snapshot} engine={engine} tab={sideTab} onTab={setSideTab} improve={improvePart !== 'forge' ? improve : null} />
         </main>
-        <UpgradePanel snapshot={snapshot} engine={engine} />
+        <UpgradePanel snapshot={snapshot} engine={engine} improve={improvePart === 'forge' ? improve : null} />
         <PhoneNav snapshot={snapshot} tab={sideTab} view={phoneView} onPick={pickPhoneSection} />
       </div>
 

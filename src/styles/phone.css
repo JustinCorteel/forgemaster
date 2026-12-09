@@ -16,7 +16,8 @@
 }
 
 .phone-nav,
-.header__saves-glyph {
+.header__saves-glyph,
+.improve-tabs {
   display: none;
 }
 
@@ -77,6 +78,56 @@
   /* The bottom bar replaces the tab strip. */
   .side-panel {
     display: block;
+  }
+
+  /* Upgrades ▸ Forge | Tools | Anvil (v0.8.6): the desktop tab strip, kept at the top while the
+     section scrolls under it. */
+  .improve-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    gap: 2px;
+    padding: 4px 8px 0;
+    background: var(--color-panel);
+    border-bottom: 1px solid rgba(26, 17, 11, 0.7);
+    box-shadow: 0 1px 0 rgba(214, 164, 77, 0.14);
+  }
+  .improve-tabs__tab {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 40px;
+    padding: 4px 6px 5px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 19px;
+    line-height: 1.1;
+    color: var(--color-text-faint);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .improve-tabs__tab--on {
+    color: var(--color-gold);
+    border-bottom-color: var(--color-gold);
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+  }
+  .improve-tabs__dot {
+    position: absolute;
+    top: 7px;
+    right: 14%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-ember-light);
+    box-shadow: 0 0 6px rgba(255, 179, 71, 0.8);
+  }
+  /* The forge's upgrades under the tabs: the title says the same, the count stays. */
+  .upgrades .panel__title {
+    display: none;
   }
   .side-panel__tabs {
     display: none;

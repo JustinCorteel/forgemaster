@@ -5,6 +5,7 @@ import { LegacyPanel } from './LegacyPanel'
 import { ArmoryPanel } from './ArmoryPanel'
 import { ProducerPanel } from './ProducerPanel'
 import { ToolsPanel } from './ToolsPanel'
+import { ImproveTabs, type ImproveNav } from './ImproveTabs'
 import { getSideTabs, shownSideTab, type SideTab } from './sections'
 
 interface Props {
@@ -12,13 +13,15 @@ interface Props {
   engine: GameEngine
   tab: SideTab
   onTab: (tab: SideTab) => void
+  /** On a phone, the top of Upgrades when the tools or the anvil are shown (v0.8.6). */
+  improve?: ImproveNav | null
 }
 
 /**
  * Right column: workers, armory orders, the tool workshop, the anvil and the legacy. The forge stays visible.
  * On a phone held upright its tab strip is hidden and the bottom bar picks the tab instead.
  */
-export function SidePanel({ snapshot, engine, tab, onTab }: Props) {
+export function SidePanel({ snapshot, engine, tab, onTab, improve }: Props) {
   const tabs = getSideTabs(snapshot)
   const shown = shownSideTab(tab, tabs)
 
@@ -47,6 +50,7 @@ export function SidePanel({ snapshot, engine, tab, onTab }: Props) {
           </button>
         ))}
       </div>
+      {improve && (shown === 'tools' || shown === 'anvil') && <ImproveTabs {...improve} />}
       {shown === 'workers' && <ProducerPanel snapshot={snapshot} engine={engine} />}
       {shown === 'armory' && <ArmoryPanel snapshot={snapshot} engine={engine} />}
       {shown === 'tools' && <ToolsPanel snapshot={snapshot} engine={engine} />}

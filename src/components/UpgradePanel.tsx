@@ -9,9 +9,19 @@ import { describeEffect, describeReveal, getUpgradeShelf } from '../systems/upgr
 import type { UpgradeDef } from '../types/game'
 import { formatCompact, formatNumber } from '../utils/format'
 import { Icon, UiGlyph } from './Icon'
+import { ImproveTabs, type ImproveNav } from './ImproveTabs'
 import { afterPaint, byTestId, dip, stamp } from './juice'
 
-export function UpgradePanel({ snapshot, engine }: { snapshot: GameSnapshot; engine: GameEngine }) {
+export function UpgradePanel({
+  snapshot,
+  engine,
+  improve,
+}: {
+  snapshot: GameSnapshot
+  engine: GameEngine
+  /** On a phone, the top of Upgrades (v0.8.6). */
+  improve?: ImproveNav | null
+}) {
   const { state } = snapshot
   const shelf = getUpgradeShelf(state)
   const buy = (id: string) => {
@@ -25,6 +35,7 @@ export function UpgradePanel({ snapshot, engine }: { snapshot: GameSnapshot; eng
   }
   return (
     <section className="panel upgrades" aria-labelledby="upgrades-title" data-view="upgrades">
+      {improve && <ImproveTabs {...improve} />}
       <div className="panel__head">
         <h2 className="panel__title" id="upgrades-title">
           {L('Upgrades', 'Améliorations')}

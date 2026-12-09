@@ -1,6 +1,18 @@
-# FORGEMASTER — Prototype 0.8.5
+# FORGEMASTER — Prototype 0.8.6
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.8.6 — moins de boutons sur téléphone
+
+- **La barre du bas** passe de 7 boutons à 5 au maximum (4 avant l’Héritage) : Ouvriers, Améliorations, Armurerie, Héritage, Stock.
+- **Améliorations** regroupe ce qui rend la forge plus forte. On choisit en haut de la section entre :
+  - **Forge** : les améliorations globales ;
+  - **Outils** : les outils et la Maison de la guilde ;
+  - **Enclume**.
+
+  Ces onglets restent visibles quand la liste défile. Un point les signale quand quelque chose peut y être acheté, en plus du point sur le bouton Améliorations. Le bouton rouvre la dernière partie consultée.
+- **Sur PC**, rien ne change : les onglets du panneau de droite et le bandeau des améliorations tiennent à l’écran.
+- Code : `src/components/ImproveTabs.tsx` ; dans `sections.ts`, `getImproveTabs`, `improveShown` et `phoneNavShown`. Les e2e vérifient le nombre de boutons et les trois parties.
 
 ## 0.8.5 — anglais ou français
 

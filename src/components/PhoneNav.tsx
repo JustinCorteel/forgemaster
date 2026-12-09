@@ -1,16 +1,12 @@
 import { L } from '../i18n'
-import { canAfford } from '../systems/economy'
 import type { GameSnapshot } from '../systems/engine'
-import { getUpgradeShelf } from '../systems/upgrades'
 import { Icon } from './Icon'
-import { getSideTabs, shownSideTab, type PhoneNavId, type PhoneView, type SideTab } from './sections'
+import { getImproveTabs, getSideTabs, phoneNavShown, shownSideTab, type PhoneNavId, type PhoneView, type SideTab } from './sections'
 
 const ICONS: Record<PhoneNavId, string> = {
   workers: 'apprentice',
-  upgrades: 'doubleHammer',
+  improve: 'doubleHammer',
   armory: 'sword',
-  tools: 'coinMold',
-  anvil: 'anvil',
   legacy: 'ember',
   stock: 'medal',
 }
@@ -25,26 +21,29 @@ interface Props {
 /**
  * The bar along the bottom of a phone held upright. The forge stays on screen above; this picks
  * what shows between the two. Hidden on wider screens, where every panel already has its place.
+ * v0.8.6: five buttons at most (four before the Legacy); Upgrades holds the forge's upgrades, the
+ * tools and the anvil, picked at the top of the section (ImproveTabs).
  */
 export function PhoneNav({ snapshot, tab, view, onPick }: Props) {
-  const { state } = snapshot
   const sideTabs = getSideTabs(snapshot)
   const side = shownSideTab(tab, sideTabs)
-  const upgradesReady = getUpgradeShelf(state).available.some((def) => canAfford(state.ingots, def.cost))
+  const improve = getImproveTabs(snapshot, sideTabs)
+  const info = (id: SideTab) => sideTabs.find((t) => t.id === id)
 
   const items: { id: PhoneNavId; label: string; ready: boolean; hint: string }[] = [
-    sideTabs[0],
+    { id: 'workers', label: info('workers')?.label ?? '', ready: info('workers')?.ready ?? false, hint: info('workers')?.hint ?? '' },
     {
-      id: 'upgrades',
-      // A short word: the bar has seven buttons on a phone.
-      label: L('Upgrades', 'Amélios'),
-      ready: upgradesReady,
-      hint: L('You can afford an upgrade', 'Vous pouvez payer une amélioration'),
+      id: 'improve',
+      label: L('Upgrades', 'Améliorations'),
+      ready: improve.some((t) => t.ready),
+      hint: L('Something to upgrade', 'Quelque chose à améliorer'),
     },
-    ...sideTabs.slice(1),
-    { id: 'stock', label: L('Stock', 'Stock'), ready: false, hint: '' },
+    { id: 'armory', label: info('armory')?.label ?? '', ready: info('armory')?.ready ?? false, hint: info('armory')?.hint ?? '' },
   ]
-  const current: PhoneNavId = view === 'side' ? side : view
+  const legacy = info('legacy')
+  if (legacy) items.push({ id: 'legacy', label: legacy.label, ready: legacy.ready, hint: legacy.hint })
+  items.push({ id: 'stock', label: L('Stock', 'Stock'), ready: false, hint: '' })
+  const current = phoneNavShown(view, side)
 
   return (
     <nav className="phone-nav" aria-label={L('Forge sections', 'Sections de la forge')}>
