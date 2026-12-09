@@ -59,11 +59,10 @@ export function Header({
   const compact = useCompactHeader()
   const big = compact ? formatSteadyShort : formatSteadyNumber
   const boosted = effectiveProduction > state.productionPerSecond + 1e-9
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [menuWanted, setSettingsOpen] = useState(false)
+  // The menu only exists on a phone: turned wide, the switches are back in the toolbar.
+  const settingsOpen = compact && menuWanted
   const settingsRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!compact) setSettingsOpen(false)
-  }, [compact])
   useEffect(() => {
     if (!settingsOpen) return
     // A tap anywhere else, or Escape, closes the menu; the switches inside keep it open.
