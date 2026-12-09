@@ -14,6 +14,20 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.9.1',
+    date: '2026-12-09',
+    title: 'Your hammer, and a gentler start',
+    changes: [
+      'Your hammer has its own place in Upgrades. Its head opens up to three rune sockets, and its weight, with no last level, adds a share of your production to every strike. The Resonance upgrades became weight: you keep what you bought.',
+      'Four runes, bought with materials and swapped freely: Drive (your workers share your combo), Final Blow (reaching White heat cashes in for 12 strikes), Hammering (every strike forges materials) and Temper (every strike stores time your workers spend at full rate while you are away).',
+      'A gentler first hour: parts of the forge appear when they become useful. The armory now opens at 20,000 ingots produced, the tools with your first Gold Coin, the anvil with your first tool.',
+      'Short notes point at what to do next, one at a time, and a goal line under the combo walks you through the first hour. "I know the game" turns the notes off, and Save & load shows them again.',
+      'Every price says what it adds right now, like "+0.4/s (+9%)". Your production per second sits under your ingots: tap it to see where it comes from.',
+      'English or French: the EN / FR button next to the sound switches the whole game, numbers included.',
+      'On phones, the bottom bar has five buttons at most. Upgrades gathers the forge, your hammer, the tools and the anvil, picked at the top of the section.',
+    ],
+  },
+  {
     version: '0.8.4',
     date: '2026-12-08',
     title: 'Every Ember counts',

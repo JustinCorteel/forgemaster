@@ -419,6 +419,18 @@ export const FR_SCROLLS: Record<string, string> = {
 }
 
 export const FR_PATCH_NOTES: Record<string, { title: string; changes: string[] }> = {
+  '0.9.1': {
+    title: 'Votre marteau, et des débuts plus doux',
+    changes: [
+      'Votre marteau a sa propre place dans Améliorations. Sa tête ouvre jusqu’à trois emplacements de runes, et son poids, sans dernier niveau, ajoute une part de votre production à chaque coup. Les améliorations de Résonance sont devenues du poids : vous gardez ce que vous aviez acheté.',
+      'Quatre runes, achetées avec des matériaux et échangées librement : Élan (vos ouvriers partagent votre combo), Coup final (atteindre « Chauffé à blanc » rapporte 12 coups d’un coup), Martelage (chaque coup forge des matériaux) et Trempe (chaque coup met en réserve du temps que vos ouvriers dépensent à plein régime en votre absence).',
+      'Une première heure plus douce : les parties de la forge apparaissent quand elles deviennent utiles. L’armurerie ouvre maintenant à 20 000 lingots produits, les outils avec votre première pièce d’or, l’enclume avec votre premier outil.',
+      'De courtes notes montrent quoi faire ensuite, une à la fois, et une ligne d’objectif sous le combo vous guide pendant la première heure. « Je connais le jeu » coupe les notes, et Sauvegarde permet de les revoir.',
+      'Chaque prix dit ce qu’il rapporte tout de suite, par exemple « +0,4/s (+9 %) ». Votre production par seconde s’affiche sous vos lingots : touchez-la pour voir d’où elle vient.',
+      'Anglais ou français : le bouton EN / FR à côté du son change tout le jeu, nombres compris.',
+      'Sur téléphone, la barre du bas a cinq boutons au plus. Améliorations regroupe la forge, votre marteau, les outils et l’enclume, au choix en haut de la section.',
+    ],
+  },
   '0.8.4': {
     title: 'Chaque Braise compte',
     changes: [
