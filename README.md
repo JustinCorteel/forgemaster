@@ -1,6 +1,14 @@
-# FORGEMASTER — Prototype 0.9.1
+# FORGEMASTER — Prototype 0.9.2
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.9.2 — plus de zoom sur téléphone
+
+La page se zoomait parfois sur téléphone et le restait. Trois causes, trois corrections :
+- **Double tap et pincement** : `touch-action: pan-x pan-y` sur la page. On peut toujours faire défiler, mais un double tap ou un pincement ne zoome plus.
+- **Safari sur iPhone**, qui ignore ces réglages pour le pincement : `src/noZoom.ts` annule ses gestes et les déplacements à deux doigts. Le viewport bloque aussi l'échelle (`maximum-scale=1, user-scalable=no`) pour les autres navigateurs.
+- **Champs de texte** (code de sauvegarde) : un iPhone zoome sur un champ de moins de 16 px et reste zoomé après. Sur écran tactile, ils passent à 16 px.
+- Les e2e vérifient qu'un double tap et un pincement ne zooment pas.
 
 ## 0.9.1 — le marteau
 

@@ -14,6 +14,10 @@ import './styles/layout.css'
 import './styles/phone.css'
 import App from './App'
 import { registerApp } from './pwa'
+import { preventZoom } from './noZoom'
+
+// Phones: no pinch or double-tap zoom (v0.9.2).
+preventZoom()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

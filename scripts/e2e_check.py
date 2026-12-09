@@ -901,6 +901,19 @@ with sync_playwright() as p:
     p3.screenshot(path=OUT + "/mobile.png")
     overflow = p3.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
     check("no horizontal overflow on mobile", not overflow)
+    # v0.9.2: no zoom on a phone (pinch, double tap, or a small text field on an iPhone).
+    dbox = p3.locator(".producer__desc").first.bounding_box()
+    for _ in range(2):
+        p3.touchscreen.tap(dbox["x"] + 20, dbox["y"] + 5)
+        p3.wait_for_timeout(80)
+    p3.wait_for_timeout(400)
+    check("phone: a double tap does not zoom", p3.evaluate("visualViewport.scale") == 1, str(p3.evaluate("visualViewport.scale")))
+    check("phone: a pinch does not zoom", p3.evaluate("""() => {
+      const t = (id, x) => new Touch({ identifier: id, target: document.body, clientX: x, clientY: 300 })
+      const e = new TouchEvent('touchmove', { touches: [t(1, 100), t(2, 200)], cancelable: true, bubbles: true })
+      document.body.dispatchEvent(e); return e.defaultPrevented }""")
+          and p3.evaluate("getComputedStyle(document.documentElement).touchAction") == "pan-x pan-y"
+          and "maximum-scale=1.0" in p3.evaluate("document.querySelector('meta[name=viewport]').content"))
     ctx3.close()
 
     # --- v0.6.1: on a phone held upright the forge never leaves the screen
@@ -1335,11 +1348,14 @@ with sync_playwright() as p:
           and ph.locator(".balance__rate--boosted").count() == 1, ph.locator(".combo__hint").inner_text())
     ph.locator("[data-testid=buy-rune-finisher]").click()
     ph.wait_for_timeout(100)
+    # Up to 70 strikes: the combo may have cooled while the rune was bought (50 reach White heat).
     finished = False
-    for _ in range(40):
+    for _ in range(70):
         ph.mouse.click(hb["x"] + hb["width"] * 0.5, hb["y"] + hb["height"] * 0.3)
         ph.wait_for_timeout(20)
         finished = finished or ph.locator(".floating-number--finisher").count() > 0
+        if finished:
+            break
     check("Rune of the Final Blow: White heat cashes in", finished)
     ph.screenshot(path=OUT + "/hammer.png")
     ph.locator("[data-testid=buy-rune-temper]").click()

@@ -10,6 +10,14 @@ body,
   height: 100%;
 }
 
+/* v0.9.2: a game played with the thumb. Scrolling stays; a pinch or a double tap no longer zooms
+   the page (it used to stay zoomed in), and a phone turned sideways keeps the text size. */
+html {
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   color: var(--color-text);

@@ -4738,3 +4738,14 @@ p.save-notice {
     animation: none;
   }
 }
+
+/* v0.9.2: iPhones zoom in on a text field under 16px, and stay zoomed once it is closed. */
+@media (pointer: coarse) {
+  .save-code,
+  .save-code--input,
+  input:not([type='file']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
