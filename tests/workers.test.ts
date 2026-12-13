@@ -141,19 +141,20 @@ describe('worker upgrades', () => {
     const ids = UPGRADES_BY_PRODUCER.mechanical_hammer.map((u) => u.id)
     const hammer = 200 * PRODUCER_MAP.mechanical_hammer.baseProduction
     const apprentices = 10 * PRODUCER_MAP.apprentice.baseProduction
-    // ×2 ×2 ×3 ×5 on the hammers, then Perpetual Motion: everything ×1.15.
-    expect(getProductionPerSecond(producers, ids)).toBeCloseTo((hammer * 60 + apprentices) * 1.15)
+    // ×2 ×2 ×3 ×5 on the hammers, then Perpetual Motion: everything ×1.3.
+    expect(getProductionPerSecond(producers, ids)).toBeCloseTo((hammer * 60 + apprentices) * 1.3)
     // Clockwork Governors: your blow ×1.5.
     expect(getClickPower(['hammer_governors'], {})).toBeCloseTo(1.5)
     // Thunder Crew: strikes add 1% of production.
     expect(getClickProductionShare(['striker_thunder'], {})).toBeCloseTo(0.01)
   })
 
-  it('pushing the Apprentice to 200 pays off for the whole forge', () => {
+  it('pushing the Apprentice to 150 pays off for the whole forge', () => {
     const producers = { blacksmith: 50 }
     const base = getProductionPerSecond(producers, [])
     const legacy = ['apprentice_school', 'apprentice_masters', 'apprentice_legacy']
-    expect(getProductionPerSecond(producers, legacy)).toBeCloseTo(base * 1.1 * 1.2 * 1.5)
+    // v0.11.0: ×1.25, ×1.4, ×2 (they were ×1.1, ×1.2, ×1.5: not worth the push).
+    expect(getProductionPerSecond(producers, legacy)).toBeCloseTo(base * 1.25 * 1.4 * 2)
   })
 
   it('material tiers raise what a worker makes, not its iron', () => {
@@ -165,7 +166,7 @@ describe('worker upgrades', () => {
 
   it('short labels fit on a chip', () => {
     expect(shortEffect(UPGRADE_MAP.eager_apprentices.effect)).toBe('×2')
-    expect(shortEffect(UPGRADE_MAP.apprentice_school.effect)).toBe('All ×1.1')
+    expect(shortEffect(UPGRADE_MAP.apprentice_school.effect)).toBe('All ×1.25')
     expect(shortEffect(UPGRADE_MAP.hammer_governors.effect)).toBe('Strike ×1.5')
     expect(shortEffect(UPGRADE_MAP.furnace_chimneys.effect)).toBe('Copper ×3')
   })

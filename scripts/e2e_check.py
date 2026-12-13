@@ -1725,11 +1725,11 @@ with sync_playwright() as p:
     check("goal: the card names the next upgrade, at 100", "At 100:" in g_smith and "their production ×4" in g_smith, g_smith[:160])
     check("goal: and the Ember of mastery waiting there", pm.locator("[data-testid=goal-mastery-blacksmith]").count() == 1
           and "Ember of mastery" in g_smith, g_smith[:160])
-    check("goal: a worker-only upgrade points to the next one for the whole forge", "then at 125: all production ×1.1" in g_smith, g_smith[:160])
+    check("goal: a worker-only upgrade points to the next one for the whole forge", "then at 125: all production ×1.25" in g_smith, g_smith[:160])
     cost = norm(pm.locator("[data-testid=goal-cost-blacksmith]").inner_text())
     check("goal: the workers missing, in time of production", cost.startswith("4 more") and "of production" in cost, cost)
     g_app = norm(pm.locator("[data-testid=goal-apprentice]").inner_text()) if pm.locator("[data-testid=goal-apprentice]").count() else ""
-    check("goal: past 100, the next tier and no more mastery", "At 125:" in g_app and "all production ×1.2" in g_app
+    check("goal: past 100, the next tier and no more mastery", "At 125:" in g_app and "all production ×1.4" in g_app
           and pm.locator("[data-testid=goal-mastery-apprentice]").count() == 0, g_app[:160])
     check("goal: a mastered worker says so", pm.locator("[data-testid=mastered-apprentice]").is_visible()
           and pm.locator("[data-testid=mastered-blacksmith]").count() == 0)
