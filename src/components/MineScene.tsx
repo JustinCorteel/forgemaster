@@ -53,15 +53,45 @@ function clock(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-function Miner({ x, y, n }: { x: number; y: number; n: number }) {
+/** v0.12: grandfather's miners are dwarves: iron helmet with a nose guard, a beard to the belt, short and broad. */
+const DWARF_TUNICS = ['#6c4a2e', '#55633a', '#7a3b2e', '#4f5b6e']
+const DWARF_BEARDS = ['#b5562a', '#6b4429', '#a9a39a', '#3a2c24']
+
+function Miner({ x, y, n, look }: { x: number; y: number; n: number; look: number }) {
+  const tunic = DWARF_TUNICS[look % DWARF_TUNICS.length]
+  const beard = DWARF_BEARDS[(look * 3 + 1) % DWARF_BEARDS.length]
   return (
     <g className="mine-miner" style={{ animationDelay: `${(n % 3) * -0.27}s` }}>
-      <g transform={`translate(${x} ${y})`} stroke={OUT} strokeWidth="1.4" strokeLinejoin="round">
-        <path className="mine-miner__pick" d="M-2 -16 L10 -26 M6 -30 L14 -22" stroke="#9aa3a8" strokeWidth="2.2" fill="none" />
-        <rect x="-5" y="-14" width="10" height="14" rx="2" fill="#6c4a2e" />
-        <circle cx="0" cy="-18" r="4.5" fill="#d8a77c" />
-        <path d="M-5.5 -19 A5.5 5.5 0 0 1 5.5 -19 Z" fill="#e0b24a" />
-        <circle cx="4.5" cy="-20.5" r="1.6" fill="#fff4c4" stroke="none" />
+      <g transform={`translate(${x} ${y})`} stroke={OUT} strokeWidth="1.1" strokeLinejoin="round">
+        {/* the pick, raised at the rock at the end of the gallery: an iron head pointed at both ends */}
+        <g className="mine-miner__pick">
+          <path d="M5 -13.6 L13.6 -22.2" stroke={OUT} strokeWidth="3.6" strokeLinecap="round" />
+          <path d="M5 -13.6 L13.6 -22.2" stroke="#8a5a32" strokeWidth="1.9" strokeLinecap="round" />
+          <path d="M7.4 -25.9 Q19.3 -27.9 17.3 -16 Q15.6 -24.2 7.4 -25.9 Z" fill="#a7b0b5" />
+        </g>
+        {/* boots, breeches, tunic and belt */}
+        <path d="M-6.5 0 V-3.5 H-1 V0 Z M1 0 V-3.5 H6.5 V0 Z" fill="#33231a" />
+        <rect x="-5.5" y="-7" width="11" height="4" rx="1" fill="#4a4038" />
+        <path d="M-7.5 -5.5 L-6.5 -16.5 Q0 -18.5 6.5 -16.5 L7.5 -5.5 Z" fill={tunic} />
+        <rect x="-7.2" y="-9.6" width="14.4" height="2.4" fill="#33231a" />
+        <rect x="-1.4" y="-10" width="2.8" height="3.2" rx="0.6" fill="#d9a74a" strokeWidth="0.8" />
+        {/* the arm that holds the pick */}
+        <path d="M5.2 -16.4 L5.2 -13.8" stroke={OUT} strokeWidth="3.6" strokeLinecap="round" />
+        <path d="M5.2 -16.4 L5.2 -13.8" stroke={tunic} strokeWidth="2" strokeLinecap="round" />
+        {/* the head: a beard down to the belt, a big nose, an iron helmet with a bronze band and a nose guard */}
+        <circle cx="0" cy="-20" r="4.3" fill="#d8a77c" />
+        <path
+          d="M-4.4 -20.5 Q-5.6 -13 -1.4 -8.6 L0.4 -10.6 L2.4 -8.4 Q6 -13 4.6 -19 Q2.4 -16.8 0 -17.4 Q-2.4 -17.4 -4.4 -20.5 Z"
+          fill={beard}
+        />
+        <circle cx="3.6" cy="-19.4" r="1.3" fill="#c98f66" strokeWidth="0.8" />
+        <circle cx="1.3" cy="-19.9" r="0.6" fill={OUT} stroke="none" />
+        <path d="M-4.9 -21.6 Q-4.7 -26.8 0 -29.6 Q4.7 -26.8 4.9 -21.6 Z" fill="#8f979c" />
+        <path d="M-2.6 -24.4 Q-1.6 -26.9 0.2 -28" stroke="rgba(255,255,255,.45)" strokeWidth="0.9" fill="none" />
+        <rect x="-5.5" y="-22.8" width="11" height="2.1" rx="0.8" fill="#b07a3a" />
+        <rect x="2.4" y="-22" width="1.2" height="3.6" fill="#8f979c" strokeWidth="0.7" />
+        {/* the fist on the haft */}
+        <circle cx="5" cy="-13.6" r="1.6" fill="#d8a77c" />
       </g>
     </g>
   )
@@ -95,6 +125,8 @@ function Gallery({
   const cave = view.caveIn?.layer === layer.id ? view.caveIn : null
   const down = !!cave?.downUntil
   const color = layer.id === 'copper' ? '#d07a46' : layer.id === 'quality_iron' ? '#b9c7d2' : '#8d8a86'
+  // Each gallery has its own crew: the dwarves' tunics and beards shift from one gallery to the next.
+  const crew = MINE_LAYERS.findIndex((l) => l.id === layer.id)
   return (
     <g
       className={`mine-gallery${rich?.activeUntil ? ' mine-gallery--rich' : ''}${down ? ' mine-gallery--down' : ''}`}
@@ -106,6 +138,13 @@ function Gallery({
         <path key={x} d={`M${x} ${floor} V${ceil} H${x + 26} V${floor}`} fill="none" stroke="#6c4227" strokeWidth="4" />
       ))}
       <path d={`M${SHAFT.x + SHAFT.w} ${floor} H${TUNNEL_END}`} stroke="#4a3626" strokeWidth="2" />
+      {/* an oil lamp hung from a frame: the only light down here */}
+      <g transform={`translate(301 ${ceil})`}>
+        <circle cx="0" cy="11" r="14" fill="rgba(255, 190, 90, 0.1)" />
+        <path d="M0 0 V6" stroke="#5f676b" strokeWidth="1" />
+        <path d="M-3 6 H3 L2 11 H-2 Z" fill="#6c4227" stroke={OUT} strokeWidth="1" />
+        <circle cx="0" cy="12.6" r="1.6" fill="#ffc04a" />
+      </g>
       {/* rails and a cart */}
       <path d={`M${SHAFT.x + SHAFT.w + 50} ${floor - 2} H${TUNNEL_END - 70}`} stroke="#5f676b" strokeWidth="1.4" />
       <g transform={`translate(${262} ${floor - 14})`} stroke={OUT} strokeWidth="1.3">
@@ -126,7 +165,7 @@ function Gallery({
       )}
       {/* the miners at the far end */}
       {Array.from({ length: shown }, (_, k) => (
-        <Miner key={k} x={TUNNEL_END - 18 - k * 26} y={floor - 1} n={k} />
+        <Miner key={k} x={TUNNEL_END - 18 - k * 26} y={floor - 1} n={k} look={k + crew} />
       ))}
       <text x={TUNNEL_END - 6} y={ceil - 6} className="mine-label" textAnchor="end">
         {t.name}
@@ -297,8 +336,9 @@ export const MineScene = memo(function MineScene({ aspect, mine, view, now, swin
       />
       {!atBottom && (
         <g key={swing} className="mine-pickaxe" transform={`translate(${SHAFT.x + SHAFT.w / 2 + 10} ${bottom - 14})`}>
-          <path d="M0 0 L-14 10" stroke="#6c4227" strokeWidth="3.4" strokeLinecap="round" />
-          <path d="M-20 4 C-16 0 -10 -1 -6 1 C-10 5 -14 9 -17 13 Z" fill="#9aa3a8" stroke={OUT} strokeWidth="1.2" />
+          <path d="M0 0 L-13 9" stroke={OUT} strokeWidth="4.6" strokeLinecap="round" />
+          <path d="M0 0 L-13 9" stroke="#8a5a32" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M-6.2 15.2 Q-20.9 14.5 -16.5 0.5 Q-15.3 10.6 -6.2 15.2 Z" fill="#b8c0c4" stroke={OUT} strokeWidth="1.2" strokeLinejoin="round" />
         </g>
       )}
       {next && (

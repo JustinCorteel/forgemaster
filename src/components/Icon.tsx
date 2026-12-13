@@ -556,13 +556,15 @@ const ICONS: Record<string, () => ReactNode> = {
   ),
   tongs: () => ICONS.blacksmith(),
   // v0.12: grandfather's mine.
+  // A miner's pick: a curved iron head pointed at both ends, the haft through its middle.
   pickaxe: () => (
-    <g {...line}>
-      <path d="M17 58 L44 20" stroke={OUT} strokeWidth="8" />
-      <path d="M17 58 L44 20" stroke="url(#fm-wood)" strokeWidth="4.6" />
-      <path d="M12 23 C22 12 38 8 54 11 C47 14 40 16 33 21 C25 19 18 20 12 23 Z" fill="url(#fm-iron)" />
-      <path d="M35 17 C42 12 47 11 54 11" stroke="rgba(255,255,255,.55)" strokeWidth="1.4" fill="none" />
-      <rect x="39" y="16" width="9" height="9" rx="2" transform="rotate(35 43.5 20.5)" fill="url(#fm-bronze)" />
+    <g transform="rotate(38 32 32)" {...line}>
+      <path d="M32 17 V59" stroke={OUT} strokeWidth="8" />
+      <path d="M32 17 V59" stroke="url(#fm-wood)" strokeWidth="4.6" />
+      <rect x="28.7" y="45" width="6.6" height="12" rx="1.5" fill="url(#fm-leather)" />
+      <path d="M7 19 Q32 -7 57 19 Q32 5 7 19 Z" fill="url(#fm-iron)" />
+      <path d="M18 11.4 Q32 2.6 46 11.4" stroke="rgba(255,255,255,.55)" strokeWidth="1.4" fill="none" />
+      <rect x="27.5" y="7.5" width="9" height="10" rx="2" fill="url(#fm-bronze)" />
     </g>
   ),
   minecart: () => (
