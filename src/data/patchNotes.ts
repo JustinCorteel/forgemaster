@@ -18,7 +18,7 @@ export const PATCH_NOTES: PatchNote[] = [
     date: '2026-12-13',
     title: "Grandfather's mine",
     changes: [
-      'Your forge works scrap iron. After your first anvil reforge, a Forge / Mine switch opens grandfather\'s mine: tap the rock face to dig, hire miners, and the iron they bring up makes every worker produce more (raw iron ×1.5, quality iron ×2.5). The header shows it, like "Iron ×1.8".',
+      'Your forge works scrap iron. After your first anvil reforge, a Forge / Mine switch opens grandfather\'s mine: tap the rock face to dig, hire miners, and the iron they bring up makes your workers produce more. Your artisans (Apprentices, Blacksmiths, Improved Furnaces) work the raw iron of the Iron Seam (×1.5); your machines, from the Mechanical Hammer on, need the quality iron of the Deep Iron (×2.5). The header shows what it does for the whole forge, like "Iron ×1.8".',
       'Copper and steel now come from the mine. The Copper Vein, at 40 m, feeds your Improved Furnaces, and the Deep Iron, at 120 m, gives the Industrial Workshops their steel. A material you have not reached yet tells you where to find it.',
       'The lift brings up a set amount of ore per second for all the galleries: when it is full, upgrade it. Forged pickaxes, timber props and a steel cable improve the mine with your ingots, copper and steel.',
       'Two events in the mine: a rich vein that triples a gallery for a minute if you tap it in time, and a cave-in to shore up within 20 seconds, or the gallery stops for 2 minutes. One strike in 400 finds a geode.',
