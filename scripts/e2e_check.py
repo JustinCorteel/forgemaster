@@ -1819,13 +1819,16 @@ with sync_playwright() as p:
           and pmn.evaluate("JSON.parse(localStorage.getItem('forgemaster.save')).mine.open"))
     check("mine: next goal, the copper vein, counted in metres", gl.get_attribute("data-goal") == "copperVein"
           and "/ 40" in pmn.locator("[data-testid=goal-count]").inner_text().replace("\xa0", " "), pmn.locator("[data-testid=goal-line]").inner_text()[:80])
-    dig_before = pmn.locator("[data-testid=mine-dig]").inner_text()
+    # The metres left round to whole ones: the bar under them moves with every strike.
+    dig_bar = "[data-testid=mine-dig] .mine-dig__bar > span"
+    dig_before = pmn.locator(dig_bar).get_attribute("style")
     for _ in range(8):
         pmn.locator("[data-testid=mine-stage]").click(position={"x": 400, "y": 300})
         pmn.wait_for_timeout(40)
     pmn.wait_for_timeout(200)
     strikes = pmn.evaluate("JSON.parse(localStorage.getItem('forgemaster.save') || '{}').mine?.strikes ?? 0")
-    check("mine: tapping the rock face digs", pmn.locator("[data-testid=mine-dig]").inner_text() != dig_before, dig_before)
+    check("mine: tapping the rock face digs", pmn.locator(dig_bar).get_attribute("style") != dig_before,
+          f"{dig_before} -> {pmn.locator(dig_bar).get_attribute('style')}")
     pmn.locator("[data-testid=hire-miner-raw_iron]").click()
     pmn.wait_for_timeout(300)
     check("mine: a miner is hired at the iron seam", pmn.locator("[data-testid=mine-gallery-raw_iron] .producer__owned").inner_text().strip() == "2")
@@ -1842,8 +1845,11 @@ with sync_playwright() as p:
     pmn.wait_for_timeout(200)
     check("mine: the gear tab lists pickaxes, props and cable", pmn.locator("[data-testid^=mine-gear-level-]").count() == 3)
     pmn.locator("[data-testid=place-forge]").click()
-    pmn.wait_for_timeout(300)
+    pmn.wait_for_timeout(400)
     check("mine: back to the forge", pmn.locator(".anvil-button").is_visible() and pmn.locator("[data-testid=mine-view]").count() == 0)
+    iron_line = pmn.locator("[data-testid=iron-apprentice]")
+    check("mine: the Apprentice's card says what the raw iron does for it", iron_line.count() == 1 and "raw iron" in iron_line.inner_text(),
+          iron_line.inner_text() if iron_line.count() else "none")
     check("v0.12: no errors", not mn_errors, "; ".join(mn_errors)[:200])
     cmn.close()
 

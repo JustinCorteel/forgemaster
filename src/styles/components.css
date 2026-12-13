@@ -1285,6 +1285,18 @@
   color: var(--color-gold-light);
 }
 
+/* v0.12.1: what the mine's iron does for this worker */
+.producer__iron {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #aebfcd;
+}
+
+.producer__iron--short {
+  color: var(--color-ember-light);
+}
+
 /* Gold Mint (Tools tab) */
 .mint {
   display: flex;

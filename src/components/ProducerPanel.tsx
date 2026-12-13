@@ -52,6 +52,8 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
     snapshot.legacy.boosts.production *
     getGuildEffects(state.guild ?? {}).production *
     getBlessingMultiplier(state)
+  // v0.12.1: and the mine's iron, each kind of worker its own (shown on the card, in its rate).
+  const ironFlow = state.mine.open ? snapshot.mine.flow.iron : null
   const onBuy = useCallback(
     (id: string) => {
       if (!engine.buyProducer(id)) return
@@ -109,9 +111,10 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
       <ul className="producer-list">
         {available.slice(0, revealed).map((def) => {
           const owned = state.producers[def.id] ?? 0
+          const iron = def.iron && ironFlow ? ironFlow[def.iron].multiplier : null
           const unitRate = def.clickBonus
             ? getProducerUnitClickBonus(def, effects)
-            : getProducerUnitRate(def, effects) * globalRate
+            : getProducerUnitRate(def, effects) * globalRate * (iron ?? 1)
           const totalRate = unitRate * owned
           const track = getProducerUpgradeTrack(def.id, state)
           const material = def.byproduct ? MATERIAL_INFO[def.byproduct.material] : undefined
@@ -156,6 +159,7 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
               byproductRate={byproductRate}
               byproductName={material ? tMaterial(material).resource.toLowerCase() : null}
               byproductIcon={material?.icon ?? null}
+              iron={iron}
               onBuy={onBuy}
               onBuyUpgrade={onBuyUpgrade}
             />

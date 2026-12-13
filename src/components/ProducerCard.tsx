@@ -1,11 +1,11 @@
 import { memo } from 'react'
-import type { BuyMode, ProducerDef, PurchaseQuote, UpgradeDef } from '../types/game'
+import type { BuyMode, IronKind, ProducerDef, PurchaseQuote, UpgradeDef } from '../types/game'
 import type { TierStatus } from '../systems/upgrades'
 import { describeEffect, isWideEffect, shortEffect } from '../systems/upgrades'
 import { L, useLang } from '../i18n'
 import { tProducer, tUpgrade } from '../i18n/data'
 import type { Gain } from '../systems/preview'
-import { formatCompact, formatNumber, formatPercent, formatRate } from '../utils/format'
+import { formatCompact, formatNumber, formatPercent, formatRate, formatTimes } from '../utils/format'
 import { gainText } from '../i18n/gain'
 import { GainTag } from './GainTag'
 import { goalEffect, roughDuration, type WorkerGoal } from '../i18n/goal'
@@ -46,6 +46,11 @@ interface Props {
   byproductRate: number
   byproductName: string | null
   byproductIcon: string | null
+  /**
+   * v0.12.1: this worker's multiplier from the mine's iron (already in its rate): raw iron for the
+   * artisans, quality iron for the machines. Null without iron, or while the mine is shut.
+   */
+  iron: number | null
   /** v0.9: what buying (the quantity of the current mode) adds, and the upgrade on offer. */
   gain: Gain | null
   offerGain: Gain | null
@@ -53,6 +58,39 @@ interface Props {
   gainKey: string
   onBuy: (id: string) => void
   onBuyUpgrade: (id: string) => void
+}
+
+/**
+ * v0.12.1: what the mine's iron does for this worker. Artisans: "×1.5 raw iron". Machines: "×2.5
+ * quality iron", or, on scrap alone, that they run at a third (why the Deep Iron matters to them).
+ */
+function IronLine({ kind, multiplier, id }: { kind: IronKind; multiplier: number; id: string }) {
+  const full = kind === 'raw' ? 1.5 : 2.5
+  const short = multiplier < full - 0.0005
+  const onScrap = kind === 'quality' && multiplier < 1.0005
+  const text = onScrap
+    ? L('On scrap: a third of its output', 'Sur ferraille : un tiers de sa force')
+    : `${formatTimes(multiplier)} ${kind === 'raw' ? L('raw iron', 'fer brut') : L('quality iron', 'fer de qualité')}${short ? L(' (short)', ' (il en manque)') : ''}`
+  return (
+    <span
+      className={`producer__iron${short ? ' producer__iron--short' : ''}`}
+      data-testid={`iron-${id}`}
+      title={
+        kind === 'raw'
+          ? L(
+              'Raw iron from the Iron Seam: your artisans work it half again as well as scrap.',
+              'Fer brut du Filon de fer : vos artisans le travaillent moitié mieux que la ferraille.',
+            )
+          : L(
+              'On scrap, the machines make a third of their output; quality iron from the Deep Iron gives them ×2.5.',
+              'Sur de la ferraille, les machines ne font qu’un tiers de leur production ; le fer de qualité du Fer profond leur donne ×2,5.',
+            )
+      }
+    >
+      <Icon id={kind === 'raw' ? 'iron' : 'steel'} size={16} />
+      {text}
+    </span>
+  )
 }
 
 function buyLabel(mode: BuyMode, quote: PurchaseQuote): string {
@@ -99,6 +137,7 @@ export const ProducerCard = memo(function ProducerCard({
   byproductRate,
   byproductName,
   byproductIcon,
+  iron,
   gain,
   offerGain,
   onBuy,
@@ -167,6 +206,7 @@ export const ProducerCard = memo(function ProducerCard({
                     {byproductIcon && <Icon id={byproductIcon} size={16} />}+{formatRate(byproductRate)} {byproductName}/s
                   </span>
                 )}
+                {iron !== null && def.iron && <IronLine kind={def.iron} multiplier={iron} id={def.id} />}
               </>
             )}
           </p>
