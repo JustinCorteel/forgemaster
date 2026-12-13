@@ -1,6 +1,26 @@
-# FORGEMASTER — Prototype 0.11.0
+# FORGEMASTER — Prototype 0.12.0
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.12.0 — la mine de grand-père (étape 1)
+
+Retour : allonger la partie autrement qu'avec des ouvriers toujours plus chers. La forge ne travaille plus que de la ferraille ; le vrai fer, le cuivre et le fer de l'acier viennent d'une mine, avec son propre écran. Spec : le doc « FORGEMASTER — Spec de la mine (étape 1) ».
+
+- **La découverte** : après la première refonte de l'enclume, un sélecteur « Forge | Mine » apparaît en haut à gauche de la forge. Le premier passage ouvre la mine de grand-père : le Filon de fer (10 m) et un premier mineur. L'objectif suivant est la Veine de cuivre, à 40 m.
+- **Trois couches** : Filon de fer (10 m, fer brut), Veine de cuivre (40 m), Fer profond (120 m, fer de qualité, cinq fois plus dur à creuser). On creuse en touchant la paroi (0,05 m par coup) et avec les mineurs de la galerie la plus profonde (0,01 m/s chacun). Chaque couche atteinte offre un mineur. Un coup sur 400 trouve une géode : 2 min de production.
+- **Le fer de la mine fait monter toute la production** : chaque ouvrier qui produit des lingots demande 0,1 fer par seconde (pas les Frappeurs). La forge prend d'abord le fer de qualité (×2,5), puis le fer brut (×1,5), et la ferraille complète (×1). L'en-tête affiche « Fer ×1,8 », et le détail de la production a sa ligne « Fer de la mine de grand-père ».
+- **Le cuivre et l'acier sortent de la mine** : les Fourneaux fondent le minerai de cuivre livré, les Ateliers font l'acier avec le fer de qualité (2 pour 1). Le fer de qualité sert aux deux sans se partager. Un matériau miné qu'on n'a pas encore atteint dit où le trouver (« Dans la mine de grand-père, à 40 m »).
+- **Le monte-charge** remonte 3 minerais par seconde, ×1,5 par niveau (500 lingots, ×3 par niveau). Plein, il répartit sa place entre les galeries au prorata, et les tas s'accumulent en bas.
+- **Les mineurs** coûtent ×1,15 chacun (150 lingots au Filon, 1 500 au cuivre, 1 M au Fer profond) et doublent leur extraction à 10, 25, 50 et 100 dans une galerie.
+- **L'équipement** : Pioches forgées (×2 par niveau pour l'extraction et le creusement, 5 niveaux, du cuivre dès le niveau 2), Étais de bois (éboulements deux fois plus rares par niveau et 10 s de plus pour étayer, 3 niveaux), Câble d'acier (monte-charge ×2 par niveau, 5 niveaux, payé en acier).
+- **Deux événements** : le filon riche (toutes les 5 à 10 min ; 20 s pour le toucher, puis ×3 pendant 1 min) et l'éboulement (toutes les 10 à 15 min ; 20 s pour étayer, sinon la galerie s'arrête 2 min).
+- **Les grosses machines tournent au tiers sur la ferraille** : à partir du Marteau mécanique, la production de base est divisée par 3. Avec le fer de qualité (×2,5), elles retrouvent 83 % de leur ancienne production ; les premiers ouvriers, eux, gagnent ×2,5. Sans cette baisse, la mine faisait tomber 1 T en 3 h 18 pour le joueur actif.
+- **Commandes** : un client qui demande un matériau ne vient que si la forge en produit : pas de commande de cuivre avant la Veine de cuivre.
+- **Les anciennes sauvegardes** trouvent la mine déjà ouverte si la forge a produit 10 000 lingots : jusqu'au cuivre (40 m), ou jusqu'au Fer profond (120 m) à partir de 100 000. Elle a assez de mineurs pour les fourneaux et les ateliers, et un monte-charge à la hauteur. Leur production bouge peu : une forge à 35 M lingots passe de 296 à 301 lingots/s, une à 180 M (30 Marteaux mécaniques) de 452 à 442 ; une petite forge à 60 000 gagne ×1,5 (8 → 12/s).
+- **Transmettre la forge** : l'héritier retrouve la mine ouverte, au Filon de fer avec un mineur.
+- Sur téléphone, la barre du bas propose Galeries, Monte-charge, Équipement, Héritage et Stock quand on est à la mine. Le guide, les bulles d'aide et le journal expliquent la mine.
+
+Rythme mesuré (`npx tsx scripts/simulate-balance.ts`, le bot gère la mine) : 1 T en 5 h 50 pour le joueur actif (5 h 36 en 0.11.0), 16 h 38 pour le joueur régulier (14 h 32), 20 h 27 en idle (18 h 21). Le joueur actif ouvre la mine à 8 min, atteint le cuivre à 17 min et le Fer profond à 48 min ; l'enclume cerclée de cuivre arrive à 19 min et l'enclume d'acier à 1 h 22 (15 et 48 min en 0.11.0). Les cibles restent celles de la spec (1 T vers 6 h 30 en actif, 16 h en régulier) : on recalibrera sur la durée. Sur plusieurs générations (`npm run simulate:legacy`), les cinq générations prennent 33 h 31 au lieu de 28 h 12.
 
 ## 0.11.0 — une raison de pousser les anciens ouvriers
 

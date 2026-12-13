@@ -314,7 +314,7 @@ with sync_playwright() as p:
         page.evaluate("""() => {
           const e = window.__forgemaster;
           const s = e.debugState;
-          s.producers = { forge_golem: 10 }; s.ingots = 0; s.totalProduced = 1e6;
+          s.producers = { forge_golem: 30 }; s.ingots = 0; s.totalProduced = 1e6;
           e.recalculate(); e.creditedUntil = Date.now();
         }""")
         page.wait_for_timeout(300)
@@ -505,6 +505,9 @@ with sync_playwright() as p:
     saved_v2 = pv.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
     check("saved in the current format (8)", saved_v2.get("version") == 8 and saved_v2.get("armory", {}).get("delivered") == 1)
     check("a new save starts a line with no legacy", saved_v2.get("legacy", {}).get("retirements") == 0)
+    # v0.12: the forges built from this save below are 0.11 forges: each finds the mine as an old save would
+    # (open down to copper or quality iron for its total produced), not this young forge's small mine.
+    saved_v2.pop("mine", None)
 
     # --- worker upgrades live under each worker card
     pv.locator("[data-testid=tab-armory]").click()
@@ -747,8 +750,12 @@ with sync_playwright() as p:
 
     # --- v0.6: production records, the wandering merchant, jackpot strikes
     rec = dict(saved_v2)
+    # v0.12: a forge before the mine (its iron would already lift production past 1/s).
     rec.update({"producers": {"apprentice": 24}, "purchasedUpgrades": [], "ingots": 1000, "totalProduced": 5000,
+                "mine": {"open": False, "depth": 0, "miners": {}, "lift": 1, "gear": {}, "strikes": 0},
                 "lastSavedAt": int(time.time() * 1000),
+                # The earlier forge's mine iron already crossed 1/s: start this one below it.
+                "records": dict(saved_v2.get("records", {}), bestStep=0),
                 "merchant": {"offer": ["bountiful_ore", "forge_frenzy", "guild_workers"], "nextVisitIn": 1800, "blessings": 0, "anvilDiscount": 0}})
     cr = b.new_context(viewport={"width": 1600, "height": 920})
     cr.add_init_script("""if (!sessionStorage.getItem('r')) { sessionStorage.setItem('r','1');
@@ -1500,10 +1507,10 @@ with sync_playwright() as p:
         pt.locator("[data-testid=coach-ok]").click()
         pt.wait_for_timeout(400)
         check("tutorial: Got it reads a note", tip() is None and "upgrades" in pt.evaluate("JSON.parse(localStorage.getItem('forgemaster.save')).guide.tips"))
+        # v0.12: no copper from ingots produced any more (it comes from the mine), so the armory comes first.
         pt.evaluate("() => { const e = window.__forgemaster; e.debugState.totalProduced = 12000; e.recalculate() }")
         pt.wait_for_timeout(600)
-        check("tutorial: copper brings the materials, with a note", tip() == "stock" and pt.locator(".resources").count() == 1, str(tip()))
-        pt.locator("[data-testid=coach-ok]").click()
+        check("tutorial: no materials yet at 12,000 ingots (copper is in the mine)", pt.locator(".resources").count() == 0 and tip() is None, str(tip()))
         pt.evaluate("() => { const e = window.__forgemaster; e.debugState.totalProduced = 20000; e.recalculate() }")
         pt.wait_for_timeout(600)
         check("tutorial: the armory tab appears at 20,000 ingots, pointed at", pt.locator("[data-testid=tab-armory]").count() == 1
@@ -1512,6 +1519,11 @@ with sync_playwright() as p:
         pt.locator("[data-testid=tab-armory]").click()
         pt.wait_for_timeout(500)
         check("tutorial: opening the tab reads its note", tip() is None and pt.locator("#tab-armory").count() == 1, str(tip()))
+        pt.evaluate("""() => { const e = window.__forgemaster; e.debugState.totalProduced = 25000
+          e.debugState.mine = { open: true, depth: 40, miners: { raw_iron: 2, copper: 1 }, lift: 1, gear: {}, strikes: 3 }
+          e.recalculate() }""")
+        pt.wait_for_timeout(600)
+        check("tutorial: the mine's copper brings the materials, with a note", tip() == "stock" and pt.locator(".resources").count() == 1, str(tip()))
     pt.locator("[data-testid=coach-skip]").count() and pt.locator("[data-testid=coach-skip]").click()
     pt.locator("[data-testid=open-saves]").click()
     pt.locator("[data-testid=replay-tips]").click()
@@ -1777,6 +1789,110 @@ with sync_playwright() as p:
     check("phone: the worker's goal fits inside its card", gb["x"] >= cb["x"] and gb["x"] + gb["width"] <= cb["x"] + cb["width"] + 0.5
           and pmp.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"{gb} in {cb}")
     cmp_.close()
+
+    # --- v0.12: grandfather's mine
+    mn = dict(saved_v2)
+    mn.update({
+        "producers": {"apprentice": 12, "blacksmith": 6, "improved_furnace": 3},
+        "purchasedUpgrades": ["steel_hammer"], "ingots": 50_000, "totalProduced": 60_000, "anvil": 1,
+        "tools": {"bellows": 1}, "goldCoins": 5, "totalGoldCoins": 20, "totalClicks": 500, "materials": {},
+        "lastSavedAt": int(time.time() * 1000),
+    })
+    mn["armory"] = dict(mn["armory"], delivered=2)
+    mn["guide"] = dict(mn["guide"], goal=10, commission=0, tips=["all"], revealed=["upgrades", "armory", "tools", "anvil"])
+    mn["mine"] = {"open": False, "depth": 0, "miners": {}, "lift": 1, "gear": {}, "strikes": 0}
+    cmn = b.new_context(viewport={"width": 1440, "height": 900})
+    cmn.add_init_script("""if (!sessionStorage.getItem('mn')) { sessionStorage.setItem('mn','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(mn)))
+    pmn = cmn.new_page()
+    mn_errors = []
+    pmn.on("pageerror", lambda e: mn_errors.append(str(e)))
+    pmn.goto(URL)
+    pmn.wait_for_timeout(1200)
+    gl = pmn.locator("[data-testid=goal-line]")
+    check("mine: after the first reforge, the goal is grandfather's mine", gl.get_attribute("data-goal") == "mine", gl.get_attribute("data-goal") or "")
+    sw = pmn.locator("[data-testid=place-mine]")
+    check("mine: the switch shows the mine, still closed", sw.is_visible() and "place-switch__option--new" in (sw.get_attribute("class") or ""))
+    sw.click()
+    pmn.wait_for_timeout(500)
+    check("mine: the first visit reopens it", pmn.locator("[data-testid=mine-view]").is_visible()
+          and pmn.evaluate("JSON.parse(localStorage.getItem('forgemaster.save')).mine.open"))
+    check("mine: next goal, the copper vein, counted in metres", gl.get_attribute("data-goal") == "copperVein"
+          and "/ 40" in pmn.locator("[data-testid=goal-count]").inner_text().replace("\xa0", " "), pmn.locator("[data-testid=goal-line]").inner_text()[:80])
+    dig_before = pmn.locator("[data-testid=mine-dig]").inner_text()
+    for _ in range(8):
+        pmn.locator("[data-testid=mine-stage]").click(position={"x": 400, "y": 300})
+        pmn.wait_for_timeout(40)
+    pmn.wait_for_timeout(200)
+    strikes = pmn.evaluate("JSON.parse(localStorage.getItem('forgemaster.save') || '{}').mine?.strikes ?? 0")
+    check("mine: tapping the rock face digs", pmn.locator("[data-testid=mine-dig]").inner_text() != dig_before, dig_before)
+    pmn.locator("[data-testid=hire-miner-raw_iron]").click()
+    pmn.wait_for_timeout(300)
+    check("mine: a miner is hired at the iron seam", pmn.locator("[data-testid=mine-gallery-raw_iron] .producer__owned").inner_text().strip() == "2")
+    check("mine: the better iron shows beside the production", pmn.locator("[data-testid=header-iron]").is_visible()
+          and "Iron ×1" in pmn.locator("[data-testid=header-iron]").inner_text(), pmn.locator("[data-testid=header-iron]").inner_text() if pmn.locator("[data-testid=header-iron]").count() else "none")
+    check("mine: the flow line says what reaches the forge", "Iron delivered" in pmn.locator("[data-testid=mine-flow]").inner_text())
+    pmn.locator("[data-testid=mine-tab-lift]").click()
+    pmn.wait_for_timeout(200)
+    pmn.locator("[data-testid=buy-lift]").click()
+    pmn.wait_for_timeout(300)
+    check("mine: the lift goes up a level", pmn.locator("[data-testid=mine-lift] .producer__owned").inner_text().strip() == "2")
+    pmn.locator("[data-testid=mine-tab-gear]").click()
+    pmn.wait_for_timeout(200)
+    check("mine: the gear tab lists pickaxes, props and cable", pmn.locator("[data-testid^=mine-gear-level-]").count() == 3)
+    pmn.locator("[data-testid=place-forge]").click()
+    pmn.wait_for_timeout(300)
+    check("mine: back to the forge", pmn.locator(".anvil-button").is_visible() and pmn.locator("[data-testid=mine-view]").count() == 0)
+    check("v0.12: no errors", not mn_errors, "; ".join(mn_errors)[:200])
+    cmn.close()
+
+    # On a phone: the mine's bottom bar and a scene that fits.
+    mnp = dict(mn)
+    mnp["mine"] = {"open": True, "depth": 45, "miners": {"raw_iron": 6, "copper": 2}, "lift": 2, "gear": {}, "strikes": 3}
+    mnp["guide"] = dict(mn["guide"], goal=12, revealed=["upgrades", "armory", "tools", "anvil", "mine", "stock"])
+    mnp["lastSavedAt"] = int(time.time() * 1000)
+    cmp2 = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    cmp2.add_init_script("""if (!sessionStorage.getItem('mp2')) { sessionStorage.setItem('mp2','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(mnp)))
+    pm2 = cmp2.new_page()
+    pm2.goto(URL)
+    pm2.wait_for_timeout(1200)
+    for tid in ["offline-collect", "close-offline"]:
+        if pm2.locator(f"[data-testid={tid}]").count():
+            pm2.locator(f"[data-testid={tid}]").first.click()
+            pm2.wait_for_timeout(300)
+    pm2.locator("[data-testid=place-mine]").click()
+    pm2.wait_for_timeout(400)
+    check("phone: the mine's bar shows its tabs", all(pm2.locator(f"[data-testid=nav-{i}]").count() == 1 for i in ("galleries", "lift", "gear", "stock")))
+    pm2.locator("[data-testid=nav-lift]").click()
+    pm2.wait_for_timeout(200)
+    check("phone: the lift tab from the bar", pm2.locator("[data-testid=mine-lift]").is_visible())
+    check("phone: the mine fits the screen", pm2.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+          and pm2.locator("[data-testid=gallery-copper]").count() == 1)
+    cmp2.close()
+
+    # A save from before the mine, well past copper: the mine is open, copper keeps coming.
+    old = dict(saved_v2)
+    old.update({"producers": {"apprentice": 40, "blacksmith": 20, "improved_furnace": 20, "industrial_workshop": 6},
+                "ingots": 1e6, "totalProduced": 5e6, "anvil": 8, "lastSavedAt": int(time.time() * 1000)})
+    old["guide"] = dict(old["guide"], goal=11, commission=0, tips=["all"], revealed=["upgrades", "stock", "armory", "tools", "anvil"])
+    old.pop("mine", None)
+    cold = b.new_context(viewport={"width": 1440, "height": 900})
+    cold.add_init_script("""if (!sessionStorage.getItem('old')) { sessionStorage.setItem('old','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(old)))
+    pold = cold.new_page()
+    pold.goto(URL)
+    pold.wait_for_timeout(1200)
+    for tid in ["offline-collect", "close-offline"]:
+        if pold.locator(f"[data-testid={tid}]").count():
+            pold.locator(f"[data-testid={tid}]").first.click()
+            pold.wait_for_timeout(300)
+    saved_old = pold.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
+    check("old save: the mine is open down to the quality iron", saved_old["mine"]["open"] and saved_old["mine"]["depth"] == 120,
+          json.dumps(saved_old.get("mine"))[:160])
+    check("old save: copper still comes", "/s" in pold.locator("[data-testid=material-copper]").inner_text(), pold.locator("[data-testid=material-copper]").inner_text()[:80])
+    check("old save: the goal line has moved past the mine", pold.locator("[data-testid=goal-line]").get_attribute("data-goal") not in ("mine", "copperVein"))
+    cold.close()
 
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { getLang } from '../i18n'
 import { rollDuration, rollValue } from '../utils/rolling'
 import { prefersReducedMotion } from './forgeScene'
 
@@ -28,10 +29,14 @@ export function RollingNumber({ value, format, as: Tag = 'span', className, test
   const roll = useRef<Roll | null>(null)
   const frame = useRef<number | null>(null)
   const formatRef = useRef(format)
+  const lang = getLang()
 
   useLayoutEffect(() => {
     formatRef.current = format
-  }, [format])
+    // v0.12: a number that is not moving is rewritten when the language changes (38.8 → 38,8).
+    const el = ref.current
+    if (el && !roll.current) el.textContent = format(shown.current)
+  }, [format, lang])
 
   useLayoutEffect(() => {
     const el = ref.current

@@ -30,7 +30,7 @@ import { MINE_GEAR_MAP, MINE_LAYER_MAP, type MineGearId } from '../data/mine'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
-export const GAME_VERSION = '0.11.0'
+export const GAME_VERSION = '0.12.0'
 /** Most orders that can wait on the armory board (kept in sync with BALANCE.armory.capacity). */
 const MAX_SAVED_ORDERS = 10
 

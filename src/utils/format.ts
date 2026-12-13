@@ -40,7 +40,9 @@ function decimal(text: string): string {
 
 /** A number with `digits` decimals at most (trailing zeros dropped): 1.5, 1,63. */
 export function formatDecimal(value: number, digits: number): string {
-  return decimal(value.toFixed(digits).replace(/\.?0+$/, '') || '0')
+  // Trailing zeros go only after a decimal point (v0.12: 30 with no decimals stayed "3").
+  const fixed = value.toFixed(digits)
+  return decimal(digits > 0 ? fixed.replace(/\.?0+$/, '') || '0' : fixed)
 }
 
 /** A number with exactly `digits` decimals: 1.10, 1,10. */
