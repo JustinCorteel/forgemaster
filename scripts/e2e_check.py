@@ -562,6 +562,14 @@ with sync_playwright() as p:
         pa4.locator("[data-testid=anvil-upgrade]").click()
         pa4.wait_for_timeout(120)
     check("five reforges reach level 5", "Level 5 of 40" in pa4.locator("[data-testid=anvil-level]").inner_text())
+    # v0.10.3: where you are in the form, and how far the next one is
+    check("anvil: the current form shows 5/5", "5/5" in pa4.locator("[data-testid=anvil-progress]").inner_text(),
+          pa4.locator("[data-testid=anvil-progress]").inner_text())
+    coming_text = pa4.locator("[data-testid=anvil-coming-line]").inner_text()
+    check("anvil: the next form is named, at the next level", "Copper-Banded" in coming_text and "next level" in coming_text, coming_text[:120])
+    check("anvil: at the next level, the reshape card alone tells the new power", pa4.locator("[data-testid=anvil-coming]").count() == 0)
+    check("anvil: the next level card says where it falls", "Copper-Banded 1/5" in pa4.locator("[data-testid=anvil-next-where]").inner_text(),
+          pa4.locator("[data-testid=anvil-next-where]").inner_text())
     check("reforging raises the blow", pa4.locator("[data-testid=click-power]").inner_text() != power_before,
           power_before + " -> " + pa4.locator("[data-testid=click-power]").inner_text())
     check("next form asks for copper", "/ 300" in pa4.locator("[data-testid=anvil-cost-material]").inner_text(),
@@ -575,6 +583,21 @@ with sync_playwright() as p:
     check("copper and coins were spent", pa4.locator("[data-testid=gold-coins]").get_attribute("data-value") == "23")
     check("forms track marks copper as current",
           "anvil-form--current" in (pa4.locator("[data-testid=anvil-form-copper]").get_attribute("class") or ""))
+    check("anvil: the copper power is shown, its figures stand out",
+          pa4.locator("[data-testid=anvil-power] .figure").count() >= 2, pa4.locator("[data-testid=anvil-power]").inner_text())
+    check("anvil: the powers list holds iron and copper",
+          pa4.locator("[data-testid=anvil-power-iron]").count() == 1 and pa4.locator("[data-testid=anvil-power-copper]").count() == 1)
+    coming_text = pa4.locator("[data-testid=anvil-coming-line]").inner_text()
+    check("anvil: the steel anvil comes in 5 levels", "Steel" in coming_text and "in 5 levels" in coming_text, coming_text[:120])
+    check("anvil: and what it will bring, at level 11", "level 11" in pa4.locator("[data-testid=anvil-coming]").inner_text(),
+          pa4.locator("[data-testid=anvil-coming]").inner_text()[:120])
+    pa4.locator("[data-testid=anvil-form-steel] button").click()
+    pa4.wait_for_timeout(150)
+    check("anvil: tapping a form tells its levels and power", "levels 11 to 15" in pa4.locator("[data-testid=anvil-form-detail]").inner_text(),
+          pa4.locator("[data-testid=anvil-form-detail]").inner_text()[:120])
+    pa4.locator("[data-testid=anvil-form-steel] button").click()
+    pa4.wait_for_timeout(150)
+    check("anvil: tapping it again closes the detail", pa4.locator("[data-testid=anvil-form-detail]").count() == 0)
     pa4.wait_for_timeout(1500)
     pa4.screenshot(path=OUT + "/anvil_tab.png")
     pa4.locator(".side-panel").screenshot(path=OUT + "/anvil_panel.png")

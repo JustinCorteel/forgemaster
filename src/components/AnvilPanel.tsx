@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
-import { ANVIL, ANVIL_FORMS, ANVIL_MAX_LEVEL } from '../data/anvil'
+import { ANVIL, ANVIL_FORMS, ANVIL_MAX_LEVEL, type AnvilFormDef } from '../data/anvil'
 import { MILESTONES } from '../data/milestones'
 import { L } from '../i18n'
 import { tAnvilForm, tAnvilFormShort, tMaterial } from '../i18n/data'
@@ -9,8 +10,9 @@ import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { getMaterialStock, isMaterialDiscovered } from '../systems/materials'
 import { formatCompact, formatNumber, formatPercent, formatRate } from '../utils/format'
 import { AnvilIcon } from './anvilArt'
-import { Icon } from './Icon'
+import { Icon, UiGlyph } from './Icon'
 import { GainTag } from './GainTag'
+import { Emphasize } from './Emphasize'
 import { gainOfAnvil } from '../systems/preview'
 import { afterPaint, bounce, byTestId, dip, flash, shake } from './juice'
 import { confirmPurchase } from '../hooks/purchaseConfirm'
@@ -35,6 +37,7 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
   const next = getAnvilLevelCost(level + 1)
   const ironCost = getAnvilIronCost(state)
   const blocker = getAnvilBlocker(state)
+  const [shown, setShown] = useState<string | null>(null)
 
   const reforge = () => {
     if (!next) return
@@ -77,36 +80,23 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
     })
   }
 
-  const stats: { label: string; value: string }[] = [
-    { label: L('All production', 'Toute la production'), value: `×${formatRate(anvil.productionMultiplier)}` },
-    { label: L('Your blow', 'Votre frappe'), value: `×${formatRate(anvil.strikeMultiplier)}` },
-  ]
-  if (anvil.share > 0)
-    stats.push({
-      label: L('Each strike adds', 'Chaque coup ajoute'),
-      value: L(`${pct(anvil.share)} of production`, `${pct(anvil.share)} de la production`),
-    })
-  if (anvil.critChance > 0)
-    stats.push({
-      label: L('Critical strikes', 'Coups critiques'),
-      value: L(
-        `${pct(anvil.critChance)} chance, ×${anvil.critMultiplier}`,
-        `${pct(anvil.critChance)} de chances, ×${anvil.critMultiplier}`,
-      ),
-    })
-  if (anvil.orderCoins > 0)
-    stats.push({
-      label: L('Armory orders', 'Commandes de l’armurerie'),
-      value: L(`+${pct(anvil.orderCoins)} Gold Coins`, `+${pct(anvil.orderCoins)} de pièces d’or`),
-    })
-  if (anvil.autoPerSecond > 0)
-    stats.push({
-      label: L('Strikes on its own', 'Frappe toute seule'),
-      value: L(
-        `${anvil.autoPerSecond}/s, +${formatRate(anvil.autoIncome)} ingots/s`,
-        `${anvil.autoPerSecond}/s, +${formatRate(anvil.autoIncome)} lingots/s`,
-      ),
-    })
+  // v0.10.3 (player feedback: "which anvil am I at, and how many levels to the next?"): where you are
+  // in the current form, the next form and what it brings, the forms as a track you can tap, and
+  // every power your anvil gives, the numbers that matter brought forward.
+  const perForm = ANVIL.levelsPerForm
+  const inForm = level === 0 ? 0 : ((level - 1) % perForm) + 1
+  const nextFormIndex = level === 0 ? 0 : formIndex + 1
+  const comingEntry = ANVIL_FORMS[nextFormIndex]
+  const coming = comingEntry ? tAnvilForm(comingEntry) : null
+  const comingAt = nextFormIndex * perForm + 1
+  const levelsToComing = comingAt - level
+  const comingMaterial = coming?.material ? tMaterial(MATERIAL[coming.material]) : undefined
+  const currentShort = tAnvilFormShort(ANVIL_FORMS[formIndex])
+  const nextShort = next ? tAnvilFormShort(getAnvilForm(next.level)) : ''
+  const nextInForm = next ? ((next.level - 1) % perForm) + 1 : 0
+
+  const reached = level === 0 ? [] : ANVIL_FORMS.slice(0, formIndex + 1)
+  const shownEntry = ANVIL_FORMS.find((f) => f.id === shown)
 
   const materialDef = next?.material ? MATERIAL[next.material] : undefined
   const material = materialDef ? tMaterial(materialDef) : undefined
@@ -115,13 +105,16 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
 
   return (
     <div className="side-panel__content side-panel__body" id="tab-anvil" role="tabpanel" aria-labelledby="tab-button-anvil">
-      <p className="side-panel__intro">
-        {L(
-          `The heart of the forge. Every level adds ${pct(ANVIL.productionPerLevel)} to all production and ${pct(ANVIL.strikePerLevel)} to your blow; every ${ANVIL.levelsPerForm} levels it is reshaped in a new metal with a new power.`,
-          `Le cœur de la forge. Chaque niveau ajoute ${pct(ANVIL.productionPerLevel)} à toute la production et ${pct(ANVIL.strikePerLevel)} à votre frappe ; tous les ${ANVIL.levelsPerForm} niveaux, elle est refondue dans un nouveau métal avec un nouveau pouvoir.`,
-        )}
+      <p className="side-panel__intro anvil-intro">
+        <Emphasize
+          text={L(
+            `Each level: +${pct(ANVIL.productionPerLevel)} production, +${pct(ANVIL.strikePerLevel)} to your blow. Every ${perForm} levels, a new anvil with a power of its own.`,
+            `Chaque niveau : +${pct(ANVIL.productionPerLevel)} de production, +${pct(ANVIL.strikePerLevel)} à votre frappe. Tous les ${perForm} niveaux, une nouvelle enclume avec son propre pouvoir.`,
+          )}
+        />
       </p>
 
+      {/* Where you are */}
       <div className="anvil-current" data-testid="anvil-current">
         <span className="slot" data-testid="anvil-current-icon">
           <AnvilIcon form={form.id} width={50} />
@@ -131,23 +124,53 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
           <p className="anvil-current__level" data-testid="anvil-level">
             {L(`Level ${level} of ${ANVIL_MAX_LEVEL}`, `Niveau ${level} sur ${ANVIL_MAX_LEVEL}`)}
           </p>
-          <dl className="anvil-stats">
-            {stats.map((s) => (
-              <div key={s.label} className="anvil-stats__row">
-                <dt>{s.label}</dt>
-                <dd>{s.value}</dd>
-              </div>
-            ))}
-          </dl>
+          {level > 0 && (
+            <p
+              className="anvil-progress"
+              data-testid="anvil-progress"
+              aria-label={L(`${currentShort}: level ${inForm} of ${perForm}`, `${currentShort} : niveau ${inForm} sur ${perForm}`)}
+            >
+              <span className="anvil-progress__pips" aria-hidden="true">
+                {Array.from({ length: perForm }, (_, i) => (
+                  <span key={i} className={`anvil-progress__pip${i < inForm ? ' anvil-progress__pip--on' : ''}`} />
+                ))}
+              </span>
+              <span className="anvil-progress__count">
+                {inForm}/{perForm}
+              </span>
+            </p>
+          )}
+          {coming && (
+            <p className="anvil-current__coming" data-testid="anvil-coming-line">
+              {coming.name}{' '}
+              <strong className="figure">
+                {levelsToComing === 1
+                  ? L('at the next level', 'au prochain niveau')
+                  : L(`in ${levelsToComing} levels`, `dans ${levelsToComing} niveaux`)}
+              </strong>
+            </p>
+          )}
+          {level > 0 && (
+            <p className="anvil-current__power" data-testid="anvil-power">
+              <span className="anvil-current__power-label">{L('Its power: ', 'Son pouvoir : ')}</span>
+              <Emphasize text={describeAnvilPerk(form.perk)} />
+            </p>
+          )}
         </div>
       </div>
 
+      {/* The next level, to buy */}
       {next ? (
         <div className={`anvil-next${next.newForm ? ' anvil-next--form' : ''}${blocker === null ? ' anvil-next--ready' : ''}`}>
           <h3 className="anvil-next__title">
-            {next.newForm
-              ? L(`Reshape into the ${nextForm?.name}`, `Refondre : ${nextForm?.name}`)
-              : L(`Level ${next.level}`, `Niveau ${next.level}`)}
+            <span>
+              {next.newForm
+                ? L(`Reshape into the ${nextForm?.name}`, `Refondre : ${nextForm?.name}`)
+                : L(`Level ${next.level}`, `Niveau ${next.level}`)}
+            </span>
+            <span className="anvil-next__where" data-testid="anvil-next-where">
+              {nextShort} {nextInForm}/{perForm}
+            </span>
           </h3>
           <p className="anvil-next__effect">
             {L(
@@ -217,29 +240,149 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
         </p>
       )}
 
+      {/* The next form: what it will bring (at the next level, the reshape card above says it). */}
+      {coming && levelsToComing > 1 && (
+        <div className="anvil-coming" data-testid="anvil-coming">
+          <p className="anvil-coming__title">{L(`${coming.name}, at level ${comingAt}`, `${coming.name}, au niveau ${comingAt}`)}</p>
+          <p className="anvil-coming__perk">
+            <Emphasize text={describeAnvilPerk(coming.perk)} />
+          </p>
+          {comingMaterial && (
+            <p className="anvil-coming__meta">
+              {L('Made with: ', 'Faite avec : ')}
+              <Icon id={comingMaterial.icon} size={16} />
+              {comingMaterial.resource}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* The eight forms: a track to tap */}
       <ol className="anvil-forms" aria-label={L('Anvil forms', 'Formes d’enclume')}>
         {ANVIL_FORMS.map((entry, i) => {
           const f = tAnvilForm(entry)
-          const first = i * ANVIL.levelsPerForm + 1
-          const reachedForms = level === 0 ? 0 : formIndex + 1
-          const status = level >= first ? 'reached' : i === reachedForms ? 'next' : 'locked'
-          const discovered = !f.material || isMaterialDiscovered(f.material, state.totalProduced)
+          const first = i * perForm + 1
+          const last = first + perForm - 1
+          const isCurrent = i === formIndex && level > 0
+          const isNext = i === nextFormIndex
+          const done = level >= last
+          const status = done || isCurrent ? 'reached' : isNext ? 'next' : 'locked'
+          const discovered = isNext || done || isCurrent || !f.material || isMaterialDiscovered(f.material, state.totalProduced)
+          const where = isCurrent
+            ? `${inForm}/${perForm}`
+            : done
+              ? L(`${first} to ${last}`, `${first} à ${last}`)
+              : isNext
+                ? L(`in ${levelsToComing}`, `dans ${levelsToComing}`)
+                : L(`${first} to ${last}`, `${first} à ${last}`)
           return (
             <li
               key={f.id}
-              className={`anvil-form anvil-form--${status}${i === formIndex && level > 0 ? ' anvil-form--current' : ''}`}
-              title={L(
-                `${f.name} (levels ${first} to ${first + ANVIL.levelsPerForm - 1}): ${describeAnvilPerk(f.perk)}`,
-                `${f.name} (niveaux ${first} à ${first + ANVIL.levelsPerForm - 1}) : ${describeAnvilPerk(f.perk)}`,
-              )}
+              className={`anvil-form anvil-form--${status}${isCurrent ? ' anvil-form--current' : ''}${shown === f.id ? ' anvil-form--shown' : ''}`}
               data-testid={`anvil-form-${f.id}`}
             >
-              <span className="anvil-form__icon">{discovered ? <AnvilIcon form={f.id} width={54} /> : <Icon id="lock" size={22} />}</span>
-              <span className="anvil-form__name">{discovered ? tAnvilFormShort(entry) : '?'}</span>
+              <button
+                type="button"
+                className="anvil-form__button"
+                onClick={() => setShown((s) => (s === f.id ? null : f.id))}
+                aria-expanded={shown === f.id}
+                aria-controls="anvil-form-detail"
+                title={
+                  discovered
+                    ? L(
+                        `${f.name} (levels ${first} to ${last}): ${describeAnvilPerk(f.perk)}`,
+                        `${f.name} (niveaux ${first} à ${last}) : ${describeAnvilPerk(f.perk)}`,
+                      )
+                    : L('An anvil still unknown', 'Une enclume encore inconnue')
+                }
+              >
+                <span className="anvil-form__icon">{discovered ? <AnvilIcon form={f.id} width={54} /> : <Icon id="lock" size={22} />}</span>
+                <span className="anvil-form__name">{discovered ? tAnvilFormShort(entry) : '?'}</span>
+                <span className="anvil-form__where">
+                  {where}
+                  {done && !isCurrent && <UiGlyph name="check" size={12} />}
+                </span>
+              </button>
             </li>
           )
         })}
       </ol>
+      {shownEntry && (
+        <FormDetail
+          entry={shownEntry}
+          index={ANVIL_FORMS.indexOf(shownEntry)}
+          known={
+            ANVIL_FORMS.indexOf(shownEntry) <= nextFormIndex ||
+            !shownEntry.material ||
+            isMaterialDiscovered(shownEntry.material, state.totalProduced)
+          }
+        />
+      )}
+
+      {/* Everything your anvil gives */}
+      <section className="anvil-powers" aria-labelledby="anvil-powers-title" data-testid="anvil-powers">
+        <h3 className="anvil-powers__title" id="anvil-powers-title">
+          {L('What your anvil gives you', 'Ce que votre enclume vous donne')}
+        </h3>
+        <dl className="anvil-stats">
+          <div className="anvil-stats__row">
+            <dt>{L('All production', 'Toute la production')}</dt>
+            <dd>×{formatRate(anvil.productionMultiplier)}</dd>
+          </div>
+          <div className="anvil-stats__row">
+            <dt>{L('Your blow', 'Votre frappe')}</dt>
+            <dd>×{formatRate(anvil.strikeMultiplier)}</dd>
+          </div>
+        </dl>
+        {reached.length > 0 && (
+          <ul className="anvil-powers__list">
+            {reached.map((entry) => (
+              <li key={entry.id} data-testid={`anvil-power-${entry.id}`}>
+                <span className="anvil-powers__form">{tAnvilFormShort(entry)}</span>
+                <span>
+                  <Emphasize text={describeAnvilPerk(entry.perk)} />
+                  {entry.perk.type === 'autoStrike' && anvil.autoIncome > 0 && (
+                    <span className="anvil-powers__live">
+                      {L(` (+${formatRate(anvil.autoIncome)} ingots/s now)`, ` (+${formatRate(anvil.autoIncome)} lingots/s en ce moment)`)}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
+  )
+}
+
+/** What a tapped form is: its levels, its power, its material. */
+function FormDetail({ entry, index, known }: { entry: AnvilFormDef; index: number; known: boolean }) {
+  const f = tAnvilForm(entry)
+  const first = index * ANVIL.levelsPerForm + 1
+  const last = first + ANVIL.levelsPerForm - 1
+  const material = f.material ? tMaterial(MATERIAL[f.material]) : undefined
+  return (
+    <p className="anvil-forms__detail" id="anvil-form-detail" data-testid="anvil-form-detail" role="status">
+      {known ? (
+        <>
+          <strong>{f.name}</strong>
+          {L(`, levels ${first} to ${last}. `, `, niveaux ${first} à ${last}. `)}
+          <Emphasize text={describeAnvilPerk(f.perk)} />.
+          {material && (
+            <span className="anvil-forms__material">
+              {L(' Made with: ', ' Faite avec : ')}
+              <Icon id={material.icon} size={15} />
+              {material.resource}.
+            </span>
+          )}
+        </>
+      ) : (
+        L(
+          `An anvil still unknown (levels ${first} to ${last}): it takes a material you have not discovered yet.`,
+          `Une enclume encore inconnue (niveaux ${first} à ${last}) : elle demande un matériau que vous n’avez pas encore découvert.`,
+        )
+      )}
+    </p>
   )
 }

@@ -1,6 +1,21 @@
-# FORGEMASTER — Prototype 0.10.2
+# FORGEMASTER — Prototype 0.10.3
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.10.3 — l'onglet Enclume, plus clair
+
+Retour d'un joueur : on ne sait pas bien à quelle enclume on est, ni dans combien de niveaux arrive la suivante.
+
+- **En haut, l'enclume actuelle** : son nom et sa progression sur ses 5 niveaux (pastilles et « 3/5 »), le niveau global en plus petit, puis la prochaine enclume et dans combien de niveaux elle arrive (« Enclume dorée dans 3 niveaux »). On y lit aussi le pouvoir de l'enclume actuelle.
+- **Juste dessous, le prochain niveau à acheter.** La carte dit où il tombe (« Acier 4/5 »). Le bouton Reforger reste ainsi visible sans défiler sur téléphone, où le paragraphe d'introduction est masqué.
+- **Puis la prochaine enclume en détail** : à quel niveau elle arrive, son pouvoir et son matériau. Elle est masquée quand c'est le prochain niveau : la carte « Refondre » le dit déjà.
+- **La frise des 8 enclumes** montre pour chaque case :
+  - les niveaux qu'elle couvre ;
+  - une coche pour une enclume terminée, « 3/5 » pour l'enclume actuelle, « dans 3 » pour la prochaine.
+  
+  Toucher une case affiche son pouvoir et son matériau sous la frise. Avant, ce n'était qu'une infobulle au survol, invisible sur téléphone. La prochaine enclume est toujours nommée, même si son matériau n'est pas encore découvert.
+- **« Ce que votre enclume vous donne »** : les multiplicateurs, puis le pouvoir de chaque enclume atteinte. Il manquait ceux de l'acier (le 10e coup), du cristal, de l'adamantite et du métal stellaire : au niveau 13, on ne voyait pas ce que faisait l'enclume d'acier.
+- **Les chiffres qui comptent ressortent en or** (+25 %, ×5, 10e, 3 %…), dans les pouvoirs comme dans l'introduction.
 
 ## 0.10.2 — confirmer avant d'acheter
 
