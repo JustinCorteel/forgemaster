@@ -1,6 +1,7 @@
 import { BALANCE } from '../data/balance'
 import { COMMISSIONS, type CommissionDef } from '../data/commissions'
-import { MILESTONES } from '../data/milestones'
+import { MINE_LAYER_MAP } from '../data/mine'
+import { isMinedMaterialFound } from './mine'
 import { GLOBAL_UPGRADES } from '../data/upgrades'
 import type { GameState, GuideState, Section } from '../types/game'
 
@@ -12,21 +13,21 @@ import type { GameState, GuideState, Section } from '../types/game'
 // loop. What the tutorial bubbles say lives with the interface (components/Coach.tsx); which ones
 // were seen is kept here, in the save.
 
-export const SECTIONS: readonly Section[] = ['upgrades', 'stock', 'armory', 'hammer', 'tools', 'anvil', 'relics']
+export const SECTIONS: readonly Section[] = ['upgrades', 'stock', 'armory', 'hammer', 'tools', 'anvil', 'mine', 'relics']
 
 const CHEAPEST_UPGRADE = Math.min(...GLOBAL_UPGRADES.map((u) => u.cost))
 
 type Progress = Pick<
   GameState,
-  'totalProduced' | 'purchasedUpgrades' | 'totalGoldCoins' | 'tools' | 'anvil' | 'legacy' | 'producers' | 'totalClicks' | 'productionPerSecond' | 'armory'
+  'totalProduced' | 'purchasedUpgrades' | 'totalGoldCoins' | 'tools' | 'anvil' | 'legacy' | 'producers' | 'totalClicks' | 'productionPerSecond' | 'armory' | 'mine'
 > & { hammer?: Pick<GameState['hammer'], 'weight'> }
 
 /** When each section is worth showing. */
 const REACHED: Record<Section, (s: Progress) => boolean> = {
   // Half the price of the cheapest upgrade produced: it shows up just before you can buy it.
   upgrades: (s) => s.purchasedUpgrades.length > 0 || s.totalProduced + 1e-9 >= CHEAPEST_UPGRADE / 2,
-  // Copper, the first material workers make.
-  stock: (s) => s.totalProduced + 1e-9 >= MILESTONES[1].threshold,
+  // Copper, the first material (v0.12: found in the mine).
+  stock: (s) => isMinedMaterialFound(s.mine, 'copper'),
   armory: (s) => s.totalProduced + 1e-9 >= BALANCE.armory.unlockAt,
   // v0.9.1: the hammer's head costs Gold Coins; it comes with the tools (or with weight, from an old save).
   hammer: (s) => s.totalGoldCoins > 0 || hasTool(s) || (s.hammer?.weight ?? 0) > 0,
@@ -34,6 +35,8 @@ const REACHED: Record<Section, (s: Progress) => boolean> = {
   tools: (s) => s.totalGoldCoins > 0 || hasTool(s),
   // The first tool bought: the anvil makes the whole forge stronger next.
   anvil: (s) => s.anvil > 0 || hasTool(s),
+  // v0.12: the first reforge done, grandfather's mine is next (and an heir finds it open).
+  mine: (s) => s.mine.open || s.anvil > 0,
   relics: (s) => s.legacy.relics.length > 0,
 }
 
@@ -79,6 +82,9 @@ export const GOALS: readonly GoalDef[] = [
   { id: 'order', target: 1, progress: (s) => s.armory.delivered },
   { id: 'tool', target: 1, progress: (s) => Object.values(s.tools).filter((l) => l > 0).length },
   { id: 'anvil', target: 1, progress: (s) => s.anvil },
+  // v0.12: grandfather's mine, then its copper vein.
+  { id: 'mine', target: 1, progress: (s) => (s.mine.open ? 1 : 0) },
+  { id: 'copperVein', target: MINE_LAYER_MAP.copper.depth, progress: (s) => (s.mine.open ? s.mine.depth : 0) },
   { id: 'million', target: 1e6, progress: (s) => s.totalProduced },
 ]
 

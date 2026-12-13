@@ -25,8 +25,8 @@ export const SECTION_TEXT: Record<Section, { title: () => string; text: () => st
     title: () => L('Copper', 'Cuivre'),
     text: () =>
       L(
-        'Your workers now make copper too. Customers will ask for it, and so will the anvil.',
-        'Vos ouvriers produisent maintenant du cuivre. Les clients en demanderont, l’enclume aussi.',
+        'Copper ore reaches the forge, and your furnaces smelt it. Customers will ask for copper, and so will the anvil.',
+        'Le minerai de cuivre arrive à la forge, et vos fourneaux le fondent. Les clients demanderont du cuivre, l’enclume aussi.',
       ),
     icon: 'copper',
   },
@@ -66,6 +66,15 @@ export const SECTION_TEXT: Record<Section, { title: () => string; text: () => st
       ),
     icon: 'anvil',
   },
+  mine: {
+    title: () => L('Grandfather’s mine', 'La mine de grand-père'),
+    text: () =>
+      L(
+        'Your grandfather didn’t forge with scrap iron. His mine sleeps under the forge: reopen it.',
+        'Votre grand-père ne forgeait pas avec du fer de récupération. Sa mine dort sous la forge : rouvrez-la.',
+      ),
+    icon: 'pickaxe',
+  },
   relics: {
     title: () => L('Relics', 'Reliques'),
     text: () => L('A relic! Your whole lineage keeps it.', 'Une relique ! Toute votre lignée la garde.'),
@@ -89,6 +98,8 @@ export const GOAL_TEXT: Record<string, () => string> = {
   order: () => L('Deliver an order at the armory', 'Livrer une commande à l’armurerie'),
   tool: () => L('Buy a tool', 'Acheter un outil'),
   anvil: () => L('Reforge the anvil', 'Reforger l’enclume'),
+  mine: () => L('Reopen grandfather’s mine', 'Rouvrir la mine de grand-père'),
+  copperVein: () => L('Dig down to the copper vein', 'Creuser jusqu’à la veine de cuivre'),
   million: () => L('Produce 1 million ingots', 'Produire 1 million de lingots'),
 }
 
@@ -114,6 +125,31 @@ export const TIP_TEXT: Record<string, { title: () => string; text: () => string 
   event: {
     title: () => L('Catch it!', 'Attrapez-le !'),
     text: () => L('Tap it before it fades: a gift from the forge.', 'Touchez-le avant qu’il ne disparaisse : un cadeau de la forge.'),
+  },
+  // v0.12: the first visit to the mine.
+  mineStrike: {
+    title: () => L('Grandfather’s mine', 'La mine de grand-père'),
+    text: () =>
+      L(
+        'Tap the rock face to dig. Each layer you reach opens a gallery with a new ore.',
+        'Touchez la paroi pour creuser. Chaque couche atteinte ouvre une galerie et un nouveau minerai.',
+      ),
+  },
+  mineHire: {
+    title: () => L('Hire miners', 'Embauchez des mineurs'),
+    text: () =>
+      L(
+        'Miners extract ore every second, even while you are away. The deepest ones dig further down.',
+        'Les mineurs extraient du minerai chaque seconde, même en votre absence. Ceux du fond creusent plus bas.',
+      ),
+  },
+  mineIron: {
+    title: () => L('Better iron', 'Un meilleur fer'),
+    text: () =>
+      L(
+        'The lift carries the ore to the forge. Raw iron makes the whole forge produce more: see “Iron ×” at the top.',
+        'Le monte-charge porte le minerai à la forge. Le fer brut fait produire toute la forge davantage : voyez « Fer × » en haut.',
+      ),
   },
   merchant: {
     title: () => L('A merchant is here', 'Un marchand est là'),

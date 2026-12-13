@@ -370,6 +370,8 @@ export interface GameState {
   guide: GuideState;
   /** The hammer's weight and runes (v0.9.1). Its head is `tools.hammer`. Starts over with an heir. */
   hammer: HammerState;
+  /** v0.12: grandfather's mine. Starts over with an heir (who finds it open). */
+  mine: MineState;
 
   /** Derived: base click power × click upgrades. Recomputed after purchases and on load. */
   clickPower: number;
@@ -385,7 +387,23 @@ export interface GameState {
 // ---------------------------------------------------------------------------
 
 /** Parts of the game that appear as the forge grows (v0.9; the hammer in v0.9.1). */
-export type Section = 'upgrades' | 'stock' | 'armory' | 'hammer' | 'tools' | 'anvil' | 'relics';
+export type Section = 'upgrades' | 'stock' | 'armory' | 'hammer' | 'tools' | 'anvil' | 'relics' | 'mine';
+
+/** v0.12: grandfather's mine (see data/mine.ts). */
+export interface MineState {
+  /** Reopened: the guide's goal, an heir, or an old save that had copper already. */
+  open: boolean;
+  /** Metres dug below the surface (the layers above it are open). */
+  depth: number;
+  /** Miners of each gallery, by layer id. */
+  miners: Record<string, number>;
+  /** Level of the lift (1 = grandfather's old one). */
+  lift: number;
+  /** Level of each piece of gear (pickaxes, props, cable). */
+  gear: Record<string, number>;
+  /** Pickaxe strikes on the rock face, this run. */
+  strikes: number;
+}
 
 /** v0.9.1: the hammer's weight and runes. */
 export interface HammerState {

@@ -15,7 +15,7 @@ import { aggregateEffects } from './upgrades'
 
 type MerchantView = Pick<
   GameState,
-  'productionPerSecond' | 'producers' | 'totalProduced' | 'anvil' | 'merchant' | 'legacy' | 'materials' | 'purchasedUpgrades'
+  'productionPerSecond' | 'producers' | 'totalProduced' | 'anvil' | 'merchant' | 'legacy' | 'materials' | 'purchasedUpgrades' | 'mine'
 >
 
 /** Ingots for `minutes` of current production. */
@@ -41,7 +41,7 @@ export function scrollMaterial(
     ...[...MILESTONES].reverse().map((m) => m.id),
   ]
   for (const id of candidates) {
-    if (!isMaterialDiscovered(id, state.totalProduced)) continue
+    if (!isMaterialDiscovered(id, state)) continue
     const rate = rates[id] ?? 0
     if (rate > 0) return { id, amount: Math.max(1, Math.ceil(rate * minutes * 60)) }
   }

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { deepMine } from './helpers/mine'
+import type { MineState } from '../src/types/game'
 import { ANVIL, ANVIL_FORMS, ANVIL_MAX_LEVEL } from '../src/data/anvil'
 import { MILESTONES } from '../src/data/milestones'
 import { PRODUCER_MAP } from '../src/data/producers'
@@ -36,6 +38,7 @@ interface Writable {
   totalGoldCoins: number
   anvil: number
   materials: Record<string, number>
+  mine: MineState
 }
 
 /** The engine's live state (it is replaced on every recalculation, so read it fresh). */
@@ -50,6 +53,7 @@ function readyFor(engine: GameEngine, level: number, materials: Record<string, n
   s.goldCoins = 10_000
   s.totalGoldCoins = 10_000
   s.materials = materials
+  s.mine = deepMine() // v0.12: copper and steel are found in the mine
 }
 
 const firstLevelOf = (formIndex: number) => formIndex * ANVIL.levelsPerForm + 1
@@ -154,9 +158,10 @@ describe('reforging', () => {
     expect(getAnvilBlocker({ ...base, ingots: 1e9 })).toBeNull() // level 1 needs only iron
     const copper = { ...base, anvil: 5, ingots: 1e9 }
     expect(getAnvilBlocker(copper)).toBe('undiscovered')
-    expect(getAnvilBlocker({ ...copper, totalProduced: 1e6 })).toBe('material')
-    expect(getAnvilBlocker({ ...copper, totalProduced: 1e6, materials: { copper: 300 } })).toBe('coins')
-    expect(getAnvilBlocker({ ...copper, totalProduced: 1e6, materials: { copper: 300 }, goldCoins: 10 })).toBeNull()
+    expect(getAnvilBlocker({ ...copper, totalProduced: 1e6 })).toBe('undiscovered') // v0.12: in the mine
+    expect(getAnvilBlocker({ ...copper, mine: deepMine() })).toBe('material')
+    expect(getAnvilBlocker({ ...copper, mine: deepMine(), materials: { copper: 300 } })).toBe('coins')
+    expect(getAnvilBlocker({ ...copper, mine: deepMine(), materials: { copper: 300 }, goldCoins: 10 })).toBeNull()
     expect(getAnvilBlocker({ ...base, anvil: ANVIL_MAX_LEVEL })).toBe('max')
   })
 

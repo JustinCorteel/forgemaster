@@ -27,6 +27,8 @@ function factorName(id: FactorId, snapshot: GameSnapshot): string {
         `Forge Blessings from the merchant (${snapshot.state.merchant.blessings})`,
         `Bénédictions de la forge du marchand (${snapshot.state.merchant.blessings})`,
       )
+    case 'iron':
+      return L('Iron from grandfather’s mine', 'Fer de la mine de grand-père')
   }
 }
 

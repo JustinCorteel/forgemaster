@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { deepMine } from './helpers/mine'
 import { ANVIL, ANVIL_FORMS } from '../src/data/anvil'
 import { BALANCE } from '../src/data/balance'
 import { GUILD_MAP, GUILD_UPGRADES } from '../src/data/guild'
@@ -115,7 +116,7 @@ describe('Guild Hall (v0.7)', () => {
   })
 
   it('makes more materials with the Assay Office', () => {
-    const state = { ...createInitialState(0), producers: { improved_furnace: 10 }, totalProduced: 1e6 }
+    const state = { ...createInitialState(0), producers: { improved_furnace: 10 }, totalProduced: 1e6, mine: deepMine() }
     const copper = getMaterialRates(state).copper
     expect(getMaterialRates({ ...state, guild: { assay_office: 4 } }).copper).toBeCloseTo(copper * 1.2)
   })

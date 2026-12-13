@@ -1,3 +1,4 @@
+import { getIronMultiplier } from './mine'
 import { BALANCE } from '../data/balance'
 import { HAMMER } from '../data/hammer'
 import { PRODUCERS } from '../data/producers'
@@ -99,7 +100,7 @@ export function isGainShown(amount: number, ratioValue: number | null): boolean 
 
 // ------------------------------------------------------------------ the production sheet
 
-export type FactorId = 'upgrades' | 'tools' | 'anvil' | 'legacy' | 'guild' | 'blessings'
+export type FactorId = 'upgrades' | 'tools' | 'anvil' | 'legacy' | 'guild' | 'blessings' | 'iron'
 
 export interface Factor {
   id: FactorId
@@ -154,8 +155,11 @@ export function getBreakdown(state: GameState): Breakdown {
     { id: 'legacy', value: legacy.production },
     { id: 'guild', value: guild.production },
     { id: 'blessings', value: getBlessingMultiplier(state) },
+    // v0.12: the quality of the iron from grandfather's mine.
+    { id: 'iron', value: getIronMultiplier(state) },
   ]
-  const after = effects.production * anvil.productionMultiplier * legacy.production * guild.production * getBlessingMultiplier(state)
+  const after =
+    effects.production * anvil.productionMultiplier * legacy.production * guild.production * getBlessingMultiplier(state) * getIronMultiplier(state)
 
   let workersBase = 0
   const workers: WorkerLine[] = []

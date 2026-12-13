@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { mineForOldSave } from '../src/systems/mine'
 import { BALANCE } from '../src/data/balance'
 import { MERCHANT } from '../src/data/merchant'
 import { GLOBAL_UPGRADES } from '../src/data/upgrades'
@@ -50,7 +51,8 @@ describe('sections appear when they become useful', () => {
     const s = createInitialState(0)
     const shown = { ...s, guide: { ...s.guide, revealed: ['armory' as const] } }
     expect(isSectionOpen(shown, 'armory')).toBe(true)
-    expect(newSections({ ...s, totalProduced: BALANCE.armory.unlockAt })).toEqual(['upgrades', 'stock', 'armory'])
+    // v0.12: copper (the stock) comes from the mine now.
+    expect(newSections({ ...s, totalProduced: BALANCE.armory.unlockAt })).toEqual(['upgrades', 'armory'])
   })
 
   it('the engine records what appeared, and keeps it through a retirement', () => {
@@ -58,7 +60,7 @@ describe('sections appear when they become useful', () => {
     live(engine).totalProduced = BALANCE.armory.unlockAt
     clock.t += 100
     engine.tick(clock.t)
-    expect(live(engine).guide.revealed).toEqual(['upgrades', 'stock', 'armory'])
+    expect(live(engine).guide.revealed).toEqual(['upgrades', 'armory'])
   })
 })
 
@@ -155,8 +157,9 @@ describe('saves', () => {
     const fresh = guideForOldSave({ ...s, totalProduced: 600 })
     expect(fresh.revealed).toEqual(['upgrades'])
     expect(fresh.tips).toEqual([])
-    const veteran = guideForOldSave({ ...s, totalProduced: 5e6 })
-    expect(veteran.revealed).toEqual(['upgrades', 'stock', 'armory'])
+    // v0.12: a real old save gets its mine first (mineForOldSave), which shows the stock too.
+    const veteran = guideForOldSave({ ...s, totalProduced: 5e6, mine: mineForOldSave({ ...s, totalProduced: 5e6 }) })
+    expect(veteran.revealed).toEqual(['upgrades', 'stock', 'armory', 'mine'])
     expect(veteran.tips).toEqual([ALL_TIPS])
   })
 

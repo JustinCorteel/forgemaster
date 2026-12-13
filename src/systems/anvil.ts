@@ -148,6 +148,8 @@ type AnvilPurse = Pick<GameState, 'anvil' | 'ingots' | 'materials' | 'goldCoins'
   /** v0.9: the anvil opens with the first tool bought. */
   guide?: Pick<GuideState, 'revealed'>
   tools?: GameState['tools']
+  /** v0.12: copper and steel are found in the mine. */
+  mine?: GameState['mine']
 }
 
 /**
@@ -166,7 +168,7 @@ export function getAnvilBlocker(state: AnvilPurse): AnvilBlocker | null {
   if (!next) return 'max'
   const toolBought = Object.values(state.tools ?? {}).some((level) => level > 0)
   if (state.guide && state.anvil === 0 && !toolBought && !state.guide.revealed.includes('anvil')) return 'locked'
-  if (next.material && !isMaterialDiscovered(next.material, state.totalProduced)) return 'undiscovered'
+  if (next.material && !isMaterialDiscovered(next.material, state)) return 'undiscovered'
   if (state.ingots + 1e-9 < getAnvilIronCost(state)) return 'iron'
   if (next.material && (state.materials[next.material] ?? 0) + 1e-9 < next.materialAmount) return 'material'
   if (state.goldCoins < next.coins) return 'coins'

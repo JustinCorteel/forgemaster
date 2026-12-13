@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { deepMine } from './helpers/mine'
 import { BALANCE } from '../src/data/balance'
 import { LEGACY, MASTER_MAP, MASTERS } from '../src/data/legacy'
 import { PRODUCER_MAP, PRODUCERS } from '../src/data/producers'
@@ -195,7 +196,7 @@ describe('Old Masters', () => {
 
   it('their bonuses reach orders and materials', () => {
     expect(getOrderReward(10, 0, 0.4)).toBe(14)
-    const state = { ...createInitialState(0), producers: { improved_furnace: 10 }, totalProduced: 1e6 }
+    const state = { ...createInitialState(0), producers: { improved_furnace: 10 }, totalProduced: 1e6, mine: deepMine() }
     const copper = getMaterialRates(state).copper
     const withYsolde = { ...state, legacy: { ...state.legacy, masters: { alchemist: 2 } } }
     expect(getMaterialRates(withYsolde).copper).toBeCloseTo(copper * 2)

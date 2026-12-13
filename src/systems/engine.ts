@@ -2,7 +2,7 @@ import { BALANCE } from '../data/balance'
 import { SECTION_TEXT } from '../i18n/guide'
 import { ALL_TIPS, currentCommission, currentGoal, isSectionOpen, newSections } from './guide'
 import { L, plural } from '../i18n'
-import { formatInteger } from '../utils/format'
+import { formatInteger, formatNumber } from '../utils/format'
 import {
   tAchievement,
   tAnvilForm,
@@ -47,7 +47,6 @@ import { EMPTY_COMBO, getComboCount, getComboMultiplier, getComboView, registerC
 import { canAfford, getPurchaseQuote } from './economy'
 import { addEffect, getTemporaryMultiplier, pruneEffects } from './effects'
 import { computeBlessedReward, createSpawn, scheduleNextEvent, type RandomFn } from './events'
-import { getReachedMilestones } from './milestones'
 import type { CommissionReward } from '../data/commissions'
 import { RUNE_MAP, type RuneId } from '../data/hammer'
 import {
@@ -105,7 +104,25 @@ import {
 } from './guild'
 import { describeRelic, rollRelic } from './relics'
 import { ORDER_CLIENT_MAP, ORDER_RARITY_MAP } from '../data/orders'
-import { addMaterials, getMaterialRates, getMintableCoins, MATERIAL_SOURCES } from './materials'
+import { addMaterials, getDiscoveredMaterials, getMaterialRates, getMintableCoins, MATERIAL_SOURCES } from './materials'
+import { MINE, MINE_GEAR_MAP, MINE_LAYER_MAP, MINE_LAYERS, type MineGearId, type MineLayerId } from '../data/mine'
+import {
+  createMine,
+  digMine,
+  getGearCost,
+  getGearLevel,
+  getLiftCost,
+  getMaxMiners,
+  getMineFlow,
+  getMinersCost,
+  isLayerOpen,
+  MINED_MATERIALS,
+  openedMine,
+  strikeRockFace,
+  type MineFlow,
+  type MineMods,
+} from './mine'
+import { tMineLayer } from '../i18n/mine'
 import {
   getAnvilEffects,
   getAnvilForm,
@@ -234,6 +251,14 @@ export interface GameSnapshot {
     /** The board is full and a customer is waiting for a free slot. */
     customerWaiting: boolean
   }
+  /** v0.12: grandfather's mine: its flow as things stand, and what is happening down there. */
+  mine: {
+    flow: MineFlow
+    /** A rich vein sparkles (tap it before `expiresAt`), or runs rich until `activeUntil`. */
+    richVein: { id: number; layer: MineLayerId; expiresAt: number; activeUntil: number | null } | null
+    /** A gallery cracks (shore it before `expiresAt`), or is blocked until `downUntil`. */
+    caveIn: { id: number; layer: MineLayerId; expiresAt: number; downUntil: number | null } | null
+  }
   /** False while another tab runs the game (this one is read-only). */
   active: boolean
 }
@@ -259,7 +284,14 @@ export class GameEngine {
   private hiddenSince: number | null = null
   private lastAutosaveAt: number
   private saveStatus: SaveStatus
-  private milestonesReached: number
+  /** v0.12: materials found so far (the toasts announce new ones). */
+  private discovered: string[]
+  /** v0.12: the mine's flow (with its events) and its events. */
+  private mineFlow: MineFlow
+  private richVein: GameSnapshot['mine']['richVein'] = null
+  private caveIn: GameSnapshot['mine']['caveIn'] = null
+  private nextRichAt = 0
+  private nextCaveAt = 0
   private idCounter = 1
   /** lastSavedAt of the save found in this browser at startup (0 if none). */
   private readonly localBaselineAt: number
@@ -301,12 +333,13 @@ export class GameEngine {
     this.loadResult = loadGame(this.storage)
     this.state = withDerivedValues(this.loadResult.state ?? createInitialState(now))
     this.toolFx = getToolEffects(this.state.tools)
-    this.materialRates = getMaterialRates(this.state)
+    this.mineFlow = getMineFlow(this.state)
+    this.materialRates = getMaterialRates(this.state, {}, this.mineFlow)
     this.anvilFx = getAnvilEffects(this.state.anvil)
     this.legacyFx = getLegacyBoosts(this.state.legacy)
     this.legacyRevealed = isLegacyRevealed(this.state)
     this.seedRecord()
-    this.milestonesReached = getReachedMilestones(this.state.totalProduced).length
+    this.discovered = getDiscoveredMaterials(this.state)
     this.creditedUntil = now
     this.lastAutosaveAt = now
     this.localBaselineAt = this.loadResult.state?.lastSavedAt ?? 0
@@ -389,6 +422,7 @@ export class GameEngine {
     } else {
       this.addIngots(this.getEffectiveProduction(now) * (elapsedMs / 1000))
       this.state.materials = addMaterials(this.state.materials, this.materialRates, elapsedMs / 1000)
+      this.dig(elapsedMs / 1000, now)
       // v0.10: time with the forge open (time away doesn't count).
       this.state.records = { ...this.state.records, playedSeconds: this.state.records.playedSeconds + elapsedMs / 1000 }
       this.state.legacy = { ...this.state.legacy, runPlayed: this.state.legacy.runPlayed + elapsedMs / 1000 }
@@ -455,6 +489,8 @@ export class GameEngine {
       offline.slowEfficiency ?? 0,
     )
     this.state.materials = addMaterials(this.state.materials, madeAway, 1)
+    // v0.12: the miners keep digging while you are away (same rules as the forge).
+    this.dig(offline.secondsCounted * offline.efficiency + (offline.slowSeconds ?? 0) * (offline.slowEfficiency ?? 0), this.now())
     const report = Object.keys(madeAway).length ? { ...offline, materials: madeAway } : offline
     if (this.pendingOffline) {
       this.pendingOffline = mergeOfflineReports(this.pendingOffline, report)
@@ -484,6 +520,7 @@ export class GameEngine {
       this.spawned = createSpawn(this.nextId(), now, this.random)
     }
     if (this.toasts.length) this.toasts = this.toasts.filter((t) => now - t.createdAt < BALANCE.toastMs)
+    if (this.state.mine.open) this.mineTimers(now)
   }
 
   private checkProgression(now: number): void {
@@ -498,23 +535,27 @@ export class GameEngine {
         this.pushToast('achievement', t.name, t.description, a.icon, now)
       }
     }
-    const reached = getReachedMilestones(this.state.totalProduced).length
-    if (reached > this.milestonesReached) {
-      for (const m of MILESTONES.slice(this.milestonesReached, reached)) {
+    // v0.12: materials are found by production or, for copper and steel, in the mine.
+    const found = getDiscoveredMaterials(this.state)
+    const reached = found.length
+    if (reached > this.discovered.length) {
+      for (const m of MILESTONES.filter((x) => found.includes(x.id) && !this.discovered.includes(x.id))) {
         const sources = MATERIAL_SOURCES[m.id]
         const description = tMaterial(m).description
         const makers = sources?.map(tProducerPlural).join(L(' and ', ' et ')) ?? ''
         const text = m.functional
           ? description
-          : sources?.length
-            ? L(`${description} Your ${makers} now make it.`, `${description} Vos ${makers} en produisent désormais.`)
-            : L(`${description} Its use arrives in a later version.`, `${description} Son usage arrivera dans une prochaine version.`)
+          : m.id in MINED_MATERIALS && sources?.length
+            ? L(`${description} Your ${makers} smelt it from the mine’s ore.`, `${description} Vos ${makers} le fondent à partir du minerai de la mine.`)
+            : sources?.length
+              ? L(`${description} Your ${makers} now make it.`, `${description} Vos ${makers} en produisent désormais.`)
+              : L(`${description} Its use arrives in a later version.`, `${description} Son usage arrivera dans une prochaine version.`)
         this.pushToast('milestone', tMaterialFound(m), text, m.icon, now)
       }
-      const firstMaterial = this.milestonesReached < 2 && reached >= 2
-      const discovered = reached > Math.max(1, this.milestonesReached)
-      this.milestonesReached = reached
-      this.materialRates = getMaterialRates(this.state)
+      const firstMaterial = this.discovered.length < 2 && reached >= 2
+      const discovered = reached > Math.max(1, this.discovered.length)
+      this.discovered = found
+      this.materialRates = getMaterialRates(this.state, this.mineMods(), this.mineFlow)
       // A new material (Copper onwards) brings the merchant, news travels fast, once there is gold
       // to spend (v0.9).
       if ((firstMaterial || discovered) && isSectionOpen(this.state, 'tools')) this.merchantArrives(now)
@@ -744,7 +785,7 @@ export class GameEngine {
           // v0.11: a gift, not an advance on the next Legacy.
           bonusEmbers: this.state.legacy.bonusEmbers + reward.amount,
         }
-        this.state = withDerivedValues(this.state)
+        this.state = this.derive(this.state)
         this.legacyFx = getLegacyBoosts(this.state.legacy)
         break
     }
@@ -1105,7 +1146,9 @@ export class GameEngine {
     this.toasts = []
     this.pendingOffline = null
     this.buyMode = 1
-    this.milestonesReached = getReachedMilestones(0).length
+    this.discovered = getDiscoveredMaterials(this.state)
+    this.resetMineEvents()
+    this.mineFlow = getMineFlow(this.state)
     this.creditedUntil = now
     this.toolFx = getToolEffects({})
     this.materialRates = {}
@@ -1170,11 +1213,14 @@ export class GameEngine {
       records: old.records,
       // v0.9: what the lineage has seen stays shown, and an heir needs no tutorial.
       guide: { ...old.guide, tips: [ALL_TIPS] },
+      // v0.12: grandfather's mine starts over, but an heir finds it open.
+      mine: old.mine.open ? openedMine() : createMine(),
     })
     this.combo = EMPTY_COMBO
     this.effects = []
     this.spawned = null
-    this.milestonesReached = getReachedMilestones(this.state.totalProduced).length
+    this.discovered = getDiscoveredMaterials(this.state)
+    this.resetMineEvents()
     this.autoStrikeProgress = 0
     this.recalculate()
     this.nextEventAt = scheduleNextEvent(now, this.random, true, this.toolFx.events.frequency)
@@ -1369,9 +1415,12 @@ export class GameEngine {
       legacy: { ...state.legacy, masters: { ...state.legacy.masters } },
       records: { ...state.records },
       merchant: { ...state.merchant, offer: state.merchant.offer ? [...state.merchant.offer] : null },
+      mine: { ...state.mine, miners: { ...state.mine.miners }, gear: { ...state.mine.gear } },
     })
+    this.resetMineEvents()
+    this.mineFlow = getMineFlow(this.state)
     this.toolFx = getToolEffects(this.state.tools)
-    this.materialRates = getMaterialRates(this.state)
+    this.materialRates = getMaterialRates(this.state, {}, this.mineFlow)
     this.anvilFx = getAnvilEffects(this.state.anvil)
     this.legacyFx = getLegacyBoosts(this.state.legacy)
     this.legacyRevealed = isLegacyRevealed(this.state)
@@ -1380,7 +1429,7 @@ export class GameEngine {
     this.effects = []
     this.spawned = null
     this.pendingOffline = null
-    this.milestonesReached = getReachedMilestones(this.state.totalProduced).length
+    this.discovered = getDiscoveredMaterials(this.state)
     this.creditedUntil = now
     this.registerAway((now - state.lastSavedAt) / 1000)
     this.checkProgression(now)
@@ -1436,12 +1485,226 @@ export class GameEngine {
   }
 
   private recalculate(): void {
-    this.state = withDerivedValues(this.state)
+    this.state = this.derive(this.state)
+    this.mineFlow = getMineFlow(this.state, this.mineMods())
     this.toolFx = getToolEffects(this.state.tools)
-    this.materialRates = getMaterialRates(this.state)
+    this.materialRates = getMaterialRates(this.state, this.mineMods(), this.mineFlow)
     this.anvilFx = getAnvilEffects(this.state.anvil)
     this.legacyFx = getLegacyBoosts(this.state.legacy)
     this.checkRecord()
+  }
+
+  // -------------------------------------------------------------------------
+  // v0.12: grandfather's mine
+  // -------------------------------------------------------------------------
+
+  /** Production and the forge's numbers, with what is happening in the mine right now. */
+  private derive(state: GameState): GameState {
+    return withDerivedValues(state, this.mineMods())
+  }
+
+  private mineMods(): MineMods {
+    return {
+      rich: this.richVein?.activeUntil ? { layer: this.richVein.layer, multiplier: MINE.richVein.multiplier } : null,
+      down: this.caveIn?.downUntil ? [this.caveIn.layer] : [],
+    }
+  }
+
+  private resetMineEvents(): void {
+    this.richVein = null
+    this.caveIn = null
+    this.nextRichAt = 0
+    this.nextCaveAt = 0
+  }
+
+  private randomDelay(range: readonly [number, number]): number {
+    return range[0] + this.random() * (range[1] - range[0])
+  }
+
+  /** `seconds` of digging by the deepest gallery; a layer reached opens its gallery. */
+  private dig(seconds: number, now: number): void {
+    if (!this.state.mine.open || !(seconds > 0) || this.mineFlow.digRate <= 0) return
+    const before = this.state.mine.depth
+    this.state.mine = digMine(this.state.mine, this.mineFlow, seconds)
+    this.layersReached(before, now)
+  }
+
+  private layersReached(before: number, now: number): void {
+    const reached = MINE_LAYERS.filter((l) => before + 1e-9 < l.depth && isLayerOpen(this.state.mine, l))
+    if (!reached.length) return
+    for (const layer of reached) {
+      // Its gallery opens with one miner.
+      this.state.mine = { ...this.state.mine, miners: { ...this.state.mine.miners, [layer.id]: Math.max(1, this.state.mine.miners[layer.id] ?? 0) } }
+      const t = tMineLayer(layer)
+      this.pushToast('milestone', t.reached, t.description, layer.icon, now)
+    }
+    this.recalculate()
+  }
+
+  /** Rich veins and cave-ins, while the forge is open (never while away). */
+  private mineTimers(now: number): void {
+    const props = getGearLevel(this.state.mine, 'props')
+    if (!this.nextRichAt) this.nextRichAt = now + this.randomDelay(MINE.richVein.delayMs)
+    if (!this.nextCaveAt) this.nextCaveAt = now + this.randomDelay(MINE.caveIn.delayMs) * 2 ** props
+    const working = MINE_LAYERS.filter((l) => isLayerOpen(this.state.mine, l) && (this.state.mine.miners[l.id] ?? 0) > 0)
+    const pick = () => working[Math.min(working.length - 1, Math.floor(this.random() * working.length))]
+    let changed = false
+    // A rich vein: it sparkles for a while; tapped, its gallery runs rich.
+    if (!this.richVein && now >= this.nextRichAt && working.length) {
+      this.richVein = { id: this.nextId(), layer: pick().id, expiresAt: now + MINE.richVein.windowMs, activeUntil: null }
+    } else if (this.richVein && !this.richVein.activeUntil && now >= this.richVein.expiresAt) {
+      this.richVein = null
+      this.nextRichAt = now + this.randomDelay(MINE.richVein.delayMs)
+    } else if (this.richVein?.activeUntil && now >= this.richVein.activeUntil) {
+      this.richVein = null
+      this.nextRichAt = now + this.randomDelay(MINE.richVein.delayMs)
+      changed = true
+    }
+    // A cave-in: the gallery cracks; shored in time it holds, else it stops for a while.
+    if (!this.caveIn && now >= this.nextCaveAt && working.length) {
+      this.caveIn = { id: this.nextId(), layer: pick().id, expiresAt: now + MINE.caveIn.windowMs + props * MINE.caveIn.propsWindowMs, downUntil: null }
+    } else if (this.caveIn && !this.caveIn.downUntil && now >= this.caveIn.expiresAt) {
+      this.caveIn = { ...this.caveIn, downUntil: now + MINE.caveIn.downMs }
+      const t = tMineLayer(MINE_LAYER_MAP[this.caveIn.layer])
+      this.pushToast(
+        'info',
+        L('Cave-in!', 'Éboulement !'),
+        L(`The ${t.name} gallery is blocked for 2 minutes.`, `La galerie ${t.of} est bloquée 2 minutes.`),
+        'pickaxe',
+        now,
+      )
+      changed = true
+    } else if (this.caveIn?.downUntil && now >= this.caveIn.downUntil) {
+      this.caveIn = null
+      this.nextCaveAt = now + this.randomDelay(MINE.caveIn.delayMs) * 2 ** props
+      changed = true
+    }
+    if (changed) this.recalculate()
+  }
+
+  /** The guide's goal: grandfather's mine reopens, down to the iron seam, one miner at work. */
+  openMine = (): boolean => {
+    if (this.state.mine.open || !isSectionOpen(this.state, 'mine')) return false
+    const now = this.now()
+    this.advance(now)
+    this.state.mine = openedMine()
+    this.resetMineEvents()
+    this.recalculate()
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** One pickaxe strike on the rock face: it digs, and now and then breaks a geode. */
+  strikeRock = (): { dug: number; geode: number } => {
+    if (!this.state.mine.open) return { dug: 0, geode: 0 }
+    const now = this.now()
+    this.advance(now)
+    const before = this.state.mine.depth
+    this.state.mine = strikeRockFace(this.state.mine)
+    let geode = 0
+    if (this.random() < 1 / MINE.geode.odds) {
+      geode = this.state.productionPerSecond * MINE.geode.seconds
+      this.addIngots(geode)
+      this.pushToast(
+        'jackpot',
+        L('A geode!', 'Une géode !'),
+        L(`+${formatNumber(geode)} ingots from the crystals inside.`, `+${formatNumber(geode)} lingots grâce aux cristaux qu’elle cache.`),
+        'crystal',
+        now,
+      )
+    }
+    this.layersReached(before, now)
+    this.checkProgression(now)
+    this.emit(now)
+    return { dug: this.state.mine.depth - before, geode }
+  }
+
+  /** Miners for a gallery, by the current buy mode (×1, ×10, Max). */
+  buyMiners = (layerId: MineLayerId): boolean => {
+    const layer = MINE_LAYER_MAP[layerId]
+    if (!layer || !isLayerOpen(this.state.mine, layer)) return false
+    const now = this.now()
+    this.advance(now)
+    const owned = this.state.mine.miners[layer.id] ?? 0
+    const { quantity, cost } =
+      this.buyMode === 'max'
+        ? getMaxMiners(layer, owned, this.state.ingots)
+        : { quantity: this.buyMode, cost: getMinersCost(layer, owned, this.buyMode) }
+    if (quantity <= 0 || cost > this.state.ingots + 1e-9) return false
+    this.state.ingots = Math.max(0, this.state.ingots - cost)
+    this.state.mine = { ...this.state.mine, miners: { ...this.state.mine.miners, [layer.id]: owned + quantity } }
+    this.recalculate()
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** The next level of the lift. */
+  buyLift = (): boolean => {
+    if (!this.state.mine.open) return false
+    const now = this.now()
+    this.advance(now)
+    const cost = getLiftCost(this.state.mine.lift + 1)
+    if (cost > this.state.ingots + 1e-9) return false
+    this.state.ingots = Math.max(0, this.state.ingots - cost)
+    this.state.mine = { ...this.state.mine, lift: this.state.mine.lift + 1 }
+    this.recalculate()
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** The next level of a piece of gear (ingots, then a material too). */
+  buyGear = (id: MineGearId): boolean => {
+    const def = MINE_GEAR_MAP[id]
+    if (!def || !this.state.mine.open) return false
+    const level = getGearLevel(this.state.mine, id)
+    if (level >= def.maxLevel) return false
+    const now = this.now()
+    this.advance(now)
+    const cost = getGearCost(def, level + 1)
+    if (cost.ingots > this.state.ingots + 1e-9) return false
+    if (cost.material && (this.state.materials[cost.material.id] ?? 0) + 1e-9 < cost.material.amount) return false
+    this.state.ingots = Math.max(0, this.state.ingots - cost.ingots)
+    if (cost.material) {
+      this.state.materials = {
+        ...this.state.materials,
+        [cost.material.id]: Math.max(0, (this.state.materials[cost.material.id] ?? 0) - cost.material.amount),
+      }
+    }
+    this.state.mine = { ...this.state.mine, gear: { ...this.state.mine.gear, [id]: level + 1 } }
+    this.recalculate()
+    this.checkProgression(now)
+    this.save(now)
+    this.emit(now)
+    return true
+  }
+
+  /** A rich vein tapped while it sparkles: its gallery runs rich for a minute. */
+  tapRichVein = (): boolean => {
+    const now = this.now()
+    if (!this.richVein || this.richVein.activeUntil || now >= this.richVein.expiresAt) return false
+    this.advance(now)
+    this.richVein = { ...this.richVein, activeUntil: now + MINE.richVein.durationMs }
+    this.state.records = { ...this.state.records, eventsCaught: this.state.records.eventsCaught + 1 }
+    this.recalculate()
+    this.emit(now)
+    return true
+  }
+
+  /** A cracking gallery shored in time: it holds. */
+  shoreCaveIn = (): boolean => {
+    const now = this.now()
+    if (!this.caveIn || this.caveIn.downUntil || now >= this.caveIn.expiresAt) return false
+    this.advance(now)
+    this.caveIn = null
+    this.nextCaveAt = now + this.randomDelay(MINE.caveIn.delayMs) * 2 ** getGearLevel(this.state.mine, 'props')
+    this.emit(now)
+    return true
   }
 
   // -------------------------------------------------------------------------
@@ -1633,6 +1896,12 @@ export class GameEngine {
           levels: { ...this.state.hammer.levels },
           slots: [...this.state.hammer.slots],
         },
+        mine: { ...this.state.mine, miners: { ...this.state.mine.miners }, gear: { ...this.state.mine.gear } },
+      },
+      mine: {
+        flow: this.mineFlow,
+        richVein: this.richVein ? { ...this.richVein } : null,
+        caveIn: this.caveIn ? { ...this.caveIn } : null,
       },
       hammer: {
         elan: this.getElan(now),

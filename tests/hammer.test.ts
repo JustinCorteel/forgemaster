@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { deepMine } from './helpers/mine'
 import { BALANCE } from '../src/data/balance'
 import { HAMMER, RUNE_MAP, RUNE_MAX_LEVEL } from '../src/data/hammer'
 import { GLOBAL_UPGRADES } from '../src/data/upgrades'
@@ -40,6 +41,7 @@ function midGame(engine: GameEngine, head = 4) {
   s.ingots = 1e6
   s.tools = { hammer: head }
   s.materials = { copper: 5000, steel: 2000, gold: 500 }
+  s.mine = deepMine() // v0.12: copper and steel are found in the mine
   engine.buyProducer('apprentice', 1) // recalculates production and material rates
 }
 
@@ -113,9 +115,9 @@ describe('sockets and runes', () => {
   it('says what is missing', () => {
     const s = createInitialState(0)
     expect(getRuneBlocker(s, RUNE_MAP.elan)).toBe('undiscovered')
-    expect(getRuneBlocker({ ...s, totalProduced: 2e4 }, RUNE_MAP.elan)).toBe('material')
-    expect(getRuneBlocker({ ...s, totalProduced: 2e4, materials: { copper: 5000 } }, RUNE_MAP.elan)).toBeNull()
-    const owned = { ...s, totalProduced: 2e4, materials: { copper: 5000 }, hammer: { ...createHammer(), runes: ['elan'] } }
+    expect(getRuneBlocker({ ...s, mine: deepMine() }, RUNE_MAP.elan)).toBe('material')
+    expect(getRuneBlocker({ ...s, mine: deepMine(), materials: { copper: 5000 } }, RUNE_MAP.elan)).toBeNull()
+    const owned = { ...s, mine: deepMine(), materials: { copper: 5000 }, hammer: { ...createHammer(), runes: ['elan'] } }
     expect(getRuneBlocker(owned, RUNE_MAP.elan)).toBe('owned')
   })
 

@@ -8,6 +8,7 @@ import { getGuildEffects } from './guild'
 import { getLegacyBoosts } from './legacy'
 import { getToolEffects } from './tools'
 import { aggregateEffects, type AggregatedEffects } from './upgrades'
+import { getIronMultiplier, type MineMods } from './mine'
 
 /** Production per second of ONE unit of this producer, with upgrade multipliers. */
 export function getProducerUnitRate(def: ProducerDef, effects: AggregatedEffects): number {
@@ -153,17 +154,26 @@ export function getBlessingMultiplier(state: Pick<GameState, 'merchant'>): numbe
   return 1 + state.merchant.blessings * (blessing.type === 'blessing' ? blessing.value : 0)
 }
 
-export function withDerivedValues(state: GameState): GameState {
+/**
+ * v0.12: everything that lifts every worker at once, outside their upgrades: the lineage, the
+ * Guild Hall, the merchant's blessings and the quality of the iron from the mine.
+ */
+export function getWorkerBoost(state: GameState, mods: MineMods = {}): number {
+  return (
+    getLegacyBoosts(state.legacy).production *
+    getGuildEffects(state.guild ?? {}).production *
+    getBlessingMultiplier(state) *
+    getIronMultiplier(state, mods)
+  )
+}
+
+/** `mods`: what is happening in the mine right now (a rich vein, a cave-in), from the engine. */
+export function withDerivedValues(state: GameState, mods: MineMods = {}): GameState {
   const legacy = getLegacyBoosts(state.legacy)
   const guild = getGuildEffects(state.guild ?? {})
   return {
     ...state,
     clickPower: getClickPower(state.purchasedUpgrades, state.tools, state.producers, state.anvil, legacy.strike * guild.strike),
-    productionPerSecond: getProductionPerSecond(
-      state.producers,
-      state.purchasedUpgrades,
-      state.anvil,
-      legacy.production * guild.production * getBlessingMultiplier(state),
-    ),
+    productionPerSecond: getProductionPerSecond(state.producers, state.purchasedUpgrades, state.anvil, getWorkerBoost(state, mods)),
   }
 }

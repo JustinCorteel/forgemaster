@@ -43,14 +43,14 @@ export function hasRune(state: Pick<GameState, 'tools' | 'hammer'>, id: RuneId):
 
 export type RuneBlocker = 'owned' | 'undiscovered' | 'material'
 
-function costBlocker(state: Pick<GameState, 'materials' | 'totalProduced'>, cost: RuneCost): 'undiscovered' | 'material' | null {
-  if (!isMaterialDiscovered(cost.material, state.totalProduced)) return 'undiscovered'
+function costBlocker(state: Pick<GameState, 'materials' | 'totalProduced'> & { mine?: GameState['mine'] }, cost: RuneCost): 'undiscovered' | 'material' | null {
+  if (!isMaterialDiscovered(cost.material, state)) return 'undiscovered'
   if ((state.materials[cost.material] ?? 0) + 1e-9 < cost.amount) return 'material'
   return null
 }
 
 /** Why a rune can't be bought right now (null = it can). */
-export function getRuneBlocker(state: Pick<GameState, 'hammer' | 'materials' | 'totalProduced'>, def: RuneDef): RuneBlocker | null {
+export function getRuneBlocker(state: Pick<GameState, 'hammer' | 'materials' | 'totalProduced' | 'mine'>, def: RuneDef): RuneBlocker | null {
   if (state.hammer.runes.includes(def.id)) return 'owned'
   return costBlocker(state, def.cost)
 }
@@ -79,7 +79,7 @@ export function getRuneUpgradeCost(hammer: Pick<HammerState, 'runes' | 'levels'>
 export type RuneUpgradeBlocker = 'notOwned' | 'max' | 'undiscovered' | 'material'
 
 /** Why a rune can't be improved right now (null = it can). */
-export function getRuneUpgradeBlocker(state: Pick<GameState, 'hammer' | 'materials' | 'totalProduced'>, id: RuneId): RuneUpgradeBlocker | null {
+export function getRuneUpgradeBlocker(state: Pick<GameState, 'hammer' | 'materials' | 'totalProduced' | 'mine'>, id: RuneId): RuneUpgradeBlocker | null {
   if (!state.hammer.runes.includes(id)) return 'notOwned'
   const cost = getRuneUpgradeCost(state.hammer, id)
   if (!cost) return 'max'

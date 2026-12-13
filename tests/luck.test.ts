@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { deepMine } from './helpers/mine'
 import { JACKPOTS } from '../src/data/luck'
 import { MERCHANT, SCROLL_MAP, SCROLLS } from '../src/data/merchant'
 import { addEffect } from '../src/systems/effects'
@@ -131,7 +132,7 @@ describe('the wandering merchant', () => {
   })
 
   it('describes scrolls with real numbers', () => {
-    const state = { ...createInitialState(0), productionPerSecond: 100, producers: { blacksmith: 10 }, totalProduced: 5e4 }
+    const state = { ...createInitialState(0), productionPerSecond: 100, producers: { blacksmith: 10 }, totalProduced: 5e4, mine: deepMine() }
     expect(scrollIngots(state, 3)).toBe(18_000)
     expect(describeScroll(SCROLL_MAP.bountiful_ore, state, {})).toBe('+18K ingots now (3 min of production)')
     const w = scrollWorkers(state, 0.08)

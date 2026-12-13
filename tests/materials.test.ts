@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { deepMine } from './helpers/mine'
 import { BALANCE } from '../src/data/balance'
 import { ORDER_CLIENT_MAP, ORDER_CLIENTS } from '../src/data/orders'
 import { PRODUCER_MAP } from '../src/data/producers'
@@ -37,11 +38,13 @@ describe('materials', () => {
 
   it('workers make their material only once it is discovered, doubled by their upgrades', () => {
     const base = { ...createInitialState(0), producers: { improved_furnace: 10 } }
-    expect(getMaterialRates({ ...base, totalProduced: 9_999 })).toEqual({})
-    expect(isMaterialDiscovered('copper', 10_000)).toBe(true)
-    expect(getMaterialRates({ ...base, totalProduced: 10_000 }).copper).toBeCloseTo(10 * FURNACE)
+    // v0.12: copper is found in the mine, not by producing ingots.
+    expect(getMaterialRates({ ...base, totalProduced: 1e9 })).toEqual({})
+    expect(isMaterialDiscovered('copper', { totalProduced: 0, mine: deepMine() })).toBe(true)
+    expect(isMaterialDiscovered('gold', { totalProduced: 1e6 })).toBe(true)
+    expect(getMaterialRates({ ...base, mine: deepMine() }).copper).toBeCloseTo(10 * FURNACE)
     expect(
-      getMaterialRates({ ...base, totalProduced: 10_000, purchasedUpgrades: ['optimized_combustion', 'powerful_bellows'] }).copper,
+      getMaterialRates({ ...base, mine: deepMine(), purchasedUpgrades: ['optimized_combustion', 'powerful_bellows'] }).copper,
     ).toBeCloseTo(20 * FURNACE) // own upgrade doubles it, global production upgrades don't
   })
 
@@ -66,8 +69,9 @@ describe('materials', () => {
     const { engine, clock } = makeEngine()
     const s = engine.debugState as { producers: Record<string, number>; totalProduced: number; ingots: number }
     s.producers = { improved_furnace: 10 }
-    s.totalProduced = 40_000 // copper discovered, soldiers unlocked
+    s.totalProduced = 40_000 // soldiers unlocked
     s.ingots = 40_000
+    ;(engine.debugState as { mine: unknown }).mine = deepMine() // v0.12: copper from the mine
     engine.buyProducer('improved_furnace', 1) // recalculates rates
     run(engine, clock, 10_000)
     const copper = engine.debugState.materials.copper ?? 0
@@ -104,6 +108,7 @@ describe('materials', () => {
     s.producers = { improved_furnace: 4 }
     s.totalProduced = 20_000
     s.ingots = 20_000
+    ;(first.engine.debugState as { mine: unknown }).mine = deepMine()
     first.engine.buyProducer('improved_furnace', 1)
     first.engine.save(first.clock.t)
     const before = first.engine.debugState.materials.copper ?? 0
@@ -119,6 +124,7 @@ describe('materials', () => {
     s.producers = { improved_furnace: 4 }
     s.totalProduced = 20_000
     s.ingots = 20_000
+    ;(first.engine.debugState as { mine: unknown }).mine = deepMine()
     first.engine.buyProducer('improved_furnace', 1)
     first.engine.save(first.clock.t)
     const before = first.engine.debugState.materials.copper ?? 0

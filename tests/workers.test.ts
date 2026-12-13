@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { deepMine } from './helpers/mine'
 import { ACHIEVEMENTS } from '../src/data/achievements'
 import { BALANCE } from '../src/data/balance'
 import { MILESTONES } from '../src/data/milestones'
@@ -158,7 +159,7 @@ describe('worker upgrades', () => {
   })
 
   it('material tiers raise what a worker makes, not its iron', () => {
-    const state = { ...createInitialState(0), producers: { improved_furnace: 10 }, totalProduced: 1e6 }
+    const state = { ...createInitialState(0), producers: { improved_furnace: 10 }, totalProduced: 1e6, mine: deepMine() }
     const copper = getMaterialRates(state).copper
     expect(getMaterialRates({ ...state, purchasedUpgrades: ['furnace_chimneys'] }).copper).toBeCloseTo(copper * 3)
     expect(getProductionPerSecond(state.producers, ['furnace_chimneys'])).toBeCloseTo(getProductionPerSecond(state.producers, []))

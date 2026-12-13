@@ -33,7 +33,7 @@ export function ToolsPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
         </strong>
         {!snapshot.armory.unlocked && L(', earned from armory orders', ', gagnées avec les commandes de l’armurerie')}.
       </p>
-      {isMaterialDiscovered(BALANCE.mint.material, state.totalProduced) && <MintBox snapshot={snapshot} engine={engine} />}
+      {isMaterialDiscovered(BALANCE.mint.material, state) && <MintBox snapshot={snapshot} engine={engine} />}
       <ul className="tool-list">
         {/* v0.9.1: the hammer has its own place, in Upgrades. */}
         {TOOLS.filter((entry) => entry.id !== 'hammer').map((entry) => {

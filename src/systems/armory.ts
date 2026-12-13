@@ -21,6 +21,15 @@ export function getUnlockedClients(totalProduced: number): OrderClientDef[] {
   return ORDER_CLIENTS.filter((c) => totalProduced + 1e-9 >= c.unlockAt)
 }
 
+/**
+ * v0.12: the customers who can come now. One who asks for a material only comes once the forge
+ * makes it (copper waits for the mine's copper vein). The first customer always can.
+ */
+export function getOrderingClients(totalProduced: number, materialRates: Readonly<Record<string, number>>): OrderClientDef[] {
+  const clients = getUnlockedClients(totalProduced).filter((c) => !c.material || (materialRates[c.material.id] ?? 0) > 0)
+  return clients.length ? clients : ORDER_CLIENTS.slice(0, 1)
+}
+
 /** The newest client tier gets `newestClientWeight` of orders; older tiers share the rest. */
 export function pickClient(clients: readonly OrderClientDef[], random: RandomFn): OrderClientDef {
   if (clients.length === 1) return clients[0]
@@ -133,7 +142,7 @@ export function createOrder(
   costFactor = 1,
   rarityLuck = 1,
 ): ArmoryOrder {
-  const client = pickClient(getUnlockedClients(totalProduced), random)
+  const client = pickClient(getOrderingClients(totalProduced, materialRates), random)
   const item = client.items[Math.min(client.items.length - 1, Math.floor(random() * client.items.length))]
   // Rarer orders ask for more iron and material, and pay more Gold Coins.
   const rarity = rollRarity(random, rarityLuck)

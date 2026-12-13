@@ -267,7 +267,7 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
           const isNext = i === nextFormIndex
           const done = level >= last
           const status = done || isCurrent ? 'reached' : isNext ? 'next' : 'locked'
-          const discovered = isNext || done || isCurrent || !f.material || isMaterialDiscovered(f.material, state.totalProduced)
+          const discovered = isNext || done || isCurrent || !f.material || isMaterialDiscovered(f.material, state)
           const where = isCurrent
             ? `${inForm}/${perForm}`
             : done
@@ -314,7 +314,7 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
           known={
             ANVIL_FORMS.indexOf(shownEntry) <= nextFormIndex ||
             !shownEntry.material ||
-            isMaterialDiscovered(shownEntry.material, state.totalProduced)
+            isMaterialDiscovered(shownEntry.material, state)
           }
         />
       )}

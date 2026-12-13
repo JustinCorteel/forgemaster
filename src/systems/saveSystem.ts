@@ -19,11 +19,14 @@ import type {
   Section,
   LegacyState,
   MerchantState,
+  MineState,
   OrderRarity,
   RecordsState,
   RunRecord,
 } from '../types/game'
 import { createLegacy, totalEmbersFor } from './legacy'
+import { createMine, MINE_MAX_DEPTH, mineForOldSave } from './mine'
+import { MINE_GEAR_MAP, MINE_LAYER_MAP, type MineGearId } from '../data/mine'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
@@ -67,6 +70,7 @@ export function createInitialState(now: number): GameState {
     merchant: createMerchant(),
     guide: createGuide(),
     hammer: createHammer(),
+    mine: createMine(),
   }
 }
 
@@ -242,6 +246,13 @@ export function validateState(raw: unknown): GameState | null {
   if (!hammer) return null
   if (raw.hammer !== undefined) hammer.weight += resonance.weight
 
+  // v0.12: grandfather's mine. A save from before that had copper finds it open down to it.
+  const mine =
+    raw.mine === undefined
+      ? mineForOldSave({ totalProduced, producers, purchasedUpgrades: resonance.purchased })
+      : validateMine(raw.mine)
+  if (!mine) return null
+
   const state: GameState = {
     version: SAVE_VERSION,
     ingots,
@@ -265,10 +276,39 @@ export function validateState(raw: unknown): GameState | null {
     merchant,
     guide: createGuide(),
     hammer,
+    mine,
   }
   // v0.9: the first hour. A save from before has none: it gets what it has reached.
   state.guide = validateGuide(raw.guide, state.legacy.retirements) ?? guideForOldSave(state)
   return state
+}
+
+/** v0.12: the mine (unknown galleries and gear dropped, levels kept in range). */
+function validateMine(raw: unknown): MineState | null {
+  if (!isPlainObject(raw)) return null
+  const { depth, lift, strikes } = raw
+  if (typeof raw.open !== 'boolean' || !isFiniteNonNegative(depth) || !isFiniteNonNegative(strikes)) return null
+  if (typeof lift !== 'number' || !Number.isInteger(lift) || lift < 1) return null
+  if (!isPlainObject(raw.miners) || !isPlainObject(raw.gear)) return null
+  const miners: Record<string, number> = {}
+  for (const [id, count] of Object.entries(raw.miners)) {
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) return null
+    if (count > 0 && id in MINE_LAYER_MAP) miners[id] = Math.min(10_000, count)
+  }
+  const gear: Record<string, number> = {}
+  for (const [id, level] of Object.entries(raw.gear)) {
+    if (typeof level !== 'number' || !Number.isInteger(level) || level < 0) return null
+    const def = MINE_GEAR_MAP[id as MineGearId]
+    if (def && level > 0) gear[id] = Math.min(def.maxLevel, level)
+  }
+  return {
+    open: raw.open,
+    depth: Math.min(MINE_MAX_DEPTH, depth),
+    miners,
+    lift: Math.min(500, lift),
+    gear,
+    strikes: Math.floor(strikes),
+  }
 }
 
 /** v0.9.1: weight, runes (unknown ones dropped), sockets and the stored temper. */
