@@ -113,7 +113,8 @@ export function MineView({
     const y = clientY !== undefined ? clientY - stage.top : stage.height * 0.6
     const add = (text: string, variant: FloatItem['variant'], dx = 0, dy = 0) =>
       setFloats((f) => [...f.slice(-14), { id: nextId.current++, x: x + dx, y: y + dy, text, variant }])
-    if (result.dug > 0) add(`+${formatDecimal(result.dug, 1)} m`, 'auto')
+    // A strike in the Deep Iron digs 0.01 m: two decimals there, not "+0 m".
+    if (result.dug > 0) add(`+${formatDecimal(result.dug, result.dug < 0.1 ? 2 : 1)} m`, 'auto')
     if (result.geode > 0) {
       add(L(`Geode! +${formatNumber(result.geode)}`, `Géode ! +${formatNumber(result.geode)}`), 'jackpot', 0, -40)
       sound.jackpot(false)
