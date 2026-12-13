@@ -3,6 +3,8 @@ import { PRODUCER_MAP } from '../data/producers'
 import { useLang } from '../i18n'
 import { COACH_WORDS, SECTION_TEXT, TIP_TEXT } from '../i18n/guide'
 import { getUnitPrice } from '../systems/economy'
+import { MINE_LAYER_MAP } from '../data/mine'
+import { getMinerCost } from '../systems/mine'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { ALL_TIPS, isSectionOpen } from '../systems/guide'
 import type { Section } from '../types/game'
@@ -87,6 +89,26 @@ const TIPS: readonly TipDef[] = [
     Object.values(s.state.tools).some((level) => level > 0),
   ),
   section('anvil', ['[data-testid="tab-anvil"]', '[data-testid="improve-anvil"]', '[data-testid="nav-improve"]'], '#tab-anvil', (s) => s.state.anvil > 0),
+  // v0.12: grandfather's mine: the switch, then the first visit (dig, hire, see the iron arrive).
+  section('mine', [], '[data-testid="place-mine"]', (s) => s.state.mine.open),
+  {
+    id: 'mineStrike',
+    when: (s) => s.state.mine.open && s.state.mine.strikes < 3,
+    done: (s) => s.state.mine.strikes >= 3,
+    target: '[data-testid="mine-stage"]',
+    glow: false,
+    over: true,
+    words: tip('mineStrike'),
+  },
+  {
+    id: 'mineHire',
+    when: (s) => s.state.mine.open && (s.state.mine.miners.raw_iron ?? 0) <= 1 && s.state.ingots >= getMinerCost(MINE_LAYER_MAP.raw_iron, 1),
+    done: (s) => (s.state.mine.miners.raw_iron ?? 0) > 1,
+    doors: ['[data-testid="mine-tab-galleries"]', '[data-testid="nav-galleries"]'],
+    target: '[data-testid="hire-miner-raw_iron"]',
+    words: tip('mineHire'),
+  },
+  { id: 'mineIron', when: (s) => s.state.mine.open && (s.state.mine.miners.raw_iron ?? 0) > 1, target: '[data-testid="header-iron"]', words: tip('mineIron') },
 ]
 
 /** On screen and not hidden: its box, or null. */

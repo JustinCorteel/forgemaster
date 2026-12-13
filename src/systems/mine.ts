@@ -190,9 +190,10 @@ export function getMineFlow(state: Pick<GameState, 'mine' | 'producers'>, mods: 
   const q = (id: MineLayerId) => MINE_LAYER_MAP[id].quality ?? 1
   const ironMultiplier = demand > 0 ? (quality * q('quality_iron') + raw * q('raw_iron') + scrap * MINE.scrapQuality) / demand : 1
   const deepest = getDeepestLayer(mine)
+  const next = getNextLayer(mine)
   const digRate =
-    deepest && mine.depth < MINE_MAX_DEPTH - 1e-9 && !mods.down?.includes(deepest.id)
-      ? (mine.miners[deepest.id] ?? 0) * MINE.digPerMiner * getPickaxeMultiplier(mine)
+    deepest && next && !mods.down?.includes(deepest.id)
+      ? ((mine.miners[deepest.id] ?? 0) * MINE.digPerMiner * getPickaxeMultiplier(mine)) / next.hardness
       : 0
   return {
     open: mine.open,
@@ -240,13 +241,20 @@ export function isMinedMaterialFound(mine: MineState | undefined, material: stri
 /** `seconds` of digging (online or away). */
 export function digMine(mine: MineState, flow: MineFlow, seconds: number): MineState {
   if (!mine.open || flow.digRate <= 0 || !(seconds > 0)) return mine
-  return { ...mine, depth: Math.min(MINE_MAX_DEPTH, mine.depth + flow.digRate * seconds) }
+  return { ...mine, depth: settleDepth(mine, mine.depth + flow.digRate * seconds) }
+}
+
+/** A depth a hair short of a layer is that layer (no layer is reached twice over a rounding error). */
+function settleDepth(mine: MineState, depth: number): number {
+  const next = getNextLayer(mine)
+  const settled = next && depth + 1e-6 >= next.depth ? Math.max(depth, next.depth) : depth
+  return Math.min(MINE_MAX_DEPTH, settled)
 }
 
 /** One pickaxe strike on the rock face. */
 export function strikeRockFace(mine: MineState): MineState {
-  const depth =
-    mine.depth < MINE_MAX_DEPTH ? Math.min(MINE_MAX_DEPTH, mine.depth + MINE.digPerStrike * getPickaxeMultiplier(mine)) : mine.depth
+  const next = getNextLayer(mine)
+  const depth = next ? settleDepth(mine, mine.depth + (MINE.digPerStrike * getPickaxeMultiplier(mine)) / next.hardness) : mine.depth
   return { ...mine, depth, strikes: mine.strikes + 1 }
 }
 
@@ -282,8 +290,13 @@ export function mineForOldSave(state: Pick<GameState, 'totalProduced' | 'produce
     return n
   }
   mine.miners.copper = minersFor(MINE_LAYER_MAP.copper, capacity('copper'))
+  // Quality iron (or raw iron, before it) enough for the forge's demand: the big machines, which
+  // need it since v0.12, keep most of what they made.
+  const demand = getForgeDemand(state.producers)
   if (isLayerOpen(mine, MINE_LAYER_MAP.quality_iron)) {
-    mine.miners.quality_iron = minersFor(MINE_LAYER_MAP.quality_iron, capacity('steel') / MINE.steelPerQualityIron)
+    mine.miners.quality_iron = minersFor(MINE_LAYER_MAP.quality_iron, Math.max(demand, capacity('steel') / MINE.steelPerQualityIron))
+  } else {
+    mine.miners.raw_iron = minersFor(MINE_LAYER_MAP.raw_iron, demand)
   }
   const load = MINE_LAYERS.reduce((sum, l) => sum + getGalleryExtraction(mine, l), 0)
   while (mine.lift < 80 && getLiftCapacity(mine) < load) mine.lift++

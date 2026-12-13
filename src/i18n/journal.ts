@@ -104,8 +104,29 @@ export function getGuideTopics(snapshot: GameSnapshot): GuideTopic[] {
       'materials',
       L('Materials', 'Les matériaux'),
       L(
-        'Some workers make copper, steel, gold, crystals and rarer metals. They reforge the anvil, fill some orders and buy and improve the hammer’s runes. Spare gold is minted into Gold Coins.',
-        'Certains ouvriers produisent du cuivre, de l’acier, de l’or, des cristaux et des métaux plus rares. Ils servent à reforger l’enclume, à remplir certaines commandes, à acheter et améliorer les runes du marteau. L’or en trop est frappé en pièces d’or.',
+        'Copper and steel come from the mine’s ore, smelted by your furnaces and workshops; other workers make gold, crystals and rarer metals. They reforge the anvil, fill some orders and buy and improve the hammer’s runes. Spare gold is minted into Gold Coins.',
+        'Le cuivre et l’acier viennent du minerai de la mine, fondu par vos fourneaux et vos ateliers ; d’autres ouvriers produisent l’or, les cristaux et des métaux plus rares. Ils servent à reforger l’enclume, à remplir certaines commandes, à acheter et améliorer les runes du marteau. L’or en trop est frappé en pièces d’or.',
+      ),
+    )
+  }
+
+  // ---------------------------------------------------------------- mine (v0.12)
+  if (isSectionOpen(state, 'mine')) {
+    const flow = snapshot.mine.flow
+    add(
+      'mine',
+      L('Grandfather’s mine', 'La mine de grand-père'),
+      L(
+        `The forge’s own iron is scrap. The mine sends better: raw iron (×1.5), then quality iron (×2.5). Every worker that makes ingots asks for some, ${formatRate(flow.demand)} iron per second in all, and the forge uses the best first: ×${formatDecimal(flow.ironMultiplier, 2)} right now.`,
+        `Le fer de la forge est de la ferraille. La mine envoie mieux : du fer brut (×1,5), puis du fer de qualité (×2,5). Chaque ouvrier qui produit des lingots en demande, ${formatRate(flow.demand)} fer par seconde en tout, et la forge prend d’abord le meilleur : ×${formatDecimal(flow.ironMultiplier, 2)} en ce moment.`,
+      ),
+      L(
+        'Each layer dug opens a gallery. Miners extract its ore and one lift carries everything up: when it is full, the ore piles up below. The deepest miners dig further down, even while you are away.',
+        'Chaque couche atteinte ouvre une galerie. Les mineurs en extraient le minerai et un seul monte-charge remonte tout : plein, il laisse le minerai s’entasser en bas. Les mineurs du fond creusent plus bas, même en votre absence.',
+      ),
+      L(
+        'A rich vein (tap it) makes its gallery extract three times as much for a minute. A cracking gallery must be shored up within 20 seconds, or it stops for 2 minutes.',
+        'Un filon riche (touchez-le) fait extraire trois fois plus à sa galerie pendant une minute. Une galerie qui craque doit être étayée en 20 secondes, sinon elle s’arrête 2 minutes.',
       ),
     )
   }

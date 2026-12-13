@@ -25,7 +25,7 @@ import { getNextToolLevel, getToolEffects, getToolLevel, type ToolEffects } from
 import type { ArmoryState, ProducerDef, ScrollDef, UpgradeDef } from '../src/types/game'
 import { JACKPOTS } from '../src/data/luck'
 import { MERCHANT, SCROLL_MAP, SCROLLS } from '../src/data/merchant'
-import { getReachedMilestones } from '../src/systems/milestones'
+import { getDiscoveredMaterials } from '../src/systems/materials'
 import { createLegacy } from '../src/systems/legacy'
 import { drawOffer, scrollCoins, scrollMaterial, scrollWorkers } from '../src/systems/merchant'
 import { GUILD_UPGRADES } from '../src/data/guild'
@@ -34,6 +34,22 @@ import { getGuildCost, getGuildEffects } from '../src/systems/guild'
 import { getRelicBoosts, rollRelic } from '../src/systems/relics'
 import { HAMMER, RUNE_MAP, type RuneId } from '../src/data/hammer'
 import { getSocketCount, getWeightCost } from '../src/systems/hammer'
+import { MINE_GEAR, MINE_LAYERS } from '../src/data/mine'
+import {
+  createMine,
+  digMine,
+  getGearCost,
+  getGearLevel,
+  getLiftCost,
+  getMineFlow,
+  getMinerCost,
+  getOreSupply,
+  isLayerOpen,
+  MINED_MATERIALS,
+  openedMine,
+  type MineFlow,
+} from '../src/systems/mine'
+import type { MineState } from '../src/types/game'
 
 export interface Profile {
   name: string
@@ -154,6 +170,8 @@ export interface SimResult {
   relicsFound: { id: string; t: number }[]
   /** Gold Coins left unspent at the end. */
   coinsAtEnd: number
+  /** v0.12: the mine: when it opened, when each layer was reached, and how it stood at the end. */
+  mine: { openedAt: number | null; layers: Record<string, number>; end: MineState; ironMultiplier: number; spent: number }
 }
 
 interface Fx {
@@ -241,15 +259,27 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
   let toolsMaxedAt: number | null = null
   let materials: Record<string, number> = {}
   let coinsMinted = 0
+  // v0.12: grandfather's mine (opened with the first reforge, as the guide's goal asks).
+  let mine: MineState = createMine()
+  let mineOpenedAt: number | null = null
+  const layersReached: Record<string, number> = {}
+  let mineSpent = 0
+  const flowOf = (m: MineState = mine): MineFlow => getMineFlow({ mine: m, producers: owned })
+  const found = (material: string) => isMaterialDiscovered(material, { totalProduced: total, mine })
   const spent = { orders: 0, anvil: 0, matUpg: 0, buys: 0 }
   const materialRates = () => {
     const rates: Record<string, number> = {}
     for (const p of producers) {
       const n = owned[p.id]
-      if (!n || !p.byproduct || !isMaterialDiscovered(p.byproduct.material, total)) continue
+      if (!n || !p.byproduct || !found(p.byproduct.material)) continue
       rates[p.byproduct.material] =
-        (rates[p.byproduct.material] ?? 0) +
-        n * p.byproduct.perSecond * (fx.producer[p.id] ?? 1) * (fx.material[p.byproduct.material] ?? 1) * L.materials * guildFx.materials * R.materials
+        (rates[p.byproduct.material] ?? 0) + n * p.byproduct.perSecond * (fx.producer[p.id] ?? 1) * (fx.material[p.byproduct.material] ?? 1)
+    }
+    // v0.12: copper and steel are smelted from the ore the mine sends up.
+    const flow = flowOf()
+    for (const id of Object.keys(rates)) {
+      if (id in MINED_MATERIALS) rates[id] = Math.min(rates[id], getOreSupply(flow, id))
+      rates[id] *= L.materials * guildFx.materials * R.materials
     }
     return rates
   }
@@ -263,13 +293,14 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
   const evaluate = () => {
     let pps = 0
     let strikers = 0
+    const iron = mine.open ? flowOf().ironMultiplier : 1
     for (const p of producers) {
       const n = owned[p.id]
       if (!n) continue
       const m = fx.producer[p.id] ?? 1
       pps +=
         n * p.baseProduction * fx.production * m * anvilFx.productionMultiplier * L.production * (1 + BLESSING * blessings) *
-        guildFx.production * R.production
+        guildFx.production * R.production * iron
       if (p.clickBonus) strikers += n * p.clickBonus * m
     }
     const mode = options.strikerMode ?? STRIKER_MODE
@@ -387,7 +418,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     if (!next) return null
     // v0.9: the anvil opens with the first tool bought.
     if (anvilLevel === 0 && !Object.values(tools).some((l) => l > 0)) return null
-    if (next.material && !isMaterialDiscovered(next.material, total)) return null
+    if (next.material && !found(next.material)) return null
     if (next.material && (materials[next.material] ?? 0) < next.materialAmount) return null
     if (coins < next.coins) return null
     return next
@@ -427,7 +458,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     // Workers and upgrades: buy as long as the best option is affordable.
     for (;;) {
       const now = evaluate().income
-      let best: { kind: 'producer' | 'upgrade' | 'anvil' | 'weight'; index: number; cost: number; score: number; push?: boolean } | null = null
+      let best: { kind: 'producer' | 'upgrade' | 'anvil' | 'weight' | 'miner' | 'lift' | 'gear'; index: number; cost: number; score: number; push?: boolean; id?: string } | null = null
       producers.forEach((p, index) => {
         const n = owned[p.id] ?? 0
         const cost = getUnitPrice(baseCostOf(p), n)
@@ -519,7 +550,40 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
           if (!current || score < current.score) best = { kind: 'weight', index: 0, cost, score }
         }
       }
-      const pick = best as { kind: 'producer' | 'upgrade' | 'anvil' | 'weight'; index: number; cost: number; score: number; push?: boolean } | null
+      // v0.12: the mine. Miners, the lift and the gear, judged by what the better iron adds.
+      if (mine.open) {
+        const consider = (kind: 'miner' | 'lift' | 'gear', id: string, cost: number, next: MineState) => {
+          const saved = mine
+          mine = next
+          const gain = evaluate().income - now
+          mine = saved
+          if (gain <= 0) return
+          const score = Math.max(0, cost - ingots) / now + cost / gain
+          const current = best as { score: number } | null
+          if (!current || score < current.score) best = { kind, index: 0, cost, score, id }
+        }
+        for (const layer of MINE_LAYERS) {
+          if (!isLayerOpen(mine, layer)) continue
+          const n = mine.miners[layer.id] ?? 0
+          consider('miner', layer.id, getMinerCost(layer, n), { ...mine, miners: { ...mine.miners, [layer.id]: n + 1 } })
+        }
+        consider('lift', 'lift', getLiftCost(mine.lift + 1), { ...mine, lift: mine.lift + 1 })
+        for (const def of MINE_GEAR) {
+          const level = getGearLevel(mine, def.id)
+          if (level >= def.maxLevel || def.id === 'props') continue
+          const cost = getGearCost(def, level + 1)
+          if (cost.material && (materials[cost.material.id] ?? 0) < cost.material.amount) continue
+          consider('gear', def.id, cost.ingots, { ...mine, gear: { ...mine.gear, [def.id]: level + 1 } })
+        }
+      }
+      const pick = best as {
+        kind: 'producer' | 'upgrade' | 'anvil' | 'weight' | 'miner' | 'lift' | 'gear'
+        index: number
+        cost: number
+        score: number
+        push?: boolean
+        id?: string
+      } | null
       if (process.env.SIM_DEBUG && t % 1800 === 0 && t > 0) {
         const name = !pick ? 'none' : pick.kind === 'producer' ? producers[pick.index].id : pick.kind === 'upgrade' ? upgrades[pick.index].id : 'anvil'
         console.log(`DEBUG ${fmtTime(t)} best=${name} cost=${pick?.cost.toExponential(2)} ingots=${ingots.toExponential(2)} income=${now.toExponential(2)} orders=${armory.orders.length} coins=${coins} anvil=${anvilLevel} spent ${JSON.stringify(Object.fromEntries(Object.entries(spent).map(([k, v]) => [k, v.toExponential(1)])))}`)
@@ -534,7 +598,21 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
         longestPurchaseWaitEnd = t
       }
       lastPurchaseAt = t
-      if (pick.kind === 'weight') {
+      if (pick.kind === 'miner' && pick.id) {
+        mine = { ...mine, miners: { ...mine.miners, [pick.id]: (mine.miners[pick.id] ?? 0) + 1 } }
+        mineSpent += pick.cost
+      } else if (pick.kind === 'lift') {
+        mine = { ...mine, lift: mine.lift + 1 }
+        mineSpent += pick.cost
+      } else if (pick.kind === 'gear' && pick.id) {
+        const def = MINE_GEAR.find((g) => g.id === pick.id)!
+        const level = getGearLevel(mine, def.id)
+        const cost = getGearCost(def, level + 1)
+        if (cost.material) materials[cost.material.id] -= cost.material.amount
+        mine = { ...mine, gear: { ...mine.gear, [def.id]: level + 1 } }
+        mineSpent += pick.cost
+        log(`mine: ${def.name} ${level + 1}`)
+      } else if (pick.kind === 'weight') {
         weight += 1
         log(`hammer weight ${weight}`)
       } else if (pick.kind === 'anvil' && nextAnvil) {
@@ -628,10 +706,47 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
         }
       }
     }
+    // v0.12: the mine. Grandfather's mine opens with the first reforge (the guide's goal).
+    if (!mine.open && anvilLevel >= 1) {
+      mine = openedMine()
+      mineOpenedAt = t
+      log('mine opened')
+    }
+    // What has no income of its own, bought while cheap (under 10 min of income): copper miners
+    // while the furnaces wait for ore, the lift while it is full, and diggers while the next
+    // layer is more than a quarter of an hour away.
+    if (mine.open) {
+      const now = evaluate().income
+      for (let guard = 0; guard < 200; guard++) {
+        const flow = flowOf()
+        let capacity = 0
+        for (const p of producers) {
+          if (p.byproduct?.material !== 'copper') continue
+          capacity += (owned[p.id] ?? 0) * p.byproduct.perSecond * (fx.producer[p.id] ?? 1) * (fx.material.copper ?? 1)
+        }
+        const copperLayer = MINE_LAYERS.find((l) => l.id === 'copper')!
+        const deepest = [...MINE_LAYERS].reverse().find((l) => isLayerOpen(mine, l))!
+        const next = MINE_LAYERS.find((l) => !isLayerOpen(mine, l))
+        const options: { kind: 'miner' | 'lift'; id: string; cost: number }[] = []
+        if (isLayerOpen(mine, copperLayer) && flow.delivered.copper < capacity * 0.95 && flow.liftShare >= 0.999) {
+          options.push({ kind: 'miner', id: 'copper', cost: getMinerCost(copperLayer, mine.miners.copper ?? 0) })
+        }
+        if (flow.liftShare < 0.999) options.push({ kind: 'lift', id: 'lift', cost: getLiftCost(mine.lift + 1) })
+        if (next && flow.digRate > 0 && (next.depth - mine.depth) / flow.digRate > 900) {
+          options.push({ kind: 'miner', id: deepest.id, cost: getMinerCost(deepest, mine.miners[deepest.id] ?? 0) })
+        }
+        const cheapest = options.sort((a, b) => a.cost - b.cost)[0]
+        if (!cheapest || cheapest.cost > ingots || cheapest.cost > now * 600) break
+        ingots -= cheapest.cost
+        mineSpent += cheapest.cost
+        mine = cheapest.kind === 'lift' ? { ...mine, lift: mine.lift + 1 } : { ...mine, miners: { ...mine.miners, [cheapest.id]: (mine.miners[cheapest.id] ?? 0) + 1 } }
+      }
+    }
+
     // Tools: cheapest affordable next level, keeping the coins the next anvil form needs.
     const anvilNext = getAnvilLevelCost(anvilLevel + 1)
     const reservedCoins =
-      anvilNext && (!anvilNext.material || isMaterialDiscovered(anvilNext.material, total)) ? anvilNext.coins : 0
+      anvilNext && (!anvilNext.material || found(anvilNext.material)) ? anvilNext.coins : 0
     for (;;) {
       let pick: { id: string; cost: number } | null = null
       for (const def of TOOLS) {
@@ -648,7 +763,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     for (const id of profile.runes ?? []) {
       if (runes.has(id) || runes.size >= getSocketCount(getToolLevel(tools, 'hammer'))) continue
       const { material, amount } = RUNE_MAP[id].cost
-      if (!isMaterialDiscovered(material, total) || (materials[material] ?? 0) < amount) continue
+      if (!found(material) || (materials[material] ?? 0) < amount) continue
       materials[material] -= amount
       runes.add(id)
       log(`rune: ${RUNE_MAP[id].name}`)
@@ -659,7 +774,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
       for (const id of runes) {
         const level = runeLevels[id] ?? 1
         const cost = RUNE_MAP[id].upgrades[level - 1]
-        if (!cost || !isMaterialDiscovered(cost.material, total)) continue
+        if (!cost || !found(cost.material)) continue
         const keep = nextAnvil?.material === cost.material ? nextAnvil.materialAmount : 0
         if ((materials[cost.material] ?? 0) - keep < cost.amount) continue
         materials[cost.material] -= cost.amount
@@ -686,6 +801,18 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     const income = evaluate().income
     ingots += income
     total += income
+    // v0.12: the deepest miners dig; a layer reached opens its gallery with one miner.
+    if (mine.open) {
+      const before = mine.depth
+      mine = digMine(mine, flowOf(), 1)
+      for (const layer of MINE_LAYERS) {
+        if (before + 1e-9 < layer.depth && isLayerOpen(mine, layer)) {
+          mine = { ...mine, miners: { ...mine.miners, [layer.id]: Math.max(1, mine.miners[layer.id] ?? 0) } }
+          layersReached[layer.id] = t
+          log(`mine: ${layer.name} reached`)
+        }
+      }
+    }
     // v0.9.1 Hammering: every strike also forges the rune's value in seconds of materials.
     materials = addMaterials(materials, rates, 1 + (rune('hammering') ? runeValue('hammering') * profile.clicksPerSecond : 0))
     const strikeBonus = profile.clicksPerSecond * getStrikeReputation(pps)
@@ -698,9 +825,9 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     }
     // The wandering merchant: every visitEverySeconds of play, and at each new material from Copper on.
     {
-      const found = getReachedMilestones(total).length
-      const newMaterial = found > Math.max(1, materialsFound)
-      materialsFound = found
+      const discovered = getDiscoveredMaterials({ totalProduced: total, mine }).length
+      const newMaterial = discovered > Math.max(1, materialsFound)
+      materialsFound = discovered
       // v0.9: he first comes once there is gold to spend, firstVisitSeconds after the first coin.
       const goldOpen = coinsEarned > 0 || Object.values(tools).some((l) => l > 0)
       if (goldOpen && !merchantSeen) {
@@ -721,6 +848,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
           legacy: createLegacy(0),
           materials,
           purchasedUpgrades: [...bought],
+          mine,
         }
         const nextAnvil = getAnvilLevelCost(anvilLevel + 1)
         // What each scroll is worth to the bot, in ingots.
@@ -857,5 +985,6 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     guildOpenedAt,
     relicsFound,
     coinsAtEnd: coins,
+    mine: { openedAt: mineOpenedAt, layers: layersReached, end: mine, ironMultiplier: mine.open ? flowOf().ironMultiplier : 1, spent: mineSpent },
   }
 }

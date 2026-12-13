@@ -7,6 +7,13 @@ import type { ProducerDef } from '../types/game'
 // Production is tuned with `npm run simulate`: each worker takes longer to pay for
 // itself than the one before, so the four upgrades under each card are what keeps
 // the older workers worth buying.
+/**
+ * v0.12: from the Mechanical Hammer on, the forge's machines are built for the mine's iron. On the
+ * forge's own scrap they make a third of their output; quality iron from grandfather's mine (×2.5)
+ * brings them back to most of it. The first workers are not affected.
+ */
+const ON_SCRAP = 1 / 3
+
 export const PRODUCERS: readonly ProducerDef[] = [
   {
     id: 'striker',
@@ -49,7 +56,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     name: 'Mechanical Hammer',
     description: 'A water-driven trip hammer that never tires.',
     baseCost: 2_500,
-    baseProduction: 1.1,
+    baseProduction: 1.1 * ON_SCRAP,
     icon: 'mechanicalHammer',
   },
   {
@@ -57,7 +64,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     name: 'Industrial Workshop',
     description: 'A whole hall of anvils ringing in rhythm.',
     baseCost: 12_000,
-    baseProduction: 2.3,
+    baseProduction: 2.3 * ON_SCRAP,
     byproduct: { material: 'steel', perSecond: 0.1 },
     icon: 'workshop',
   },
@@ -66,7 +73,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     name: 'Master Blacksmith',
     description: 'A legend of the trade who teaches the others to strike true.',
     baseCost: 60_000,
-    baseProduction: 5,
+    baseProduction: 5 * ON_SCRAP,
     byproduct: { material: 'gold', perSecond: 0.05 },
     icon: 'masterHammer',
   },
@@ -75,7 +82,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     name: 'Forge Golem',
     description: 'Living stone with a furnace for a heart.',
     baseCost: 300_000,
-    baseProduction: 12,
+    baseProduction: 12 * ON_SCRAP,
     byproduct: { material: 'magical_crystals', perSecond: 0.03 },
     icon: 'golem',
   },
@@ -85,7 +92,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     plural: 'Enchanted Forges',
     description: 'Runes in the brickwork keep the iron flowing on its own.',
     baseCost: 1_500_000,
-    baseProduction: 29,
+    baseProduction: 29 * ON_SCRAP,
     icon: 'enchantedForge',
   },
   {
@@ -94,7 +101,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     plural: 'Dwarven Foundries',
     description: 'Deep halls where the mountain itself is the furnace.',
     baseCost: 10_000_000,
-    baseProduction: 64,
+    baseProduction: 64 * ON_SCRAP,
     byproduct: { material: 'mithril', perSecond: 0.05 },
     icon: 'dwarvenFoundry',
   },
@@ -104,7 +111,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     plural: 'Volcanic Forges',
     description: 'Built on the lip of a volcano. The lava does the smelting.',
     baseCost: 75_000_000,
-    baseProduction: 320,
+    baseProduction: 320 * ON_SCRAP,
     icon: 'volcanicForge',
   },
   {
@@ -113,7 +120,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     plural: "Titan's Anvils",
     description: 'An anvil the size of a hill, struck by a chained titan.',
     baseCost: 500_000_000,
-    baseProduction: 1_500,
+    baseProduction: 1_500 * ON_SCRAP,
     byproduct: { material: 'adamantite', perSecond: 0.02 },
     icon: 'titanAnvil',
   },
@@ -123,7 +130,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     plural: 'Dragonfire Crucibles',
     description: 'A dragon breathes on the crucible in exchange for a share of the gold.',
     baseCost: 4_000_000_000,
-    baseProduction: 8_000,
+    baseProduction: 8_000 * ON_SCRAP,
     icon: 'dragonCrucible',
   },
   {
@@ -132,7 +139,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     plural: 'Celestial Foundries',
     description: 'Falling stars are caught, cooled and hammered flat.',
     baseCost: 30_000_000_000,
-    baseProduction: 45_000,
+    baseProduction: 45_000 * ON_SCRAP,
     byproduct: { material: 'starmetal', perSecond: 0.01 },
     icon: 'celestialFoundry',
   },
@@ -142,7 +149,7 @@ export const PRODUCERS: readonly ProducerDef[] = [
     plural: 'Phoenix Hearths',
     description: 'A fire that has died and risen again, like your forge. Only an heir can light it.',
     baseCost: 250_000_000_000,
-    baseProduction: 260_000,
+    baseProduction: 260_000 * ON_SCRAP,
     heirOnly: true,
     icon: 'phoenixHearth',
   },

@@ -21,6 +21,8 @@ export interface MineLayerDef {
   minerCost: number
   /** Ore per second that one miner extracts. */
   minerRate: number
+  /** How hard the rock is on the way down to this layer: digging goes this many times slower. */
+  hardness: number
   /** Iron layers: the quality the forge gets from this iron (scrap is 1). */
   quality?: number
   /** The material its ore becomes at the forge (copper) or allows (quality iron: steel). */
@@ -37,6 +39,7 @@ export const MINE_LAYERS: readonly MineLayerDef[] = [
     depth: 10,
     minerCost: 150,
     minerRate: 0.5,
+    hardness: 1,
     quality: 1.5,
     icon: 'iron',
   },
@@ -48,6 +51,7 @@ export const MINE_LAYERS: readonly MineLayerDef[] = [
     depth: 40,
     minerCost: 1_500,
     minerRate: 0.3,
+    hardness: 1,
     material: 'copper',
     icon: 'copper',
   },
@@ -57,8 +61,9 @@ export const MINE_LAYERS: readonly MineLayerDef[] = [
     ore: 'Quality iron',
     description: 'Iron your grandfather was proud of. Better ingots, and steel in the workshops.',
     depth: 120,
-    minerCost: 25_000,
+    minerCost: 1_000_000,
     minerRate: 0.4,
+    hardness: 5,
     quality: 2.5,
     material: 'steel',
     icon: 'steel',
@@ -129,11 +134,11 @@ export const MINE = {
   /** Extraction ×2 at each of these miner counts in a gallery. */
   minerTiers: [10, 25, 50, 100] as readonly number[],
   /** The lift: ore per second at level 1, ×growth per level; ingots for level 2, ×costGrowth after. */
-  lift: { capacity: 3, growth: 1.5, cost: 500, costGrowth: 2.2 },
+  lift: { capacity: 3, growth: 1.5, cost: 500, costGrowth: 3 },
   /** Metres per second that each miner of the deepest gallery digs further down. */
-  digPerMiner: 0.05,
+  digPerMiner: 0.01,
   /** Metres per pickaxe strike on the rock face. */
-  digPerStrike: 0.2,
+  digPerStrike: 0.05,
   /** Iron the forge asks for: per second, for each worker that makes ingots (Strikers don't). */
   demandPerWorker: 0.1,
   /** Iron of the forge's own scrap. */

@@ -146,10 +146,10 @@ describe('the mine in the engine', () => {
     s.anvil = 1
     s.producers = { improved_furnace: 5 }
     engine.openMine()
-    live(engine).mine.miners.raw_iron = 6
+    live(engine).mine.miners.raw_iron = 40 // 0.4 m/s once recalculated
     live(engine).ingots = 1e6
     live(engine).totalProduced = 1e6
-    engine.buyMiners('raw_iron') // 7 miners: 0.35 m/s
+    engine.buyMiners('raw_iron') // 41 miners: 0.41 m/s
     for (let i = 0; i < 100; i++) {
       clock.t += 1000
       engine.tick(clock.t)

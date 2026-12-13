@@ -8,6 +8,8 @@ import { tAnvilForm, tAnvilFormShort, tMaterial } from '../i18n/data'
 import { describeAnvilPerk, getAnvilBlocker, getAnvilForm, getAnvilIronCost, getAnvilLevelCost, type AnvilBlocker } from '../systems/anvil'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import { getMaterialStock, isMaterialDiscovered } from '../systems/materials'
+import { MINED_MATERIALS } from '../systems/mine'
+import { MINE_LAYER_MAP } from '../data/mine'
 import { formatCompact, formatNumber, formatPercent, formatRate } from '../utils/format'
 import { AnvilIcon } from './anvilArt'
 import { Icon, UiGlyph } from './Icon'
@@ -222,10 +224,15 @@ export function AnvilPanel({ snapshot, engine }: { snapshot: GameSnapshot; engin
           </div>
           {blocker === 'undiscovered' && material ? (
             <p className="anvil-next__hint">
-              {L(
-                `Discover ${material.resource} first: it appears at ${formatNumber(material.threshold)} ingots produced.`,
-                `Découvrez d’abord le matériau ${material.resource} : il apparaît à ${formatNumber(material.threshold)} lingots produits.`,
-              )}
+              {MINED_MATERIALS[material.id]
+                ? L(
+                    `Discover ${material.resource} first: it is in grandfather’s mine, at ${MINE_LAYER_MAP[MINED_MATERIALS[material.id].layer].depth} m.`,
+                    `Découvrez d’abord le matériau ${material.resource} : il est dans la mine de grand-père, à ${MINE_LAYER_MAP[MINED_MATERIALS[material.id].layer].depth} m.`,
+                  )
+                : L(
+                    `Discover ${material.resource} first: it appears at ${formatNumber(material.threshold)} ingots produced.`,
+                    `Découvrez d’abord le matériau ${material.resource} : il apparaît à ${formatNumber(material.threshold)} lingots produits.`,
+                  )}
             </p>
           ) : blocker && blocker !== 'max' && blocker !== 'undiscovered' ? (
             <p className="anvil-next__hint">{BLOCKER_TEXT[blocker]()}</p>

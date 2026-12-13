@@ -5,7 +5,9 @@ import { L } from '../i18n'
 import { tMaterial, tProducerPlural } from '../i18n/data'
 import { BALANCE } from '../data/balance'
 import { MATERIAL_SOURCES } from '../systems/materials'
-import { isMilestoneReached } from '../systems/milestones'
+import { isMaterialDiscovered } from '../systems/materials'
+import { MINED_MATERIALS } from '../systems/mine'
+import { MINE_LAYER_MAP } from '../data/mine'
 import type { GameState, IconId } from '../types/game'
 import { formatNumber, formatRate, formatSteadyCompact } from '../utils/format'
 import { Icon } from './Icon'
@@ -25,7 +27,8 @@ export function ResourcePanel({
   materialRates: Readonly<Record<string, number>>
 }) {
   // Discovered materials plus the next one to aim for; the rest stay a surprise.
-  const nextIndex = MILESTONES.findIndex((m) => !isMilestoneReached(m, state.totalProduced))
+  // v0.12: copper and steel are found in the mine.
+  const nextIndex = MILESTONES.findIndex((m) => !isMaterialDiscovered(m.id, state))
   const hidden = nextIndex < 0 ? 0 : MILESTONES.length - nextIndex - 1
   return (
     <section className="panel resources" aria-labelledby="resources-title">
@@ -38,7 +41,8 @@ export function ResourcePanel({
         {MILESTONES.map((entry, index) => {
           const m = tMaterial(entry)
           if (nextIndex >= 0 && index > nextIndex) return null
-          const reached = isMilestoneReached(m, state.totalProduced)
+          const reached = isMaterialDiscovered(m.id, state)
+          const mined = MINED_MATERIALS[m.id]
           if (m.functional) {
             return (
               <Fragment key={m.id}>
@@ -73,9 +77,13 @@ export function ResourcePanel({
                 name={m.resource}
                 note={
                   <>
-                    {rate > 0
-                      ? L(`+${formatRate(rate)}/s from ${names}`, `+${formatRate(rate)}/s par les ${names}`)
-                      : L(`Made by ${names}`, `Produit par les ${names}`)}
+                    {mined
+                      ? rate > 0
+                        ? L(`+${formatRate(rate)}/s smelted by ${names}`, `+${formatRate(rate)}/s fondu par les ${names}`)
+                        : L(`Smelted by ${names} from the mine’s ore`, `Fondu par les ${names} à partir du minerai`)
+                      : rate > 0
+                        ? L(`+${formatRate(rate)}/s from ${names}`, `+${formatRate(rate)}/s par les ${names}`)
+                        : L(`Made by ${names}`, `Produit par les ${names}`)}
                     {m.id === BALANCE.mint.material && L(', minted in Tools', ', frappé en pièces dans Outils')}
                   </>
                 }
@@ -101,7 +109,8 @@ export function ResourcePanel({
               </li>
             )
           }
-          const ratio = Math.min(1, state.totalProduced / m.threshold)
+          const layer = mined ? MINE_LAYER_MAP[mined.layer] : null
+          const ratio = layer ? Math.min(1, state.mine.depth / layer.depth) : Math.min(1, state.totalProduced / m.threshold)
           return (
             <li key={m.id} className="material material--locked">
               <span className="slot slot--small">
@@ -110,7 +119,9 @@ export function ResourcePanel({
               <div className="material__body">
                 <span className="material__name">{m.resource}</span>
                 <span className="material__note">
-                  {L(`At ${formatNumber(m.threshold)} ingots produced`, `À ${formatNumber(m.threshold)} lingots produits`)}
+                  {layer
+                    ? L(`In grandfather’s mine, at ${layer.depth} m`, `Dans la mine de grand-père, à ${layer.depth} m`)
+                    : L(`At ${formatNumber(m.threshold)} ingots produced`, `À ${formatNumber(m.threshold)} lingots produits`)}
                 </span>
                 <span className="progress" aria-hidden="true">
                   <span className="progress__fill" style={{ width: `${ratio * 100}%` }} />
