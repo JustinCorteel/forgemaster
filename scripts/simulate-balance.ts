@@ -67,7 +67,7 @@ function report(label: string, economy: Economy) {
     // v0.12: grandfather's mine.
     const m = r.mine
     console.log(
-      `    mine      opened ${fmtTime(m.openedAt)}; ${Object.entries(m.layers).map(([id, at]) => `${id} ${fmtTime(at)}`).join(', ')}; miners ${JSON.stringify(m.end.miners)}, lift ${m.end.lift}, gear ${JSON.stringify(m.end.gear)}; iron ×${m.ironMultiplier.toFixed(2)}; spent ${(m.spent / r.totalProduced * 100).toFixed(1)}% of ingots`,
+      `    mine      opened ${fmtTime(m.openedAt)}; ${Object.entries(m.layers).map(([id, at]) => `${id} ${fmtTime(at)}`).join(', ')}; miners ${JSON.stringify(m.end.miners)}, lift ${m.end.lift}, gear ${JSON.stringify(m.end.gear)}; iron: artisans ×${m.iron.raw.toFixed(2)}, machines ×${m.iron.quality.toFixed(2)}, forge ×${m.iron.effect.toFixed(2)}; spent ${(m.spent / r.totalProduced * 100).toFixed(1)}% of ingots`,
     )
   }
 }

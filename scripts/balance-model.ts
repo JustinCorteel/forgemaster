@@ -171,7 +171,7 @@ export interface SimResult {
   /** Gold Coins left unspent at the end. */
   coinsAtEnd: number
   /** v0.12: the mine: when it opened, when each layer was reached, and how it stood at the end. */
-  mine: { openedAt: number | null; layers: Record<string, number>; end: MineState; ironMultiplier: number; spent: number }
+  mine: { openedAt: number | null; layers: Record<string, number>; end: MineState; iron: { raw: number; quality: number; effect: number }; spent: number }
 }
 
 interface Fx {
@@ -293,11 +293,13 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
   const evaluate = () => {
     let pps = 0
     let strikers = 0
-    const iron = mine.open ? flowOf().ironMultiplier : 1
+    // v0.12.1: the artisans work raw iron, the machines quality iron.
+    const ironFlow = mine.open ? flowOf().iron : null
     for (const p of producers) {
       const n = owned[p.id]
       if (!n) continue
       const m = fx.producer[p.id] ?? 1
+      const iron = ironFlow && p.iron ? ironFlow[p.iron].multiplier : 1
       pps +=
         n * p.baseProduction * fx.production * m * anvilFx.productionMultiplier * L.production * (1 + BLESSING * blessings) *
         guildFx.production * R.production * iron
@@ -985,6 +987,18 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     guildOpenedAt,
     relicsFound,
     coinsAtEnd: coins,
-    mine: { openedAt: mineOpenedAt, layers: layersReached, end: mine, ironMultiplier: mine.open ? flowOf().ironMultiplier : 1, spent: mineSpent },
+    mine: {
+      openedAt: mineOpenedAt,
+      layers: layersReached,
+      end: mine,
+      iron: mine.open
+        ? {
+            raw: flowOf().iron.raw.multiplier,
+            quality: flowOf().iron.quality.multiplier,
+            effect: getMineFlow({ mine, producers: owned, purchasedUpgrades: [...bought] }).ironEffect,
+          }
+        : { raw: 1, quality: 1, effect: 1 },
+      spent: mineSpent,
+    },
   }
 }

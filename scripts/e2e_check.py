@@ -1831,7 +1831,8 @@ with sync_playwright() as p:
     check("mine: a miner is hired at the iron seam", pmn.locator("[data-testid=mine-gallery-raw_iron] .producer__owned").inner_text().strip() == "2")
     check("mine: the better iron shows beside the production", pmn.locator("[data-testid=header-iron]").is_visible()
           and "Iron ×1" in pmn.locator("[data-testid=header-iron]").inner_text(), pmn.locator("[data-testid=header-iron]").inner_text() if pmn.locator("[data-testid=header-iron]").count() else "none")
-    check("mine: the flow line says what reaches the forge", "Iron delivered" in pmn.locator("[data-testid=mine-flow]").inner_text())
+    check("mine: the flow line says what reaches the artisans", "Artisans’ iron" in pmn.locator("[data-testid=mine-flow]").inner_text(),
+          pmn.locator("[data-testid=mine-flow]").inner_text())
     pmn.locator("[data-testid=mine-tab-lift]").click()
     pmn.wait_for_timeout(200)
     pmn.locator("[data-testid=buy-lift]").click()

@@ -5,6 +5,7 @@ import { MINE_LAYERS } from '../data/mine'
 import { L } from '../i18n'
 import { MINE_WORDS, tMineLayer } from '../i18n/mine'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
+import type { IronKind } from '../types/game'
 import { isSectionOpen } from '../systems/guide'
 import { isLayerOpen, MINE_MAX_DEPTH } from '../systems/mine'
 import { formatDecimal, formatNumber, formatRate, formatTimes } from '../utils/format'
@@ -183,21 +184,30 @@ export function MineView({
   )
 }
 
-/** What reaches the forge: iron against what it asks, and the multiplier it gives. */
+/**
+ * What reaches the forge: the artisans' raw iron and the machines' quality iron, each against what
+ * they ask, and what it does for them (v0.12.1).
+ */
 function MineFlowLine({ snapshot }: { snapshot: GameSnapshot }) {
   const { flow } = snapshot.mine
-  const iron = flow.delivered.raw_iron + flow.delivered.quality_iron
   const full = flow.liftShare < 0.999
+  const part = (kind: IronKind) => {
+    const supply = flow.iron[kind]
+    return (
+      <span className="mine-flow__part" data-testid={`mine-iron-${kind}`}>
+        {kind === 'raw' ? L('Artisans’ iron: ', 'Fer des artisans : ') : L('Machines’ iron: ', 'Fer des machines : ')}
+        <strong>{formatRate(supply.used)}</strong> / {formatRate(supply.demand)}
+        {L(' per s ', ' par s ')}
+        <span className="mine-flow__mult">
+          <strong>{formatTimes(supply.multiplier)}</strong>
+        </span>
+      </span>
+    )
+  }
   return (
     <p className="mine-flow" data-testid="mine-flow">
-      <span>
-        {L('Iron delivered: ', 'Fer livré : ')}
-        <strong>{formatRate(iron)}</strong> / {formatRate(flow.demand)}
-        {L(' per s', ' par s')}
-      </span>
-      <span className="mine-flow__mult" data-testid="mine-iron-mult">
-        {L('Iron', 'Fer')} <strong>{formatTimes(flow.ironMultiplier)}</strong>
-      </span>
+      {part('raw')}
+      {flow.iron.quality.demand > 0 && part('quality')}
       {full && (
         <span className="mine-flow__full" data-testid="mine-lift-full">
           {L(

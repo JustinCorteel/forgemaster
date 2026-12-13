@@ -17,10 +17,11 @@ import {
   getNextMinerTier,
   getPickaxeMultiplier,
   isLayerOpen,
+  type IronSupply,
 } from '../systems/mine'
 import { previewGain } from '../systems/preview'
 import { gearAffordable, getMineTabs, minerQuote, type MineTab } from './mineTabs'
-import type { BuyMode } from '../types/game'
+import type { BuyMode, IronKind } from '../types/game'
 import { formatCompact, formatNumber, formatRate, formatTimes } from '../utils/format'
 import { GainTag } from './GainTag'
 import { Icon } from './Icon'
@@ -139,6 +140,19 @@ function Galleries({ snapshot, engine }: { snapshot: GameSnapshot; engine: GameE
   )
 }
 
+/** Who works this iron, and whether the mine sends them enough (or more than they can use). */
+function ironUse(kind: IronKind, supply: IronSupply): string {
+  const who = kind === 'raw' ? L('artisans', 'artisans') : L('machines', 'machines')
+  if (supply.demand <= 0) return kind === 'raw' ? L('No artisans to work it yet', 'Aucun artisan pour le travailler') : L('No machines to work it yet', 'Aucune machine pour le travailler')
+  const spare = supply.used >= supply.demand - 1e-9
+  return spare
+    ? L(`Your ${who} have all they need (${formatRate(supply.demand)}/s)`, `Vos ${who} en ont assez (${formatRate(supply.demand)}/s)`)
+    : L(
+        `Your ${who} use it all: ${formatRate(supply.used)} of the ${formatRate(supply.demand)}/s they need`,
+        `Vos ${who} prennent tout : ${formatRate(supply.used)} des ${formatRate(supply.demand)}/s qu’il leur faut`,
+      )
+}
+
 function GalleryCard({ snapshot, layer, onBuy }: { snapshot: GameSnapshot; layer: MineLayerDef; onBuy: (id: MineLayerDef['id']) => void }) {
   const { state, buyMode } = snapshot
   const t = tMineLayer(layer)
@@ -149,6 +163,8 @@ function GalleryCard({ snapshot, layer, onBuy }: { snapshot: GameSnapshot; layer
   const delivered = flow.delivered[layer.id]
   const each = layer.minerRate * getMinerTierMultiplier(miners) * getPickaxeMultiplier(state.mine)
   const tier = getNextMinerTier(miners)
+  // v0.12.1: the iron galleries each serve their own workers: the card says how well.
+  const kind = layer.id === 'raw_iron' ? 'raw' : layer.id === 'quality_iron' ? 'quality' : null
   const add = quote.quantity > 0 ? quote.quantity : 1
   // Iron galleries lift production: the card says by how much, like a worker's.
   const gain = layer.quality
@@ -177,7 +193,9 @@ function GalleryCard({ snapshot, layer, onBuy }: { snapshot: GameSnapshot; layer
                       `The lift takes ${formatRate(delivered)} of ${formatRate(extracted)}/s`,
                       `Le monte-charge en prend ${formatRate(delivered)} sur ${formatRate(extracted)}/s`,
                     )
-                  : L(`In all: ${formatRate(extracted)}/s to the forge`, `En tout : ${formatRate(extracted)}/s vers la forge`)}
+                  : kind
+                    ? ironUse(kind, flow.iron[kind])
+                    : L(`In all: ${formatRate(extracted)}/s to the forge`, `En tout : ${formatRate(extracted)}/s vers la forge`)}
               </span>
             )}
           </p>

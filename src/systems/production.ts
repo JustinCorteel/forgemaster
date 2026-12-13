@@ -1,6 +1,6 @@
 import { BALANCE } from '../data/balance'
 import { PRODUCERS } from '../data/producers'
-import type { GameState, ProducerDef } from '../types/game'
+import type { GameState, IronKind, ProducerDef } from '../types/game'
 import { getAnvilEffects } from './anvil'
 import { HAMMER } from '../data/hammer'
 import { SCROLL_MAP } from '../data/merchant'
@@ -8,7 +8,7 @@ import { getGuildEffects } from './guild'
 import { getLegacyBoosts } from './legacy'
 import { getToolEffects } from './tools'
 import { aggregateEffects, type AggregatedEffects } from './upgrades'
-import { getIronMultiplier, type MineMods } from './mine'
+import { getIronMultipliers, type MineMods } from './mine'
 
 /** Production per second of ONE unit of this producer, with upgrade multipliers. */
 export function getProducerUnitRate(def: ProducerDef, effects: AggregatedEffects): number {
@@ -20,9 +20,12 @@ export function getProducerUnitClickBonus(def: ProducerDef, effects: AggregatedE
   return (def.clickBonus ?? 0) * (effects.producer[def.id] ?? 1)
 }
 
+const ON_SCRAP: Readonly<Record<IronKind, number>> = { raw: 1, quality: 1 }
+
 /**
- * TotalProduction = Σ(OwnedQuantity × BaseProduction × ApplicableMultipliers) × anvil × legacy
+ * TotalProduction = Σ(OwnedQuantity × BaseProduction × ApplicableMultipliers × its iron) × anvil × legacy
  * `legacyMultiplier`: Embers earned and Aldric (see getLegacyBoosts).
+ * `iron` (v0.12.1): each kind of worker's multiplier from the mine's iron (getIronMultipliers).
  * Temporary effects (events) are NOT included here; see getEffectiveProduction in the engine.
  */
 export function getProductionPerSecond(
@@ -30,12 +33,13 @@ export function getProductionPerSecond(
   purchasedUpgrades: readonly string[],
   anvilLevel = 0,
   legacyMultiplier = 1,
+  iron: Readonly<Record<IronKind, number>> = ON_SCRAP,
 ): number {
   const effects = aggregateEffects(purchasedUpgrades)
   let total = 0
   for (const def of PRODUCERS) {
     const owned = producers[def.id] ?? 0
-    if (owned > 0) total += owned * getProducerUnitRate(def, effects)
+    if (owned > 0) total += owned * getProducerUnitRate(def, effects) * (def.iron ? iron[def.iron] : 1)
   }
   return total * getAnvilEffects(anvilLevel).productionMultiplier * legacyMultiplier
 }
@@ -156,15 +160,10 @@ export function getBlessingMultiplier(state: Pick<GameState, 'merchant'>): numbe
 
 /**
  * v0.12: everything that lifts every worker at once, outside their upgrades: the lineage, the
- * Guild Hall, the merchant's blessings and the quality of the iron from the mine.
+ * Guild Hall and the merchant's blessings. (The mine's iron lifts each kind of worker apart: v0.12.1.)
  */
-export function getWorkerBoost(state: GameState, mods: MineMods = {}): number {
-  return (
-    getLegacyBoosts(state.legacy).production *
-    getGuildEffects(state.guild ?? {}).production *
-    getBlessingMultiplier(state) *
-    getIronMultiplier(state, mods)
-  )
+export function getWorkerBoost(state: GameState): number {
+  return getLegacyBoosts(state.legacy).production * getGuildEffects(state.guild ?? {}).production * getBlessingMultiplier(state)
 }
 
 /** `mods`: what is happening in the mine right now (a rich vein, a cave-in), from the engine. */
@@ -174,6 +173,12 @@ export function withDerivedValues(state: GameState, mods: MineMods = {}): GameSt
   return {
     ...state,
     clickPower: getClickPower(state.purchasedUpgrades, state.tools, state.producers, state.anvil, legacy.strike * guild.strike),
-    productionPerSecond: getProductionPerSecond(state.producers, state.purchasedUpgrades, state.anvil, getWorkerBoost(state, mods)),
+    productionPerSecond: getProductionPerSecond(
+      state.producers,
+      state.purchasedUpgrades,
+      state.anvil,
+      getWorkerBoost(state),
+      getIronMultipliers(state, mods),
+    ),
   }
 }

@@ -17,7 +17,7 @@ const FR_LAYERS: Record<MineLayerId, LayerWords> = {
   raw_iron: {
     name: 'Filon de fer',
     ore: 'Fer brut',
-    description: 'Du vrai fer, pas de la ferraille. La forge le travaille moitié mieux.',
+    description: 'Du vrai fer, pas de la ferraille. Vos artisans (Apprentis, Forgerons, Fourneaux) le travaillent moitié mieux.',
     of: 'du Filon de fer',
     reached: 'Filon de fer atteint',
   },
@@ -31,7 +31,7 @@ const FR_LAYERS: Record<MineLayerId, LayerWords> = {
   quality_iron: {
     name: 'Fer profond',
     ore: 'Fer de qualité',
-    description: 'Le fer dont votre grand-père était fier. De meilleurs lingots, et de l’acier dans les ateliers.',
+    description: 'Le fer dont votre grand-père était fier. Vos machines en ont besoin pour tourner à plein, et les ateliers en font de l’acier.',
     of: 'du Fer profond',
     reached: 'Fer profond atteint',
   },

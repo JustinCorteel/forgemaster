@@ -147,8 +147,8 @@ export const TIP_TEXT: Record<string, { title: () => string; text: () => string 
     title: () => L('Better iron', 'Un meilleur fer'),
     text: () =>
       L(
-        'The lift carries the ore to the forge. Raw iron makes the whole forge produce more: see “Iron ×” at the top.',
-        'Le monte-charge porte le minerai à la forge. Le fer brut fait produire toute la forge davantage : voyez « Fer × » en haut.',
+        'The lift carries the ore to the forge. Raw iron makes your artisans (Apprentices, Blacksmiths, Furnaces) produce more: see “Iron ×” at the top. Your machines will want the better iron from deeper down.',
+        'Le monte-charge porte le minerai à la forge. Le fer brut fait produire davantage vos artisans (Apprentis, Forgerons, Fourneaux) : voyez « Fer × » en haut. Vos machines voudront le meilleur fer, plus bas.',
       ),
   },
   merchant: {

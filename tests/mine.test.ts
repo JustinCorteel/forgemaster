@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MINE, MINE_GEAR_MAP, MINE_LAYER_MAP } from '../src/data/mine'
+import { PRODUCER_MAP } from '../src/data/producers'
 import { getOrderingClients } from '../src/systems/armory'
 import { GameEngine } from '../src/systems/engine'
 import { currentGoal, GOALS, isSectionOpen } from '../src/systems/guide'
@@ -37,26 +38,46 @@ const mineWith = (patch: Partial<MineState>): MineState => ({ ...openedMine(), .
 describe('the flow of the mine', () => {
   it('a closed mine changes nothing: the forge works its own scrap', () => {
     const s = { ...createInitialState(0), producers: { apprentice: 10, blacksmith: 5 } }
-    expect(getMineFlow(s).ironMultiplier).toBe(1)
+    expect(getMineFlow(s).ironEffect).toBe(1)
     expect(withDerivedValues(s).productionPerSecond).toBeCloseTo(getProductionPerSecond(s.producers, []))
   })
 
-  it('the forge asks iron for every worker that makes ingots (not the Strikers)', () => {
-    expect(getForgeDemand({ apprentice: 10, blacksmith: 5, striker: 30 })).toBeCloseTo(15 * MINE.demandPerWorker)
+  it('artisans ask raw iron, machines quality iron, Strikers none', () => {
+    const demand = getForgeDemand({ apprentice: 10, blacksmith: 5, striker: 30, mechanical_hammer: 4, forge_golem: 2 })
+    expect(demand.raw).toBeCloseTo(15 * MINE.demandPerWorker)
+    expect(demand.quality).toBeCloseTo(6 * MINE.demandPerWorker)
   })
 
-  it('the best iron goes first, scrap fills the rest', () => {
-    // 20 workers ask 2 iron/s; 2 miners of raw iron bring 1/s: half raw (×1.5), half scrap.
+  it('each kind of worker takes its own iron, scrap fills the rest', () => {
+    // 20 apprentices ask 2 raw iron/s; 2 miners bring 1/s: half raw (×1.5), half scrap.
     const s = { producers: { apprentice: 20 }, mine: mineWith({ miners: { raw_iron: 2 } }) }
     const flow = getMineFlow(s)
-    expect(flow.demand).toBeCloseTo(2)
-    expect(flow.used).toEqual({ quality: 0, raw: expect.closeTo(1), scrap: expect.closeTo(1) })
-    expect(flow.ironMultiplier).toBeCloseTo((1 * 1.5 + 1 * 1) / 2)
-    // Quality iron is used before raw iron.
-    const deep = getMineFlow({ producers: { apprentice: 20 }, mine: { ...deepMine(), miners: { raw_iron: 4, quality_iron: 2 } } })
-    expect(deep.used.quality).toBeCloseTo(0.8)
-    expect(deep.used.raw).toBeCloseTo(1.2)
-    expect(deep.ironMultiplier).toBeCloseTo((0.8 * 2.5 + 1.2 * 1.5) / 2)
+    expect(flow.iron.raw).toEqual({ demand: expect.closeTo(2), used: expect.closeTo(1), multiplier: expect.closeTo((1 * 1.5 + 1 * 1) / 2) })
+    expect(flow.iron.quality).toEqual({ demand: 0, used: 0, multiplier: 1 })
+    // Quality iron does not stand in for raw iron: the artisans keep only what the seam sends…
+    const deep = getMineFlow({ producers: { apprentice: 20 }, mine: { ...deepMine(), miners: { raw_iron: 2, quality_iron: 10 } } })
+    expect(deep.iron.raw.multiplier).toBeCloseTo(1.25)
+    // …and raw iron does not feed the machines.
+    const machines = getMineFlow({ producers: { mechanical_hammer: 20 }, mine: { ...deepMine(), miners: { raw_iron: 10 } } })
+    expect(machines.iron.quality.multiplier).toBe(1)
+    expect(machines.iron.raw.demand).toBe(0)
+  })
+
+  it('the whole forge: each worker weighed by its own iron', () => {
+    // As much output from artisans as from machines: artisans ×1.5, machines ×2.5 → ×2 overall.
+    const hammer = PRODUCER_MAP.mechanical_hammer.baseProduction
+    const apprentice = PRODUCER_MAP.apprentice.baseProduction
+    const apprentices = 100
+    const hammers = Math.round((apprentices * apprentice) / hammer)
+    const mine = { ...deepMine(), lift: 40, miners: { raw_iron: 100, quality_iron: 100 } }
+    const flow = getMineFlow({ producers: { apprentice: apprentices, mechanical_hammer: hammers }, mine })
+    expect(flow.iron.raw.multiplier).toBeCloseTo(1.5)
+    expect(flow.iron.quality.multiplier).toBeCloseTo(2.5)
+    const share = (apprentices * apprentice) / (apprentices * apprentice + hammers * hammer)
+    expect(flow.ironEffect).toBeCloseTo(share * 1.5 + (1 - share) * 2.5)
+    expect(getProductionPerSecond({ apprentice: apprentices, mechanical_hammer: hammers }, [], 0, 1, { raw: 1.5, quality: 2.5 })).toBeCloseTo(
+      (apprentices * apprentice + hammers * hammer) * flow.ironEffect,
+    )
   })
 
   it('the lift carries a share of every gallery when it cannot keep up', () => {
@@ -102,14 +123,15 @@ describe('materials from the mine', () => {
   })
 
   it('quality iron makes steel without leaving the forge any less', () => {
-    const producers = { apprentice: 10, industrial_workshop: 10 }
+    const producers = { apprentice: 10, industrial_workshop: 20 }
     const mine = { ...deepMine(), miners: { quality_iron: 5 } }
     const flow = getMineFlow({ producers, mine })
-    // 5 miners: 2 quality iron/s, of which the forge asks 2: all of it counts for the multiplier…
-    expect(flow.used.quality).toBeCloseTo(2)
-    expect(flow.ironMultiplier).toBeCloseTo(2.5)
+    // 5 miners: 2 quality iron/s, which the workshops (machines) ask: all of it counts for them…
+    expect(flow.iron.quality.used).toBeCloseTo(2)
+    expect(flow.iron.quality.multiplier).toBeCloseTo(2.5)
     // …and the workshops still turn it into steel (2 for 1, up to 0.1/s each).
     expect(getMaterialRates({ ...createInitialState(0), producers, mine }).steel).toBeCloseTo(1)
+    expect(getMaterialRates({ ...createInitialState(0), producers: { industrial_workshop: 10 }, mine }).steel).toBeCloseTo(1)
   })
 })
 
@@ -124,7 +146,7 @@ describe('the mine in the engine', () => {
     expect(engine.openMine()).toBe(false)
   })
 
-  it('raw iron lifts the forge’s production', () => {
+  it('raw iron lifts the artisans’ production', () => {
     const { engine } = makeEngine()
     const s = live(engine)
     s.anvil = 1
@@ -136,7 +158,8 @@ describe('the mine in the engine', () => {
     engine.setBuyMode(10)
     expect(engine.buyMiners('raw_iron')).toBe(true)
     expect(live(engine).mine.miners.raw_iron).toBe(11)
-    expect(engine.getSnapshot().mine.flow.ironMultiplier).toBeCloseTo(1.5)
+    expect(engine.getSnapshot().mine.flow.iron.raw.multiplier).toBeCloseTo(1.5)
+    expect(engine.getSnapshot().mine.flow.ironEffect).toBeCloseTo(1.5)
     expect(live(engine).productionPerSecond).toBeCloseTo(before * (1.5 / ((0.5 * 1.5 + 1.5 * 1) / 2)))
   })
 

@@ -26,8 +26,15 @@ export interface ProducerDef {
   byproduct?: { material: string; perSecond: number };
   /** Only heirs can hire it: hidden until the forge has been passed on once (v0.5). */
   heirOnly?: boolean;
+  /**
+   * v0.12.1: the mine's iron this worker works: the artisans raw iron from the Iron Seam, the
+   * machines quality iron from the Deep Iron. None for the Strikers, who make no ingots.
+   */
+  iron?: IronKind;
   icon: IconId;
 }
+
+export type IronKind = 'raw' | 'quality';
 
 export type UpgradeEffect =
   | { type: 'clickMultiplier'; value: number }

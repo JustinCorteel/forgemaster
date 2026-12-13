@@ -4,6 +4,7 @@ import { RUNE_MAP } from '../data/hammer'
 import { LEGACY } from '../data/legacy'
 import { PRODUCERS } from '../data/producers'
 import { MERCHANT } from '../data/merchant'
+import { MINE } from '../data/mine'
 import { RELICS } from '../data/relics'
 import { GLOBAL_UPGRADES } from '../data/upgrades'
 import { getAnvilEffects, getAnvilForm } from '../systems/anvil'
@@ -117,8 +118,8 @@ export function getGuideTopics(snapshot: GameSnapshot): GuideTopic[] {
       'mine',
       L('Grandfather’s mine', 'La mine de grand-père'),
       L(
-        `The forge’s own iron is scrap. The mine sends better: raw iron (×1.5), then quality iron (×2.5). Every worker that makes ingots asks for some, ${formatRate(flow.demand)} iron per second in all, and the forge uses the best first: ×${formatDecimal(flow.ironMultiplier, 2)} right now.`,
-        `Le fer de la forge est de la ferraille. La mine envoie mieux : du fer brut (×1,5), puis du fer de qualité (×2,5). Chaque ouvrier qui produit des lingots en demande, ${formatRate(flow.demand)} fer par seconde en tout, et la forge prend d’abord le meilleur : ×${formatDecimal(flow.ironMultiplier, 2)} en ce moment.`,
+        `The forge’s own iron is scrap. The mine sends better, and each kind of worker has its own: the artisans (Apprentices, Blacksmiths, Improved Furnaces) work raw iron from the Iron Seam (×1.5), the machines, from the Mechanical Hammer on, quality iron from the Deep Iron (×2.5). On scrap the machines make only a third of their output. Each worker asks ${formatDecimal(MINE.demandPerWorker, 2)} iron per second: your artisans ${formatRate(flow.iron.raw.demand)}, your machines ${formatRate(flow.iron.quality.demand)}. Right now: artisans ×${formatDecimal(flow.iron.raw.multiplier, 2)}, machines ×${formatDecimal(flow.iron.quality.multiplier, 2)}, the whole forge ×${formatDecimal(flow.ironEffect, 2)}.`,
+        `Le fer de la forge est de la ferraille. La mine envoie mieux, et chaque type d’ouvrier a le sien : les artisans (Apprentis, Forgerons, Fourneaux améliorés) travaillent le fer brut du Filon de fer (×1,5), les machines, à partir du Marteau mécanique, le fer de qualité du Fer profond (×2,5). Sur de la ferraille, les machines ne font qu’un tiers de leur production. Chaque ouvrier demande ${formatDecimal(MINE.demandPerWorker, 2)} fer par seconde : vos artisans ${formatRate(flow.iron.raw.demand)}, vos machines ${formatRate(flow.iron.quality.demand)}. En ce moment : artisans ×${formatDecimal(flow.iron.raw.multiplier, 2)}, machines ×${formatDecimal(flow.iron.quality.multiplier, 2)}, toute la forge ×${formatDecimal(flow.ironEffect, 2)}.`,
       ),
       L(
         'Each layer dug opens a gallery. Miners extract its ore and one lift carries everything up: when it is full, the ore piles up below. The deepest miners dig further down, even while you are away.',

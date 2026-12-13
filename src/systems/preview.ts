@@ -1,4 +1,4 @@
-import { getIronMultiplier } from './mine'
+import { getIronMultipliers, getMineFlow } from './mine'
 import { BALANCE } from '../data/balance'
 import { HAMMER } from '../data/hammer'
 import { PRODUCERS } from '../data/producers'
@@ -155,11 +155,11 @@ export function getBreakdown(state: GameState): Breakdown {
     { id: 'legacy', value: legacy.production },
     { id: 'guild', value: guild.production },
     { id: 'blessings', value: getBlessingMultiplier(state) },
-    // v0.12: the quality of the iron from grandfather's mine.
-    { id: 'iron', value: getIronMultiplier(state) },
+    // v0.12: the iron from grandfather's mine, on the whole production (each kind of worker has its own: v0.12.1).
+    { id: 'iron', value: state.mine.open ? getMineFlow(state).ironEffect : 1 },
   ]
-  const after =
-    effects.production * anvil.productionMultiplier * legacy.production * guild.production * getBlessingMultiplier(state) * getIronMultiplier(state)
+  const after = effects.production * anvil.productionMultiplier * legacy.production * guild.production * getBlessingMultiplier(state)
+  const iron = getIronMultipliers(state)
 
   let workersBase = 0
   const workers: WorkerLine[] = []
@@ -169,7 +169,7 @@ export function getBreakdown(state: GameState): Breakdown {
     // The unit rate holds "all production" already; the line shows the worker before it.
     const own = (owned * getProducerUnitRate(def, effects)) / effects.production
     workersBase += own
-    const perSecond = own * after
+    const perSecond = own * after * (def.iron ? iron[def.iron] : 1)
     workers.push({ id: def.id, owned, perSecond, share: output.perSecond > 0 ? perSecond / output.perSecond : 0 })
   }
   workers.sort((a, b) => b.perSecond - a.perSecond)

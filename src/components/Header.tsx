@@ -180,9 +180,16 @@ export function Header({
             <span className="balance__label">{L(' ingots per second', ' lingots par seconde')}</span>
             <RateFloats perSecond={state.productionPerSecond} />
             {/* v0.12: the quality of the iron from grandfather's mine */}
-            {state.mine.open && snapshot.mine.flow.ironMultiplier > 1.0005 && (
-              <span className="balance__iron" data-testid="header-iron" title={L('Iron from grandfather’s mine', 'Fer de la mine de grand-père')}>
-                {L('Iron', 'Fer')} {formatTimes(snapshot.mine.flow.ironMultiplier)}
+            {state.mine.open && snapshot.mine.flow.ironEffect > 1.0005 && (
+              <span
+                className="balance__iron"
+                data-testid="header-iron"
+                title={L(
+                  `Iron from grandfather’s mine: artisans ${formatTimes(snapshot.mine.flow.iron.raw.multiplier)}, machines ${formatTimes(snapshot.mine.flow.iron.quality.multiplier)}`,
+                  `Fer de la mine de grand-père : artisans ${formatTimes(snapshot.mine.flow.iron.raw.multiplier)}, machines ${formatTimes(snapshot.mine.flow.iron.quality.multiplier)}`,
+                )}
+              >
+                {L('Iron', 'Fer')} {formatTimes(snapshot.mine.flow.ironEffect)}
               </span>
             )}
           </span>
