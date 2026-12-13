@@ -1,40 +1,18 @@
 import { memo } from 'react'
-import { MINE_LAYERS, type MineLayerDef, type MineLayerId } from '../data/mine'
+import { MINE_LAYERS, type MineLayerDef } from '../data/mine'
 import { L } from '../i18n'
 import { tMineLayer } from '../i18n/mine'
 import type { GameSnapshot } from '../systems/engine'
 import { isLayerOpen, MINE_MAX_DEPTH } from '../systems/mine'
 import type { MineState } from '../types/game'
+import { CANDLE_X, GALLERY_IMAGES, galleryBox, LAMP_X, ORE, rockImage, SHAFT_BOX, SHAFT_IMAGE, STRATA_PATHS } from './mineArt'
 import { depthToY, FLOOR, MINE_H, MINE_W, OUT, SHAFT, SURFACE, TUNNEL_END } from './mineGeometry'
 
 // v0.12: grandfather's mine in cross-section. The shaft goes down as it is dug; each layer reached
 // has its gallery to the right, with its miners at the far end and its ore piled by the shaft
 // (the pile grows when the lift can't keep up). The cage of the lift runs up and down the shaft.
-// Drawn in the same flat, outlined style as the forge (backdropArt.ts).
-
-/** The strata, from the top: their rock and the specks of their ore. */
-const STRATA: { top: number; bottom: number; rock: string; speck: string; layer: MineLayerId | null }[] = [
-  { top: SURFACE, bottom: 60, rock: '#3a2a1e', speck: '#4a3626', layer: null },
-  { top: 60, bottom: 152, rock: '#3b2b22', speck: '#9a5a3a', layer: 'raw_iron' },
-  { top: 152, bottom: 244, rock: '#2f2a24', speck: '#5e9a78', layer: 'copper' },
-  { top: 244, bottom: 336, rock: '#272628', speck: '#8ea4b8', layer: 'quality_iron' },
-  { top: 336, bottom: MINE_H, rock: '#1c1a1b', speck: '#2c2a2b', layer: null },
-]
-
-/** Deterministic specks (no Math.random: the picture is the same every time). */
-function specks(top: number, bottom: number, seed: number): { x: number; y: number; r: number }[] {
-  let s = seed
-  const rand = () => {
-    s = (s * 16807) % 2147483647
-    return s / 2147483647
-  }
-  return Array.from({ length: 26 }, () => ({
-    x: 8 + rand() * (MINE_W - 16),
-    y: top + 4 + rand() * (bottom - top - 8),
-    r: 1.2 + rand() * 2.2,
-  }))
-}
-const SPECKS = STRATA.map((s, i) => specks(s.top, s.bottom, 9301 + i * 7919))
+// v0.12.1: the rock, the works above, the shaft and the galleries are painted images (mineArt.ts),
+// drawn like the forge; what moves or changes is drawn here, over them.
 
 interface Props {
   /** Width / height of the stage: the drawing fills it, with more rock on the sides or below. */
@@ -47,6 +25,11 @@ interface Props {
   onRichVein: () => void
   onShore: () => void
 }
+
+const IRON = '#5c6368'
+const CX = SHAFT.x + SHAFT.w / 2
+const WHEEL = { y: 10, r: 7.4 }
+const CAGE_TOP = SURFACE + 4
 
 function clock(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000))
@@ -63,6 +46,7 @@ function Miner({ x, y, n, look }: { x: number; y: number; n: number; look: numbe
   return (
     <g className="mine-miner" style={{ animationDelay: `${(n % 3) * -0.27}s` }}>
       <g transform={`translate(${x} ${y})`} stroke={OUT} strokeWidth="1.1" strokeLinejoin="round">
+        <ellipse cx="0" cy="0.2" rx="8" ry="1.3" fill="#000" fillOpacity="0.45" stroke="none" />
         {/* the pick, raised at the rock at the end of the gallery: an iron head pointed at both ends */}
         <g className="mine-miner__pick">
           <path d="M5 -13.6 L13.6 -22.2" stroke={OUT} strokeWidth="3.6" strokeLinecap="round" />
@@ -97,6 +81,43 @@ function Miner({ x, y, n, look }: { x: number; y: number; n: number; look: numbe
   )
 }
 
+/** The heap of ore by the shaft, lumpy, as high as the lift leaves it (`h`). */
+const HEAP: [number, number][] = [
+  [0, 0],
+  [0.06, 0.3],
+  [0.13, 0.42],
+  [0.19, 0.62],
+  [0.26, 0.7],
+  [0.33, 0.86],
+  [0.41, 0.9],
+  [0.48, 1],
+  [0.56, 0.94],
+  [0.63, 0.97],
+  [0.7, 0.78],
+  [0.78, 0.66],
+  [0.86, 0.44],
+  [0.93, 0.3],
+  [1, 0],
+]
+const HEAP_X = SHAFT.x + SHAFT.w + 2
+const HEAP_W = 46
+const heapAt = (u: number, v: number, floor: number, h: number) => `${(HEAP_X + u * HEAP_W).toFixed(1)} ${(floor - v * h).toFixed(1)}`
+
+function heapPath(floor: number, h: number): string {
+  return `M${HEAP_X} ${floor} ${HEAP.map(([u, v]) => `L${heapAt(u, v, floor, h)}`).join(' ')} Z`
+}
+
+/** The lit tops of a few lumps of the heap. */
+function heapShine(floor: number, h: number): string {
+  return [
+    [0.19, 0.62, 0.26, 0.7],
+    [0.41, 0.9, 0.48, 1],
+    [0.56, 0.94, 0.63, 0.97],
+  ]
+    .map(([u0, v0, u1, v1]) => `M${heapAt(u0, v0 - 0.04, floor, h)} L${heapAt(u1, v1 - 0.04, floor, h)}`)
+    .join(' ')
+}
+
 function Gallery({
   layer,
   mine,
@@ -114,17 +135,18 @@ function Gallery({
 }) {
   const floor = FLOOR[layer.id]
   const ceil = floor - 34
+  const box = galleryBox(layer.id)
   const miners = mine.miners[layer.id] ?? 0
   const shown = Math.min(4, miners)
   const t = tMineLayer(layer)
+  const ore = ORE[layer.id]
   const extracted = view.flow.extraction[layer.id]
   // The pile by the shaft grows with what the lift leaves behind.
   const pressure = extracted > 0 ? 1 - view.flow.liftShare : 0
-  const pile = 5 + 20 * pressure
+  const pile = 5 + 21 * pressure
   const rich = view.richVein?.layer === layer.id ? view.richVein : null
   const cave = view.caveIn?.layer === layer.id ? view.caveIn : null
   const down = !!cave?.downUntil
-  const color = layer.id === 'copper' ? '#d07a46' : layer.id === 'quality_iron' ? '#b9c7d2' : '#8d8a86'
   // Each gallery has its own crew: the dwarves' tunics and beards shift from one gallery to the next.
   const crew = MINE_LAYERS.findIndex((l) => l.id === layer.id)
   return (
@@ -132,41 +154,25 @@ function Gallery({
       className={`mine-gallery${rich?.activeUntil ? ' mine-gallery--rich' : ''}${down ? ' mine-gallery--down' : ''}`}
       data-testid={`gallery-${layer.id}`}
     >
-      {/* the tunnel and its timber frames */}
-      <rect x={SHAFT.x + SHAFT.w} y={ceil} width={TUNNEL_END - SHAFT.x - SHAFT.w} height={floor - ceil} fill="#120d0a" />
-      {[226, 288, 350, 412].map((x) => (
-        <path key={x} d={`M${x} ${floor} V${ceil} H${x + 26} V${floor}`} fill="none" stroke="#6c4227" strokeWidth="4" />
-      ))}
-      <path d={`M${SHAFT.x + SHAFT.w} ${floor} H${TUNNEL_END}`} stroke="#4a3626" strokeWidth="2" />
-      {/* an oil lamp hung from a frame: the only light down here */}
-      <g transform={`translate(301 ${ceil})`}>
-        <circle cx="0" cy="11" r="14" fill="rgba(255, 190, 90, 0.1)" />
-        <path d="M0 0 V6" stroke="#5f676b" strokeWidth="1" />
-        <path d="M-3 6 H3 L2 11 H-2 Z" fill="#6c4227" stroke={OUT} strokeWidth="1" />
-        <circle cx="0" cy="12.6" r="1.6" fill="#ffc04a" />
-      </g>
-      {/* rails and a cart */}
-      <path d={`M${SHAFT.x + SHAFT.w + 50} ${floor - 2} H${TUNNEL_END - 70}`} stroke="#5f676b" strokeWidth="1.4" />
-      <g transform={`translate(${262} ${floor - 14})`} stroke={OUT} strokeWidth="1.3">
-        <path d="M0 0 H22 L19 10 H3 Z" fill="#6c4227" />
-        <path d="M3 0 L7 -4 L12 -1 L17 -5 L20 0 Z" fill={color} />
-        <circle cx="6" cy="11" r="2.4" fill="#5f676b" />
-        <circle cx="16" cy="11" r="2.4" fill="#5f676b" />
-      </g>
+      <image href={GALLERY_IMAGES[layer.id]} x={box.x} y={box.y} width={box.w} height={box.h} preserveAspectRatio="none" />
+      {/* the flames of the lamp and of the candle */}
+      <ellipse className="mine-flame" cx={LAMP_X} cy={ceil + 9.8} rx="0.9" ry="1.7" fill="#fff3c4" />
+      <ellipse className="mine-flame mine-flame--candle" cx={CANDLE_X} cy={floor - 10.6} rx="0.8" ry="1.5" fill="#ffd27a" />
+      {rich?.activeUntil && (
+        <rect className="mine-gallery__rich" x={SHAFT.x + SHAFT.w} y={ceil + 3} width={TUNNEL_END - SHAFT.x - SHAFT.w} height={floor - ceil - 4} rx="2" />
+      )}
       {/* the ore waiting for the lift */}
       {extracted > 0 && (
-        <path
-          d={`M${SHAFT.x + SHAFT.w + 4} ${floor} Q${SHAFT.x + SHAFT.w + 22} ${floor - pile * 2} ${SHAFT.x + SHAFT.w + 46} ${floor} Z`}
-          fill={color}
-          stroke={OUT}
-          strokeWidth="1.3"
-          className="mine-pile"
-        />
+        <g className="mine-pile">
+          <path d={heapPath(floor, pile)} fill={ore.mid} stroke={OUT} strokeWidth="1.2" strokeLinejoin="round" />
+          <path d={heapShine(floor, pile)} fill="none" stroke={ore.light} strokeWidth="1.3" strokeLinecap="round" />
+        </g>
       )}
       {/* the miners at the far end */}
       {Array.from({ length: shown }, (_, k) => (
         <Miner key={k} x={TUNNEL_END - 18 - k * 26} y={floor - 1} n={k} look={k + crew} />
       ))}
+      {down && <rect className="mine-gallery__down" x={SHAFT.x + SHAFT.w} y={ceil} width={TUNNEL_END - SHAFT.x - SHAFT.w} height={floor - ceil} />}
       <text x={TUNNEL_END - 6} y={ceil - 6} className="mine-label" textAnchor="end">
         {t.name}
         {miners > 4 ? ` · ${miners}` : ''}
@@ -248,6 +254,23 @@ function Gallery({
   )
 }
 
+/** The sheave on top of the headframe: it turns as the cage goes down and back up. */
+function Wheel() {
+  const spokes = Array.from({ length: 6 }, (_, k) => {
+    const a = (k * Math.PI) / 3
+    return `M${CX} ${WHEEL.y} L${(CX + Math.cos(a) * (WHEEL.r - 0.8)).toFixed(2)} ${(WHEEL.y + Math.sin(a) * (WHEEL.r - 0.8)).toFixed(2)}`
+  }).join(' ')
+  return (
+    <g className="mine-wheel">
+      <circle cx={CX} cy={WHEEL.y} r={WHEEL.r} fill="none" stroke={OUT} strokeWidth="3.4" />
+      <circle cx={CX} cy={WHEEL.y} r={WHEEL.r} fill="none" stroke={IRON} strokeWidth="1.8" />
+      <path d={spokes} stroke="#4a4f53" strokeWidth="1.1" />
+      <circle cx={CX} cy={WHEEL.y} r="1.9" fill="#8d8a86" stroke={OUT} strokeWidth="0.8" />
+      <path d={`M${CX - 5.6} ${WHEEL.y - 4.6} A${WHEEL.r} ${WHEEL.r} 0 0 1 ${CX + 2.6} ${WHEEL.y - 6.9}`} fill="none" stroke="#a9b2b8" strokeOpacity="0.6" strokeWidth="0.8" />
+    </g>
+  )
+}
+
 export const MineScene = memo(function MineScene({ aspect, mine, view, now, swing, onRichVein, onShore }: Props) {
   // The frame grows to the stage's shape: wider (rock on both sides) or taller (rock below).
   const width = Math.max(MINE_W, Math.round(MINE_H * (aspect > 0 ? aspect : 1)))
@@ -257,83 +280,72 @@ export const MineScene = memo(function MineScene({ aspect, mine, view, now, swin
   const next = MINE_LAYERS.find((l) => !isLayerOpen(mine, l)) ?? null
   const deepestFloor = Math.max(SURFACE + 30, ...MINE_LAYERS.filter((l) => isLayerOpen(mine, l)).map((l) => FLOOR[l.id]))
   const atBottom = mine.depth >= MINE_MAX_DEPTH - 1e-9
+  // The rock face at the bottom of the shaft: a ragged pocket, still being dug.
+  const jag = `M${SHAFT.x} ${bottom} l6 5 l7 -4 l8 6 l7 -5 l8 4`
   return (
     <svg className="mine-scene" viewBox={`${left} 0 ${width} ${height}`} preserveAspectRatio="xMidYMin meet" role="img">
       <title>{L('Grandfather’s mine, in cross-section', 'La mine de grand-père, en coupe')}</title>
-      {/* the night above, the ground and the headframe */}
-      <rect x={left} y="0" width={width} height={SURFACE} fill="#161214" />
-      {STRATA.map((s, i) => {
-        const known =
-          s.layer === null ||
-          isLayerOpen(
-            mine,
-            MINE_LAYERS.find((l) => l.id === s.layer)!,
-          ) ||
-          s.layer === next?.id
-        return (
-          <g key={i}>
-            <rect x={left} y={s.top} width={width} height={(i === STRATA.length - 1 ? height : s.bottom) - s.top} fill={s.rock} />
-            {known &&
-              SPECKS[i].map((p, j) => (
-                <circle
-                  key={j}
-                  cx={p.x}
-                  cy={p.y}
-                  r={p.r}
-                  fill={s.speck}
-                  opacity={
-                    s.layer &&
-                    !isLayerOpen(
-                      mine,
-                      MINE_LAYERS.find((l) => l.id === s.layer)!,
-                    )
-                      ? 0.35
-                      : 0.8
-                  }
-                />
-              ))}
-            <path d={`M${left} ${s.bottom} H${left + width}`} stroke="#120d0a" strokeWidth="1.5" opacity="0.6" />
-          </g>
-        )
-      })}
-      <path d={`M${left} ${SURFACE} H${left + width}`} stroke="#5d7a3a" strokeWidth="3" />
-      <g stroke={OUT} strokeWidth="1.6" strokeLinejoin="round">
-        <path
-          d={`M${SHAFT.x - 14} ${SURFACE} L${SHAFT.x + SHAFT.w / 2} 6 L${SHAFT.x + SHAFT.w + 14} ${SURFACE}`}
-          fill="none"
-          stroke="#6c4227"
-          strokeWidth="5"
-        />
-        <path d={`M${SHAFT.x - 4} ${SURFACE - 16} H${SHAFT.x + SHAFT.w + 4}`} stroke="#6c4227" strokeWidth="4" />
-        <circle cx={SHAFT.x + SHAFT.w / 2} cy={10} r="8" fill="#5f676b" />
-        <circle cx={SHAFT.x + SHAFT.w / 2} cy={10} r="2.4" fill={OUT} />
-      </g>
-      {/* the shaft, timbered, down to the rock face */}
-      <rect x={SHAFT.x} y={SURFACE} width={SHAFT.w} height={bottom - SURFACE} fill="#0f0b09" />
-      <path d={`M${SHAFT.x} ${SURFACE} V${bottom} M${SHAFT.x + SHAFT.w} ${SURFACE} V${bottom}`} stroke="#6c4227" strokeWidth="3" />
-      {Array.from({ length: Math.floor((bottom - SURFACE) / 22) }, (_, i) => (
-        <path key={i} d={`M${SHAFT.x} ${SURFACE + 16 + i * 22} H${SHAFT.x + SHAFT.w}`} stroke="#4a3626" strokeWidth="2" />
+      <defs>
+        <clipPath id="mine-dug">
+          <rect x={SHAFT.x} y={SURFACE} width={SHAFT.w} height={Math.max(0, bottom - SURFACE)} />
+        </clipPath>
+        <clipPath id="mine-cable">
+          <rect x={SHAFT.x} y={WHEEL.y + WHEEL.r} width={SHAFT.w} height={MINE_H} />
+        </clipPath>
+        <radialGradient id="mine-cage-glow">
+          <stop offset="0" stopColor="#ffb860" stopOpacity="0.34" />
+          <stop offset="1" stopColor="#ffb860" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="mine-cage-wood" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#80552f" />
+          <stop offset="1" stopColor="#4e321e" />
+        </linearGradient>
+      </defs>
+
+      {/* the rock, the sky and the works above (a painted image), then a shade over the layers not reached */}
+      <rect x={left} y="0" width={width} height={height} fill="#0b0a0c" />
+      <image href={rockImage(left, 0, width, height)} x={left} y="0" width={width} height={height} preserveAspectRatio="none" />
+      {MINE_LAYERS.filter((l) => !isLayerOpen(mine, l)).map((l) => (
+        <path key={l.id} d={STRATA_PATHS[l.id]} fill="#060506" opacity={l.id === next?.id ? 0.3 : 0.62} />
       ))}
-      <path d={`M${SHAFT.x + SHAFT.w / 2} 10 V${deepestFloor - 22}`} stroke="#8d8a86" strokeWidth="1" />
+
+      {/* the shaft, timbered, as deep as it is dug, and its rock face */}
+      <image
+        href={SHAFT_IMAGE}
+        x={SHAFT_BOX.x}
+        y={SHAFT_BOX.y}
+        width={SHAFT_BOX.w}
+        height={SHAFT_BOX.h}
+        preserveAspectRatio="none"
+        clipPath="url(#mine-dug)"
+      />
+      <path d={`${jag} L${SHAFT.x + SHAFT.w} ${bottom} Z`} fill="#0d0a08" />
+      <path d={jag} fill="none" stroke={atBottom ? '#4a3626' : '#c98a4a'} strokeWidth="2" strokeLinejoin="round" className="mine-face" />
 
       {MINE_LAYERS.filter((l) => isLayerOpen(mine, l)).map((layer) => (
         <Gallery key={layer.id} layer={layer} mine={mine} view={view} now={now} onRichVein={onRichVein} onShore={onShore} />
       ))}
 
-      {/* the lift's cage runs between the surface and the deepest gallery */}
-      <g className="mine-lift" style={{ ['--travel' as string]: `${deepestFloor - 22 - (SURFACE + 4)}px` }}>
-        <rect x={SHAFT.x + 4} y={SURFACE + 4} width={SHAFT.w - 8} height="20" rx="2" fill="#7a5233" stroke={OUT} strokeWidth="1.4" />
-        <path d={`M${SHAFT.x + 6} ${SURFACE + 12} H${SHAFT.x + SHAFT.w - 6}`} stroke="#c9a46a" strokeWidth="1.2" />
+      {/* the lift's cage, on its rope, between the surface and the deepest gallery, its lantern lighting the shaft */}
+      <g clipPath="url(#mine-cable)">
+        <g className="mine-lift" style={{ ['--travel' as string]: `${deepestFloor - 22 - CAGE_TOP}px` }}>
+          <circle cx={CX} cy={CAGE_TOP + 10} r="30" fill="url(#mine-cage-glow)" />
+          <path d={`M${CX} ${CAGE_TOP - 5} V${CAGE_TOP - 600}`} stroke="#2a241f" strokeWidth="1.2" />
+          <path d={`M${SHAFT.x + 7} ${CAGE_TOP} L${CX} ${CAGE_TOP - 5} L${SHAFT.x + SHAFT.w - 7} ${CAGE_TOP}`} fill="none" stroke={IRON} strokeWidth="1.2" />
+          <circle cx={CX} cy={CAGE_TOP - 5} r="1.2" fill="#8d8a86" stroke={OUT} strokeWidth="0.6" />
+          <rect x={SHAFT.x + 4} y={CAGE_TOP} width={SHAFT.w - 8} height="20" rx="1.5" fill="url(#mine-cage-wood)" stroke={OUT} strokeWidth="1.4" />
+          <path
+            d={`M${SHAFT.x + 9} ${CAGE_TOP + 4} V${CAGE_TOP + 17} M${SHAFT.x + 13.5} ${CAGE_TOP + 4} V${CAGE_TOP + 17} M${SHAFT.x + 22.5} ${CAGE_TOP + 4} V${CAGE_TOP + 17} M${SHAFT.x + 27} ${CAGE_TOP + 4} V${CAGE_TOP + 17}`}
+            stroke="#3a2414"
+            strokeWidth="0.9"
+          />
+          <path d={`M${SHAFT.x + 4} ${CAGE_TOP + 2} H${SHAFT.x + SHAFT.w - 4} M${SHAFT.x + 4} ${CAGE_TOP + 18} H${SHAFT.x + SHAFT.w - 4}`} stroke={IRON} strokeWidth="1.6" />
+          <path d={`M${SHAFT.x + 5.4} ${CAGE_TOP} V${CAGE_TOP + 20} M${SHAFT.x + SHAFT.w - 5.4} ${CAGE_TOP} V${CAGE_TOP + 20}`} stroke={IRON} strokeWidth="1.2" />
+          <rect x={CX - 1.8} y={CAGE_TOP + 6} width="3.6" height="4.6" rx="0.6" fill="#ffc45e" stroke={OUT} strokeWidth="0.8" />
+        </g>
       </g>
+      <Wheel />
 
-      {/* the rock face at the bottom of the shaft, and the pickaxe */}
-      <path
-        d={`M${SHAFT.x - 2} ${bottom} l6 5 l7 -4 l8 6 l7 -5 l8 4 l4 -3`}
-        fill="none"
-        stroke={atBottom ? '#4a3626' : '#c98a4a'}
-        strokeWidth="2"
-        className="mine-face"
-      />
       {!atBottom && (
         <g key={swing} className="mine-pickaxe" transform={`translate(${SHAFT.x + SHAFT.w / 2 + 10} ${bottom - 14})`}>
           <path d="M0 0 L-13 9" stroke={OUT} strokeWidth="4.6" strokeLinecap="round" />
