@@ -14,6 +14,21 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.12.0',
+    date: '2026-12-13',
+    title: "Grandfather's mine",
+    changes: [
+      'Your forge works scrap iron. After your first anvil reforge, a Forge / Mine switch opens grandfather\'s mine: tap the rock face to dig, hire miners, and the iron they bring up makes every worker produce more (raw iron ×1.5, quality iron ×2.5). The header shows it, like "Iron ×1.8".',
+      'Copper and steel now come from the mine. The Copper Vein, at 40 m, feeds your Improved Furnaces, and the Deep Iron, at 120 m, gives the Industrial Workshops their steel. A material you have not reached yet tells you where to find it.',
+      'The lift brings up a set amount of ore per second for all the galleries: when it is full, upgrade it. Forged pickaxes, timber props and a steel cable improve the mine with your ingots, copper and steel.',
+      'Two events in the mine: a rich vein that triples a gallery for a minute if you tap it in time, and a cave-in to shore up within 20 seconds, or the gallery stops for 2 minutes. One strike in 400 finds a geode.',
+      'The big machines, from the Mechanical Hammer on, make a third as much from scrap: the quality iron from the mine brings them back. A forge from an earlier version finds the mine already open, down to its copper and steel, and keeps about the same production.',
+      'The old workers are worth pushing: their tiers 5 and 6 come at 125 and 150 instead of 150 and 200, and cost far less. When nothing is on sale, a worker\'s card shows what comes next and how far away it is.',
+      'Tiers that boost the whole forge hit harder: ×1.1 becomes ×1.25, and the others follow, up to ×2 for A Living Legacy.',
+      'Mastery: every kind of worker you own 100 of when you pass the forge on gives +1 Ember. The 3 Embers from the king\'s last commission are no longer taken back at the next handover.',
+    ],
+  },
+  {
     version: '0.10.3',
     date: '2026-12-13',
     title: 'A clearer anvil, and no spending by mistake',

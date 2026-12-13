@@ -507,6 +507,19 @@ export const FR_SCROLLS: Record<string, string> = {
 }
 
 export const FR_PATCH_NOTES: Record<string, { title: string; changes: string[] }> = {
+  '0.12.0': {
+    title: 'La mine de grand-père',
+    changes: [
+      'Votre forge travaille de la ferraille. Après votre première refonte de l’enclume, un sélecteur Forge / Mine ouvre la mine de grand-père : touchez la paroi pour creuser, embauchez des mineurs, et le fer qu’ils remontent fait produire davantage chaque ouvrier (fer brut ×1,5, fer de qualité ×2,5). L’en-tête l’affiche, par exemple « Fer ×1,8 ».',
+      'Le cuivre et l’acier viennent maintenant de la mine. La Veine de cuivre, à 40 m, alimente vos Fourneaux améliorés, et le Fer profond, à 120 m, donne leur acier aux Ateliers industriels. Un matériau que vous n’avez pas encore atteint dit où le trouver.',
+      'Le monte-charge remonte une quantité fixe de minerai par seconde pour toutes les galeries : quand il est plein, améliorez-le. Pioches forgées, étais de bois et câble d’acier améliorent la mine avec vos lingots, votre cuivre et votre acier.',
+      'Deux événements dans la mine : un filon riche qui triple une galerie pendant une minute si vous le touchez à temps, et un éboulement à étayer en 20 secondes, sinon la galerie s’arrête 2 minutes. Un coup de pioche sur 400 trouve une géode.',
+      'Les grosses machines, à partir du Marteau mécanique, produisent trois fois moins avec de la ferraille : le fer de qualité de la mine les remet à niveau. Une forge d’une version précédente trouve la mine déjà ouverte jusqu’à son cuivre et son acier, et garde à peu près la même production.',
+      'Les anciens ouvriers valent la peine d’être poussés : leurs paliers 5 et 6 tombent à 125 et 150 au lieu de 150 et 200, et coûtent bien moins cher. Quand rien n’est en vente, la carte d’un ouvrier dit ce qui vient et à quelle distance.',
+      'Les paliers qui profitent à toute la forge frappent plus fort : ×1,1 devient ×1,25, et les autres suivent, jusqu’à ×2 pour Un héritage vivant.',
+      'Maîtrise : chaque type d’ouvrier possédé à 100 exemplaires quand vous transmettez la forge rapporte +1 Braise. Les 3 Braises de la dernière commande du roi ne sont plus reprises à la transmission suivante.',
+    ],
+  },
   '0.10.3': {
     title: 'Une enclume plus claire, et plus d’achat par erreur',
     changes: [
