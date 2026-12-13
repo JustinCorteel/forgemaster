@@ -14,6 +14,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.10.3',
+    date: '2026-12-13',
+    title: 'A clearer anvil, and no spending by mistake',
+    changes: [
+      'The Anvil tab now shows which anvil you have and how far along it you are (3/5), then the next anvil and how many levels away it is.',
+      'Each anvil shows its power with the numbers that matter in gold. Tap an anvil in the row of forms to read its power and what it is made with.',
+      '"What your anvil gives you" now lists the power of every anvil you have reached. The Steel, Crystal, Adamantite and Starmetal powers were missing.',
+      'Buying anything outside the Workers tab now asks first: forge upgrades, the hammer and its runes, tools, the Guild Hall, the anvil and the Old Masters. "Don\'t ask again" turns the question off on this device, and Save & load turns it back on.',
+    ],
+  },
+  {
     version: '0.10.1',
     date: '2026-12-09',
     title: "The king's commissions, and a new forge",

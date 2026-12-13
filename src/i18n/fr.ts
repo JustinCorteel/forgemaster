@@ -507,6 +507,15 @@ export const FR_SCROLLS: Record<string, string> = {
 }
 
 export const FR_PATCH_NOTES: Record<string, { title: string; changes: string[] }> = {
+  '0.10.3': {
+    title: 'Une enclume plus claire, et plus d’achat par erreur',
+    changes: [
+      'L’onglet Enclume montre maintenant quelle enclume vous avez et où vous en êtes sur elle (3/5), puis la prochaine enclume et dans combien de niveaux elle arrive.',
+      'Chaque enclume affiche son pouvoir, avec les chiffres importants en or. Touchez une enclume dans la frise des formes pour lire son pouvoir et ce qu’il faut pour la forger.',
+      '« Ce que votre enclume vous donne » liste maintenant le pouvoir de chaque enclume atteinte. Ceux de l’acier, du cristal, de l’adamantite et du métal stellaire manquaient.',
+      'Tout achat hors de l’onglet Ouvriers demande maintenant confirmation : améliorations de la forge, marteau et runes, outils, Maison de la guilde, enclume et Anciens Maîtres. « Ne plus demander » coupe la question sur cet appareil, et Sauvegarde la remet.',
+    ],
+  },
   '0.10.1': {
     title: 'Les commandes du roi, et une forge neuve',
     changes: [
