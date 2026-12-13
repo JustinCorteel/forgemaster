@@ -247,6 +247,12 @@ export interface LegacyState {
   runStartedAt: number
   /** v0.10: time with the forge open this run, in seconds. */
   runPlayed: number
+  /**
+   * v0.11: Embers that did not come from production (a king's commission, workers mastered when
+   * passing the forge on). They count like any other, but are left out when the next Embers are
+   * worked out from what the line has produced, so they are a gift and not an advance.
+   */
+  bonusEmbers: number
   /** v0.10: the generations before this one, oldest first (the last 50). */
   history: RunRecord[]
 }

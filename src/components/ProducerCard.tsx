@@ -8,6 +8,8 @@ import type { Gain } from '../systems/preview'
 import { formatCompact, formatNumber, formatPercent, formatRate } from '../utils/format'
 import { gainText } from '../i18n/gain'
 import { GainTag } from './GainTag'
+import { goalEffect, roughDuration, type WorkerGoal } from '../i18n/goal'
+import { Emphasize } from './Emphasize'
 import { Icon } from './Icon'
 
 export interface TierView {
@@ -34,6 +36,12 @@ interface Props {
   offerAffordable: boolean
   /** Workers needed for the next hidden upgrade, if any. */
   nextTierAt: number | null
+  /** v0.11: what that upgrade does and what it costs to get there (shown when nothing is on offer). */
+  goal: WorkerGoal | null
+  /** The goal as it reads, so memo compares a string. */
+  goalKey: string
+  /** v0.11: owned 100 times while the Legacy is known: passing the forge on gives an Ember more. */
+  mastered: boolean
   /** Material this worker makes per second in total (0 when none or not discovered yet). */
   byproductRate: number
   byproductName: string | null
@@ -55,14 +63,18 @@ function buyLabel(mode: BuyMode, quote: PurchaseQuote): string {
 
 function tierTitle(tier: TierView): string {
   const name = tUpgrade(tier.def).name
-  if (tier.status === 'locked') return L(`${name}: revealed at ${tier.owned} owned`, `${name} : apparaît à ${tier.owned} possédés`)
+  if (tier.status === 'locked')
+    return L(
+      `${name}: revealed at ${tier.owned} owned (${describeEffect(tier.def.effect)})`,
+      `${name} : apparaît à ${tier.owned} possédés (${describeEffect(tier.def.effect)})`,
+    )
   return `${name}: ${describeEffect(tier.def.effect)}${tier.status === 'owned' ? L(' (owned)', ' (achetée)') : ''}`
 }
 
 /** Re-render only when something shown on the card changed (the panel re-renders 10 times a second). */
 function sameCard(a: Props, b: Props): boolean {
   for (const key of Object.keys(a) as (keyof Props)[]) {
-    if (key === 'tiers' || key === 'quote' || key === 'gain' || key === 'offerGain') continue
+    if (key === 'tiers' || key === 'quote' || key === 'gain' || key === 'offerGain' || key === 'goal') continue
     if (a[key] !== b[key]) return false
   }
   return (
@@ -82,6 +94,8 @@ export const ProducerCard = memo(function ProducerCard({
   offer: offerEntry,
   offerAffordable,
   nextTierAt,
+  goal,
+  mastered,
   byproductRate,
   byproductName,
   byproductIcon,
@@ -106,6 +120,16 @@ export const ProducerCard = memo(function ProducerCard({
       <div className="producer__body">
         <div className="producer__top">
           <h3 className="producer__name">{def.name}</h3>
+          {mastered && (
+            <span
+              className="producer__mastered"
+              title={L('Mastered: passing the forge on gives an Ember more', 'Maîtrisé : transmettre la forge donne une Braise de plus')}
+              data-testid={`mastered-${def.id}`}
+            >
+              <Icon id="ember" size={16} />
+              {L('Mastered', 'Maîtrisé')}
+            </span>
+          )}
           <span className="producer__owned" title={L(`${owned} owned`, `${owned} possédés`)} aria-label={L(`${owned} owned`, `${owned} possédés`)}>
             {owned}
           </span>
@@ -227,6 +251,8 @@ export const ProducerCard = memo(function ProducerCard({
                 {L('Upgrade', 'Améliorer')}
               </button>
             </div>
+          ) : goal ? (
+            <Goal goal={goal} owned={owned} def={def} />
           ) : (
             <span className="worker-upgrades__hint">
               {nextTierAt !== null
@@ -239,3 +265,46 @@ export const ProducerCard = memo(function ProducerCard({
     </li>
   )
 }, sameCard)
+
+/** v0.11: the next upgrade, how far it is, and what the missing workers cost in time. */
+function Goal({ goal, owned, def }: { goal: WorkerGoal; owned: number; def: ProducerDef }) {
+  const missing = Math.max(0, goal.at - owned)
+  const progress = Math.min(1, owned / goal.at)
+  return (
+    <div className="worker-goal" data-testid={`goal-${def.id}`}>
+      <p className="worker-goal__head">
+        <span className="worker-goal__at">{L(`At ${goal.at}:`, `À ${goal.at} :`)}</span>{' '}
+        <span className={`worker-goal__effect${isWideEffect(goal.effect) ? ' worker-goal__effect--wide' : ''}`}>
+          <Emphasize text={goalEffect(goal.effect, def)} />
+        </span>
+        {goal.masteryEmbers > 0 && (
+          <span className="worker-goal__mastery" data-testid={`goal-mastery-${def.id}`}>
+            {L(' and ', ' et ')}
+            <Icon id="ember" size={14} />
+            {L(`+${goal.masteryEmbers} Ember of mastery`, `+${goal.masteryEmbers} Braise de maîtrise`)}
+          </span>
+        )}
+        {goal.then && (
+          <span className="worker-goal__then">
+            {L(`, then at ${goal.then.at}: `, `, puis à ${goal.then.at} : `)}
+            <span className="worker-goal__effect worker-goal__effect--wide">
+              <Emphasize text={goalEffect(goal.then.effect, def)} />
+            </span>
+          </span>
+        )}
+      </p>
+      <div className="worker-goal__road">
+        <span className="progress worker-goal__bar" aria-hidden="true">
+          <span className="progress__fill" style={{ width: `${progress * 100}%` }} />
+        </span>
+        <span className={`worker-goal__cost${goal.affordable ? ' worker-goal__cost--ready' : ''}`} data-testid={`goal-cost-${def.id}`}>
+          {L(`${missing} more`, `Encore ${missing}`)}
+          {goal.affordable
+            ? L(', within reach now', ', déjà à votre portée')
+            : goal.seconds !== null &&
+              L(`, about ${roughDuration(goal.seconds)} of production`, `, soit environ ${roughDuration(goal.seconds)} de production`)}
+        </span>
+      </div>
+    </div>
+  )
+}

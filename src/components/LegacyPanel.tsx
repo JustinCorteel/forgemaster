@@ -3,9 +3,18 @@ import { haptics } from '../audio/haptics'
 import { sound } from '../audio/sound'
 import { LEGACY, MASTERS } from '../data/legacy'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
-import { describeMaster, getMasterCost, getMasterLevel, isMasterMaxed, totalEmbersFor } from '../systems/legacy'
+import {
+  describeMaster,
+  getEarnedEmbers,
+  getMasteredWorkers,
+  getMasterCost,
+  getMasterLevel,
+  isMasterMaxed,
+  totalEmbersFor,
+} from '../systems/legacy'
+import { PRODUCER_MAP, PRODUCERS } from '../data/producers'
 import { L, plural } from '../i18n'
-import { tMaster } from '../i18n/data'
+import { tMaster, tProducer } from '../i18n/data'
 import { formatCompact, formatDuration, formatFixed, formatNumber, formatPercent } from '../utils/format'
 import { Icon } from './Icon'
 import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
@@ -27,9 +36,12 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
   const perEmber = view.boosts.perEmber
   const runTime = legacy.runStartedAt > 0 ? formatDuration((now - legacy.runStartedAt) / 1000) : null
   const toNextEmber = Math.max(0, view.nextEmberAt - state.totalProduced)
-  const heirMultiplier = 1 + perEmber * (legacy.totalEmbers + view.pending)
+  // v0.11: the Embers of production, plus one for each kind of worker mastered (100 owned).
+  const gain = view.pending + view.mastery
+  const heirMultiplier = 1 + perEmber * (legacy.totalEmbers + gain)
+  const masteredIds = getMasteredWorkers(state.producers)
   // v0.10: before the forge can pass on, what an heir would get at the threshold.
-  const embersAtUnlock = Math.max(0, totalEmbersFor(legacy.pastProduced + LEGACY.unlockAt) - legacy.totalEmbers)
+  const embersAtUnlock = Math.max(0, totalEmbersFor(legacy.pastProduced + LEGACY.unlockAt) - getEarnedEmbers(legacy))
   const heirAtUnlock = 1 + perEmber * (legacy.totalEmbers + embersAtUnlock)
 
   const retire = () => {
@@ -156,8 +168,16 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
             <p className="legacy-retire__text">
               {L('Passing the forge on now gives ', 'Transmettre la forge maintenant donne ')}
               <strong className="legacy-retire__gain" data-testid="legacy-pending">
-                {L(`+${formatNumber(view.pending)} Embers`, `+${formatNumber(view.pending)} ${plural(view.pending, 'Braise', 'Braises')}`)}
+                {L(`+${formatNumber(gain)} Embers`, `+${formatNumber(gain)} ${plural(gain, 'Braise', 'Braises')}`)}
               </strong>
+              {view.mastery > 0 && (
+                <span className="legacy-retire__mastery" data-testid="legacy-pending-mastery">
+                  {L(
+                    `, ${formatNumber(view.mastery)} of them for your mastered workers.`,
+                    `, dont ${formatNumber(view.mastery)} pour vos ouvriers maîtrisés.`,
+                  )}
+                </span>
+              )}
             </p>
             <p className="legacy-retire__hint">
               {L(
@@ -177,6 +197,32 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
           {L('Pass the forge on', 'Transmettre la forge')}
         </button>
       </section>
+
+      {/* v0.11: mastery, the reason to take the old workers further */}
+      <p className="legacy-mastery" data-testid="legacy-mastery">
+        <span className="legacy-mastery__count">
+          <strong>
+            {L(`Mastery: ${masteredIds.length} of ${PRODUCERS.length}`, `Maîtrise : ${masteredIds.length} sur ${PRODUCERS.length}`)}
+          </strong>
+          {masteredIds.length > 0 && (
+            <span className="legacy-mastery__names" data-testid="legacy-mastered">
+              {' '}
+              ({masteredIds.map((id) => tProducer(PRODUCER_MAP[id]).name).join(', ')})
+            </span>
+          )}
+        </span>
+        {L(
+          `Each kind of worker you own ${LEGACY.mastery.owned} of when you pass the forge on brings `,
+          `Chaque type d’ouvrier dont vous possédez ${LEGACY.mastery.owned} exemplaires au moment de transmettre la forge rapporte `,
+        )}
+        <strong className="figure">
+          {L(
+            `+${LEGACY.mastery.embers} ${LEGACY.mastery.embers === 1 ? 'Ember' : 'Embers'}`,
+            `+${LEGACY.mastery.embers} ${plural(LEGACY.mastery.embers, 'Braise', 'Braises')}`,
+          )}
+        </strong>
+        {L(', on top of those from production.', ', en plus de celles de la production.')}
+      </p>
 
       <p className="legacy-note" data-testid="legacy-rule">
         {L(
@@ -256,12 +302,7 @@ export function LegacyPanel({ snapshot, engine }: { snapshot: GameSnapshot; engi
       )}
 
       {confirming && (
-        <ConfirmRetireDialog
-          pending={view.pending}
-          generation={view.generation + 1}
-          onConfirm={retire}
-          onCancel={() => setConfirming(false)}
-        />
+        <ConfirmRetireDialog pending={gain} generation={view.generation + 1} onConfirm={retire} onCancel={() => setConfirming(false)} />
       )}
       {ceremony && <Ceremony {...ceremony} onDone={endCeremony} />}
     </div>

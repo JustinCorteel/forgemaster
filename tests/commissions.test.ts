@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COMMISSIONS } from '../src/data/commissions'
 import { LEGACY } from '../src/data/legacy'
+import { getPendingEmbers, totalEmbersFor } from '../src/systems/legacy'
 import { getGuideTopics, getLineage, getLineageStats, unrecordedGenerations } from '../src/i18n/journal'
 import { GameEngine } from '../src/systems/engine'
 import { currentCommission, firstCommission, GOALS } from '../src/systems/guide'
@@ -122,6 +123,14 @@ describe('the king’s commissions', () => {
     expect(live(engine).legacy.totalEmbers).toBe(before.totalEmbers + 3)
     expect(engine.getSnapshot().strikeValue).toBeGreaterThan(strikeBefore)
     expect(currentCommission(live(engine))).toBeNull()
+    // v0.11: a gift, not an advance: the next Legacy still counts every Ember of production.
+    expect(live(engine).legacy.bonusEmbers).toBe(3)
+    expect(getPendingEmbers(live(engine))).toBe(0)
+    const s = live(engine)
+    s.totalProduced = s.legacy.inherited + LEGACY.unlockAt * 10
+    s.ingots = 1e6
+    const lifetime = s.legacy.pastProduced + LEGACY.unlockAt * 10
+    expect(engine.retire()).toBe(totalEmbersFor(lifetime) - before.totalEmbers)
   })
 })
 

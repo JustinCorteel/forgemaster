@@ -1009,6 +1009,22 @@
   line-height: 1.2;
 }
 
+/* v0.11: owned 100 times with the Legacy known: an Ember more when the forge is passed on */
+.producer__mastered {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 0 5px 0 2px;
+  border-radius: 3px;
+  border: 1px solid rgba(232, 112, 42, 0.5);
+  color: var(--color-ember-light);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
 .producer__owned {
   font-family: var(--font-display);
   font-weight: 600;
@@ -1197,6 +1213,69 @@
 .worker-upgrades__hint {
   font-size: 12.5px;
   color: var(--color-text-faint);
+}
+
+/* v0.11: the next upgrade still out of reach, and the road to it */
+.worker-goal {
+  flex: 1 1 230px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.worker-goal__head {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--color-text-muted);
+}
+
+.worker-goal__at {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.worker-goal__effect .figure {
+  color: var(--color-text);
+}
+
+/* Effects that reach the whole forge, in gold like their tiers */
+.worker-goal__effect--wide,
+.worker-goal__effect--wide .figure {
+  color: var(--color-gold-light);
+}
+
+.worker-goal__mastery {
+  font-weight: 700;
+  color: var(--color-ember-light);
+}
+
+.worker-goal__mastery .icon,
+.worker-goal__mastery svg {
+  margin: 0 2px 0 1px;
+  vertical-align: -2px;
+}
+
+.worker-goal__road {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.worker-goal__bar {
+  flex: 0 0 64px;
+  margin-top: 0;
+}
+
+.worker-goal__cost {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--color-text-faint);
+}
+
+.worker-goal__cost--ready {
+  color: var(--color-ember-light);
 }
 
 .producer__byproduct {
@@ -2776,6 +2855,36 @@
   font-weight: 600;
   font-size: 20px;
   color: var(--color-gold);
+}
+
+/* v0.11: workers mastered, the reason to take the old ones further */
+.legacy-mastery {
+  margin: 10px 0 6px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--color-ember-light);
+  background: rgba(232, 112, 42, 0.08);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.legacy-mastery__count {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--color-ember-light);
+}
+
+.legacy-mastery__names {
+  color: var(--color-text-muted);
+}
+
+.legacy-mastery .figure {
+  white-space: nowrap;
+}
+
+.legacy-retire__mastery {
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
 
 .legacy-note {

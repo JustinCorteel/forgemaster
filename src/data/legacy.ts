@@ -16,6 +16,8 @@ export const LEGACY = {
   embersPerDecade: 20,
   /** A run must produce this much before the forge can be passed on. */
   unlockAt: 1e9,
+  /** v0.11: each kind of worker owned this many times when passing the forge on is mastered: +embers. */
+  mastery: { owned: 100, embers: 1 },
   /** The Legacy tab appears once a run reaches this share of unlockAt. */
   revealShare: 0.1,
   /**

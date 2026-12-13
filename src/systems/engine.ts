@@ -72,6 +72,7 @@ import {
   getMasterLevel,
   getNextEmberAt,
   getPendingEmbers,
+  getMasteryEmbers,
   getRunProduced,
   isLegacyRevealed,
   type LegacyBoosts,
@@ -215,6 +216,8 @@ export interface GameSnapshot {
     revealed: boolean
     /** Embers passing the forge on now would give. */
     pending: number
+    /** v0.11: Embers the mastered workers would add if the forge were passed on now. */
+    mastery: number
     canRetire: boolean
     /** Ingots produced this run (without the heir's purse). */
     runProduced: number
@@ -738,6 +741,8 @@ export class GameEngine {
           ...this.state.legacy,
           embers: this.state.legacy.embers + reward.amount,
           totalEmbers: this.state.legacy.totalEmbers + reward.amount,
+          // v0.11: a gift, not an advance on the next Legacy.
+          bonusEmbers: this.state.legacy.bonusEmbers + reward.amount,
         }
         this.state = withDerivedValues(this.state)
         this.legacyFx = getLegacyBoosts(this.state.legacy)
@@ -1132,12 +1137,15 @@ export class GameEngine {
     }
     if (!canRetire(this.state)) return 0
     const old = this.state
-    const gained = getPendingEmbers(old)
+    // v0.11: every kind of worker mastered (100 owned) adds its Embers to those of production.
+    const mastery = getMasteryEmbers(old.producers)
+    const gained = getPendingEmbers(old) + mastery
     const runProduced = getRunProduced(old)
     const legacy: LegacyState = {
       ...old.legacy,
       embers: old.legacy.embers + gained,
       totalEmbers: old.legacy.totalEmbers + gained,
+      bonusEmbers: old.legacy.bonusEmbers + mastery,
       pastProduced: old.legacy.pastProduced + runProduced,
       retirements: old.legacy.retirements + 1,
       bestRun: Math.max(old.legacy.bestRun, runProduced),
@@ -1677,6 +1685,7 @@ export class GameEngine {
       legacy: {
         revealed: isLegacyRevealed(this.state),
         pending: getPendingEmbers(this.state),
+        mastery: getMasteryEmbers(this.state.producers),
         canRetire: canRetire(this.state),
         runProduced: getRunProduced(this.state),
         nextEmberAt: getNextEmberAt(this.state),

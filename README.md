@@ -1,6 +1,18 @@
-# FORGEMASTER — Prototype 0.10.3
+# FORGEMASTER — Prototype 0.11.0
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.11.0 — une raison de pousser les anciens ouvriers
+
+Retour : les hauts paliers des premiers ouvriers n'intéressaient personne, on ne les atteignait jamais.
+
+- **Paliers 5 et 6 rapprochés** : ils tombent à 125 et 150 exemplaires au lieu de 150 et 200 (le 200 coûtait environ mille fois le 150). Leur prix d'amélioration passe de ×30 Md et ×30 000 Md le prix de base de l'ouvrier à ×300 M et ×10 Md.
+- **La carte dit ce qui vient** quand aucune amélioration n'est en vente : « À 100 : leur production ×4, puis à 125 : toute la production ×1,1 », avec une barre de progression et ce que coûtent les ouvriers manquants en temps de production (« Encore 27, soit environ 12 min de production », ou « déjà à votre portée »). Les effets qui profitent à toute la forge sont en doré, comme leurs cases.
+- **La maîtrise** : chaque type d'ouvrier possédé à 100 exemplaires au moment de transmettre la forge rapporte +1 Braise, en plus de celles de la production. L'Héritage affiche « Maîtrise : N sur 15 » avec les noms, le gain total (« +70 Braises, dont 1 pour vos ouvriers maîtrisés ») ; la carte d'un ouvrier maîtrisé porte la marque « Maîtrisé », et l'objectif à 100 annonce la Braise qui attend. Ces mentions n'apparaissent qu'une fois l'Héritage connu.
+- **Correction** : les 3 Braises de la dernière commande du roi étaient reprises à la transmission suivante (elles comptaient comme une avance sur la production). Les Braises offertes (commande, maîtrise) sont maintenant comptées à part (`legacy.bonusEmbers`) ; une sauvegarde 0.10 retrouve ce compte toute seule (ce qui dépasse la valeur de la production de la lignée).
+- Le journal explique les six paliers, l'objectif sur la carte et la maîtrise.
+
+Rythme mesuré (`npx tsx scripts/simulate-balance.ts`, le bot regarde maintenant deux paliers devant) : 1 T en 6 h 00 pour le joueur actif (6 h 08 avant), 14 h 49 pour le joueur régulier (15 h 24), 18 h 47 en idle. Le bot actif atteint désormais les paliers 125 de l'Apprenti et du Forgeron avant 1 T.
 
 ## 0.10.3 — l'onglet Enclume, plus clair
 

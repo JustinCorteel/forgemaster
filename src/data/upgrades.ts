@@ -159,7 +159,7 @@ const LATE_UPGRADES: UpgradeDef[] = [
 /**
  * What a worker upgrade does. Not always ×2, like the hero upgrades in Clicker Heroes:
  * later tiers hit harder, and some reach beyond the worker itself, which is what makes
- * pushing a cheap worker to 150 or 200 worth it.
+ * pushing a cheap worker to 125 or 150 worth it.
  */
 type TierEffect =
   | { own: number } // this worker ×N (Strikers: their strike bonus ×N)
@@ -171,7 +171,7 @@ type TierEffect =
 type TierText = [id: string, name: string, description: string, effect: TierEffect]
 type SixTiers = [TierText, TierText, TierText, TierText, TierText, TierText]
 
-// Six per worker, one for each tier of BALANCE.producerUpgrades (5, 25, 50, 100, 150, 200 owned).
+// Six per worker, one for each tier of BALANCE.producerUpgrades (5, 25, 50, 100, 125, 150 owned).
 // Ids of the first four tiers are kept from 0.2 so saves still recognise them.
 const PRODUCER_UPGRADE_DATA: Record<string, SixTiers> = {
   striker: [

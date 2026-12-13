@@ -66,8 +66,10 @@ export const BALANCE = {
       { owned: 25, costMultiple: 400 },
       { owned: 50, costMultiple: 20_000 },
       { owned: 100, costMultiple: 10_000_000 },
-      { owned: 150, costMultiple: 30_000_000_000 },
-      { owned: 200, costMultiple: 30_000_000_000_000 },
+      // v0.11: the last two tiers came down from 150 and 200 (out of reach in a run: 200 units
+      // cost about a thousand times what 150 do). An old worker can now be pushed to them.
+      { owned: 125, costMultiple: 300_000_000 },
+      { owned: 150, costMultiple: 10_000_000_000 },
     ],
   },
 

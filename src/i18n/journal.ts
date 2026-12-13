@@ -2,6 +2,7 @@ import { ANVIL_FORMS } from '../data/anvil'
 import { BALANCE } from '../data/balance'
 import { RUNE_MAP } from '../data/hammer'
 import { LEGACY } from '../data/legacy'
+import { PRODUCERS } from '../data/producers'
 import { MERCHANT } from '../data/merchant'
 import { RELICS } from '../data/relics'
 import { GLOBAL_UPGRADES } from '../data/upgrades'
@@ -9,7 +10,7 @@ import { getAnvilEffects, getAnvilForm } from '../systems/anvil'
 import type { GameSnapshot } from '../systems/engine'
 import { isSectionOpen } from '../systems/guide'
 import { describeRune, getActiveRunes, getHeadLevel, getRuneLevel, getRuneValue, getSocketCount, getWeightShare } from '../systems/hammer'
-import { getLifetimeProduced } from '../systems/legacy'
+import { getLifetimeProduced, getMasteredWorkers } from '../systems/legacy'
 import { getBreakdown } from '../systems/preview'
 import { getToolEffects } from '../systems/tools'
 import type { EventKind, RunRecord } from '../types/game'
@@ -75,8 +76,12 @@ export function getGuideTopics(snapshot: GameSnapshot): GuideTopic[] {
       `Vos ouvriers produisent ${formatRate(b.perSecond)} lingots par seconde, même en votre absence. Chaque carte dit ce qu’un de plus rapporte avant l’achat.`,
     ),
     L(
-      'Every worker has its own upgrades, shown under its card at 5, 25, 50, 100… owned. Tap your balance to see who makes what.',
-      'Chaque ouvrier a ses propres améliorations, sous sa carte, à 5, 25, 50, 100… exemplaires. Touchez votre solde pour voir qui produit quoi.',
+      'Every worker has its own upgrades, shown under its card at 5, 25, 50, 100, 125 and 150 owned. The card names the next one and what the workers missing for it cost, in time of production. Tap your balance to see who makes what.',
+      'Chaque ouvrier a ses propres améliorations, sous sa carte, à 5, 25, 50, 100, 125 et 150 exemplaires. La carte annonce la prochaine et ce que coûtent les ouvriers qui manquent, en temps de production. Touchez votre solde pour voir qui produit quoi.',
+    ),
+    L(
+      'Each worker has at least one upgrade from 100 on that boosts the whole forge (in gold under its card): the old workers are worth taking further.',
+      'Chaque ouvrier a au moins une amélioration à partir de 100 qui profite à toute la forge (en doré sous sa carte) : les anciens ouvriers valent la peine d’être poussés.',
     ),
   )
 
@@ -209,6 +214,7 @@ export function getGuideTopics(snapshot: GameSnapshot): GuideTopic[] {
 
   // ---------------------------------------------------------------- legacy
   if (snapshot.legacy.revealed || state.legacy.retirements > 0) {
+    const mastered = getMasteredWorkers(state.producers).length
     add(
       'legacy',
       L('Legacy', 'L’héritage'),
@@ -220,10 +226,15 @@ export function getGuideTopics(snapshot: GameSnapshot): GuideTopic[] {
         'Embers in hand also buy the Old Masters, lasting gifts for every heir. Relics, achievements and the sections you have seen stay.',
         'Les Braises en main achètent aussi les Anciens Maîtres, des dons durables pour chaque héritier. Les reliques, les succès et les sections déjà vues restent.',
       ),
+      // v0.11: mastery
+      L(
+        `Each kind of worker you own ${LEGACY.mastery.owned} of when you pass the forge on is mastered and brings +${LEGACY.mastery.embers} Ember on top of those from production. Mastered so far: ${mastered} of ${PRODUCERS.length}.`,
+        `Chaque type d’ouvrier dont vous possédez ${LEGACY.mastery.owned} exemplaires au moment de transmettre la forge est maîtrisé et rapporte +${LEGACY.mastery.embers} Braise, en plus de celles de la production. Maîtrisés pour l’instant : ${mastered} sur ${PRODUCERS.length}.`,
+      ),
       snapshot.legacy.canRetire &&
         L(
-          `Passing the forge on now would give ${formatInteger(snapshot.legacy.pending)} Embers.`,
-          `Transmettre la forge maintenant donnerait ${formatInteger(snapshot.legacy.pending)} Braises.`,
+          `Passing the forge on now would give ${formatInteger(snapshot.legacy.pending + snapshot.legacy.mastery)} Embers.`,
+          `Transmettre la forge maintenant donnerait ${formatInteger(snapshot.legacy.pending + snapshot.legacy.mastery)} Braises.`,
         ),
     )
   }

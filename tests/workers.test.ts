@@ -102,8 +102,8 @@ describe('workers', () => {
 describe('worker upgrades', () => {
   const tiers = BALANCE.producerUpgrades.tiers.map((t) => t.owned)
 
-  it('every worker has six, revealed at 5, 25, 50, 100, 150 and 200 owned, each pricier than the last', () => {
-    expect(tiers).toEqual([5, 25, 50, 100, 150, 200])
+  it('every worker has six, revealed at 5, 25, 50, 100, 125 and 150 owned, each pricier than the last', () => {
+    expect(tiers).toEqual([5, 25, 50, 100, 125, 150])
     for (const p of PRODUCERS) {
       const list = UPGRADES_BY_PRODUCER[p.id]
       expect(list, p.id).toHaveLength(6)

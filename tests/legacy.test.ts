@@ -12,6 +12,8 @@ import {
   getLegacyBoosts,
   getMasterCost,
   getMasterLevel,
+  getMasteredWorkers,
+  getMasteryEmbers,
   getNextEmberAt,
   getPendingEmbers,
   getRunProduced,
@@ -357,5 +359,45 @@ describe('legacy saves', () => {
     // Unknown masters are dropped; levels past the maximum are clamped.
     const odd = parseSave(serializeState(withLegacy({ ...base.legacy, masters: { ghost: 3, haggler: 99 } }, base), T0)!).state
     expect(odd?.legacy.masters).toEqual({ haggler: MASTER_MAP.haggler.maxLevel })
+  })
+})
+
+describe('mastery (v0.11)', () => {
+  it('each kind of worker owned 100 times gives an Ember more when the forge is passed on', () => {
+    expect(getMasteryEmbers({})).toBe(0)
+    expect(getMasteryEmbers({ apprentice: 99, blacksmith: 250 })).toBe(LEGACY.mastery.embers)
+    expect(getMasteredWorkers({ apprentice: 100, blacksmith: 100, furnace: 3 })).toEqual(['apprentice', 'blacksmith'])
+    const { engine } = makeEngine()
+    readyToRetire(engine)
+    live(engine).producers = { apprentice: 120, blacksmith: 100, furnace: 99 }
+    engine.tick()
+    expect(engine.getSnapshot().legacy.mastery).toBe(2 * LEGACY.mastery.embers)
+    expect(engine.retire()).toBe(PER_DECADE + 2 * LEGACY.mastery.embers)
+    const legacy = live(engine).legacy
+    expect(legacy.totalEmbers).toBe(PER_DECADE + 2)
+    expect(legacy.bonusEmbers).toBe(2)
+    expect(legacy.history.at(-1)?.embers).toBe(PER_DECADE + 2)
+  })
+
+  it('mastery Embers are not taken back from the next heir', () => {
+    const { engine } = makeEngine()
+    readyToRetire(engine)
+    live(engine).producers = { apprentice: 100 }
+    engine.retire()
+    // Ten times further: the heir gets the next decade's Embers in full.
+    const s = live(engine)
+    s.totalProduced = LEGACY.unlockAt * 9
+    s.ingots = 1
+    expect(getPendingEmbers(s)).toBe(PER_DECADE)
+    expect(getNextEmberAt(s)).toBeGreaterThan(s.totalProduced)
+  })
+
+  it('older saves count Embers beyond production as a gift', () => {
+    const old = withLegacy({ embers: 3, totalEmbers: PER_DECADE + 3, pastProduced: LEGACY.unlockAt })
+    const raw = JSON.parse(serializeState(old, T0)!)
+    delete raw.legacy.bonusEmbers // as a 0.10 save wrote it
+    const parsed = parseSave(JSON.stringify(raw)).state
+    expect(parsed?.legacy.bonusEmbers).toBe(3)
+    expect(getPendingEmbers({ ...parsed!, totalProduced: 0 })).toBe(0)
   })
 })

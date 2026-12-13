@@ -23,11 +23,11 @@ import type {
   RecordsState,
   RunRecord,
 } from '../types/game'
-import { createLegacy } from './legacy'
+import { createLegacy, totalEmbersFor } from './legacy'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
-export const GAME_VERSION = '0.10.3'
+export const GAME_VERSION = '0.11.0'
 /** Most orders that can wait on the armory board (kept in sync with BALANCE.armory.capacity). */
 const MAX_SAVED_ORDERS = 10
 
@@ -401,9 +401,15 @@ function validateLegacy(raw: unknown): LegacyState | null {
       })
     }
   }
+  // v0.11: Embers given rather than earned. Older saves don't have the count: whatever goes beyond what
+  // the line's production is worth was a gift (the king's last commission, v0.10.0).
+  const bonusRaw = raw.bonusEmbers === undefined ? Math.max(0, Math.floor(totalEmbers) - totalEmbersFor(pastProduced)) : raw.bonusEmbers
+  if (!isFiniteNonNegative(bonusRaw)) return null
+  const bonusEmbers = Math.min(Math.floor(bonusRaw), Math.floor(totalEmbers))
   return {
     embers: Math.floor(embers),
     totalEmbers: Math.floor(totalEmbers),
+    bonusEmbers,
     pastProduced,
     inherited,
     retirements: Math.floor(retirements),

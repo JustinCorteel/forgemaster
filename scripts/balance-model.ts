@@ -372,6 +372,15 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     else fx.share += e.value
   }
 
+  /** Income with two upgrades bought (v0.11: a worker pushed through two tiers at once). */
+  const incomeWithBoth = (a: UpgradeDef, b: UpgradeDef): number => {
+    const saved = { ...fx, producer: { ...fx.producer }, material: { ...fx.material } }
+    apply(a)
+    const v = incomeWith(b)
+    Object.assign(fx, saved)
+    return v
+  }
+
   /** The next anvil level, if its material is discovered and in stock and the coins are there. */
   const anvilCandidate = () => {
     const next = getAnvilLevelCost(anvilLevel + 1)
@@ -449,10 +458,25 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
         owned[p.id] = target
         const gain = incomeWith(tier) - now
         owned[p.id] = n
-        if (gain <= 0) return
-        const score = Math.max(0, cost - ingots) / now + cost / gain
-        const current = best as { score: number } | null
-        if (!current || score < current.score) best = { kind: 'producer', index, cost: getUnitPrice(baseCostOf(p), n), score, push: true }
+        if (gain > 0) {
+          const score = Math.max(0, cost - ingots) / now + cost / gain
+          const current = best as { score: number } | null
+          if (!current || score < current.score) best = { kind: 'producer', index, cost: getUnitPrice(baseCostOf(p), n), score, push: true }
+        }
+        // v0.11: the card shows the next tier that reaches beyond the worker, so a player looks two
+        // tiers ahead (an own ×4 at 100 is worth little late, the all ×1.1 at 125 behind it is).
+        const list = tiersByProducer[p.id] ?? []
+        const after = list[list.indexOf(tier) + 1]
+        if (!after || bought.has(after.id)) return
+        const target2 = (after.unlock as { value: number }).value
+        const cost2 = sumPrices(baseCostOf(p), n, target2) + tier.cost + after.cost
+        owned[p.id] = target2
+        const gain2 = incomeWithBoth(tier, after) - now
+        owned[p.id] = n
+        if (gain2 <= 0) return
+        const score2 = Math.max(0, cost2 - ingots) / now + cost2 / gain2
+        const current2 = best as { score: number } | null
+        if (!current2 || score2 < current2.score) best = { kind: 'producer', index, cost: getUnitPrice(baseCostOf(p), n), score: score2, push: true }
       })
       if (t % 3600 === 0 && hourlyBestPayback.length < t / 3600 + 1) {
         let paybackMin = Infinity

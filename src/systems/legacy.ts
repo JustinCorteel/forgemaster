@@ -1,5 +1,6 @@
 import { BALANCE } from '../data/balance'
 import { LEGACY, MASTERS } from '../data/legacy'
+import { PRODUCERS } from '../data/producers'
 import type { GameState, LegacyState, MasterDef } from '../types/game'
 import { getRelicBoosts } from './relics'
 import { L } from '../i18n'
@@ -9,6 +10,7 @@ export function createLegacy(now: number): LegacyState {
   return {
     embers: 0,
     totalEmbers: 0,
+    bonusEmbers: 0,
     pastProduced: 0,
     inherited: 0,
     retirements: 0,
@@ -43,14 +45,29 @@ export function getLifetimeProduced(state: LegacyView): number {
   return state.legacy.pastProduced + getRunProduced(state)
 }
 
-/** Embers passing the forge on right now would give. */
+/** Embers earned from production so far (the gifts left out). */
+export function getEarnedEmbers(legacy: Pick<LegacyState, 'totalEmbers' | 'bonusEmbers'>): number {
+  return Math.max(0, legacy.totalEmbers - (legacy.bonusEmbers ?? 0))
+}
+
+/** Embers of production that passing the forge on right now would give (mastery comes on top). */
 export function getPendingEmbers(state: LegacyView): number {
-  return Math.max(0, totalEmbersFor(getLifetimeProduced(state)) - state.legacy.totalEmbers)
+  return Math.max(0, totalEmbersFor(getLifetimeProduced(state)) - getEarnedEmbers(state.legacy))
+}
+
+/** v0.11: the kinds of worker owned at least LEGACY.mastery.owned times. */
+export function getMasteredWorkers(producers: Readonly<Record<string, number>>): string[] {
+  return PRODUCERS.filter((p) => (producers[p.id] ?? 0) >= LEGACY.mastery.owned).map((p) => p.id)
+}
+
+/** Embers the mastered workers add when the forge is passed on now. */
+export function getMasteryEmbers(producers: Readonly<Record<string, number>>): number {
+  return getMasteredWorkers(producers).length * LEGACY.mastery.embers
 }
 
 /** The run's total production (as in GameState.totalProduced) at which one more Ember is earned. */
 export function getNextEmberAt(state: LegacyView): number {
-  const next = Math.max(state.legacy.totalEmbers, totalEmbersFor(getLifetimeProduced(state))) + 1
+  const next = Math.max(getEarnedEmbers(state.legacy), totalEmbersFor(getLifetimeProduced(state))) + 1
   return Math.max(0, lifetimeFor(next) - state.legacy.pastProduced) + state.legacy.inherited
 }
 

@@ -520,7 +520,9 @@ with sync_playwright() as p:
     app_card.locator("[data-testid=buy-upgrade-eager_apprentices]").click()
     pv.wait_for_timeout(200)
     check("bought tier shows as owned", "tier--owned" in (app_card.locator("[data-testid=tier-eager_apprentices]").get_attribute("class") or ""))
-    check("next tier waits for 25 apprentices", "Next upgrade at 25 owned" in app_card.locator("[data-testid=worker-upgrades-apprentice]").inner_text())
+    # v0.11: the card names the next tier and what it does (it used to say "Next upgrade at 25 owned").
+    check("next tier waits for 25 apprentices", "At 25:" in app_card.locator("[data-testid=worker-upgrades-apprentice]").inner_text(),
+          app_card.locator("[data-testid=worker-upgrades-apprentice]").inner_text().replace("\n", " | ")[:120])
     check("apprentice upgrade raises production", num(pv.locator("[data-testid=per-second]").get_attribute("data-value")) > pps_before)
     pv.locator("[data-testid=producer-apprentice]").screenshot(path=OUT + "/worker_upgrade.png")
 
@@ -628,7 +630,8 @@ with sync_playwright() as p:
     # --- v0.5: passing the forge on (Legacy tab, Embers, Old Masters, heirs-only worker)
     gen1 = dict(saved_v2)
     gen1.update({
-        "producers": {"apprentice": 120, "blacksmith": 100, "improved_furnace": 80, "mechanical_hammer": 60,
+        # v0.11: below 100 of each, so no worker is mastered (mastery has its own checks) and the Embers stay 46.
+        "producers": {"apprentice": 99, "blacksmith": 99, "improved_furnace": 80, "mechanical_hammer": 60,
                       "industrial_workshop": 50, "master_blacksmith": 40, "forge_golem": 30, "enchanted_forge": 25,
                       "dwarven_foundry": 20, "volcanic_forge": 15, "titan_anvil": 10, "dragonfire_crucible": 5,
                       "celestial_foundry": 2},
@@ -1690,6 +1693,90 @@ with sync_playwright() as p:
     pc.locator("[data-testid=purchase-cancel]").click()
     check("confirm: no errors", not c_errors, "; ".join(c_errors)[:200])
     ccx.close()
+
+    # --- v0.11: each worker's next goal, mastery, and Embers given rather than earned
+    mg = dict(saved_v2)
+    mg.update({
+        "producers": {"apprentice": 112, "blacksmith": 96, "improved_furnace": 30, "mechanical_hammer": 10},
+        "purchasedUpgrades": ["eager_apprentices", "apprentice_aprons", "apprentice_papers", "apprentice_school",
+                              "quality_tools", "blacksmith_anvils", "blacksmith_marks",
+                              "optimized_combustion", "furnace_firebrick"],
+        "ingots": 1e6, "totalProduced": 3e12, "lastSavedAt": int(time.time() * 1000),
+    })
+    mg["guide"] = dict(mg["guide"], goal=99, commission=None, tips=["all"],
+                       revealed=["upgrades", "stock", "armory", "hammer", "tools", "anvil", "legacy"])
+    # As a 0.10 save wrote it: no count of gifts, and 3 Embers beyond what production is worth (21).
+    mg["legacy"] = {k: v for k, v in dict(mg["legacy"], embers=4, totalEmbers=24, pastProduced=1.2e9, retirements=1,
+                                           runStartedAt=int(time.time() * 1000) - 3_600_000).items() if k != "bonusEmbers"}
+    cmg = b.new_context(viewport={"width": 1440, "height": 900})
+    cmg.add_init_script("""if (!sessionStorage.getItem('mg')) { sessionStorage.setItem('mg','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(mg)))
+    pm = cmg.new_page()
+    m_errors = []
+    pm.on("pageerror", lambda e: m_errors.append(str(e)))
+    pm.goto(URL)
+    pm.wait_for_timeout(1200)
+    for tid in ["offline-collect", "close-offline"]:
+        if pm.locator(f"[data-testid={tid}]").count():
+            pm.locator(f"[data-testid={tid}]").first.click()
+            pm.wait_for_timeout(300)
+    norm = lambda t: t.replace("\xa0", " ").replace("\u202f", " ")
+    g_smith = norm(pm.locator("[data-testid=goal-blacksmith]").inner_text()) if pm.locator("[data-testid=goal-blacksmith]").count() else ""
+    check("goal: the card names the next upgrade, at 100", "At 100:" in g_smith and "their production ×4" in g_smith, g_smith[:160])
+    check("goal: and the Ember of mastery waiting there", pm.locator("[data-testid=goal-mastery-blacksmith]").count() == 1
+          and "Ember of mastery" in g_smith, g_smith[:160])
+    check("goal: a worker-only upgrade points to the next one for the whole forge", "then at 125: all production ×1.1" in g_smith, g_smith[:160])
+    cost = norm(pm.locator("[data-testid=goal-cost-blacksmith]").inner_text())
+    check("goal: the workers missing, in time of production", cost.startswith("4 more") and "of production" in cost, cost)
+    g_app = norm(pm.locator("[data-testid=goal-apprentice]").inner_text()) if pm.locator("[data-testid=goal-apprentice]").count() else ""
+    check("goal: past 100, the next tier and no more mastery", "At 125:" in g_app and "all production ×1.2" in g_app
+          and pm.locator("[data-testid=goal-mastery-apprentice]").count() == 0, g_app[:160])
+    check("goal: a mastered worker says so", pm.locator("[data-testid=mastered-apprentice]").is_visible()
+          and pm.locator("[data-testid=mastered-blacksmith]").count() == 0)
+    g_furn = norm(pm.locator("[data-testid=goal-improved_furnace]").inner_text()) if pm.locator("[data-testid=goal-improved_furnace]").count() else ""
+    check("goal: early tiers too, without mastery", "At 50:" in g_furn and "mastery" not in g_furn, g_furn[:160])
+    check("goal: an upgrade on offer replaces the goal", pm.locator("[data-testid=goal-mechanical_hammer]").count() == 0
+          and pm.locator("[data-testid=worker-upgrades-mechanical_hammer] .worker-upgrades__offer").count() == 1)
+    pm.screenshot(path=OUT + "/worker_goals.png")
+
+    pm.locator("[data-testid=tab-legacy]").click()
+    pm.wait_for_timeout(300)
+    mast = norm(pm.locator("[data-testid=legacy-mastery]").inner_text())
+    check("mastery: the Legacy counts the workers mastered", "Mastery: 1 of 15" in mast and "Apprentice" in mast, mast[:160])
+    pend = norm(pm.locator("[data-testid=legacy-retire]").inner_text())
+    # 1.2B + 3T over the line: 89 Embers of production, 21 already earned (the 3 extra were a gift), +1 of mastery.
+    check("mastery: passing on now counts it, and the gift isn't taken back", "+69 Embers" in pend
+          and pm.locator("[data-testid=legacy-pending-mastery]").count() == 1, pend[:200])
+    pm.locator("[data-testid=open-retire]").click()
+    pm.wait_for_timeout(250)
+    check("mastery: the confirmation gives the same total", "69 Embers" in norm(pm.locator("[data-testid=confirm-retire]").inner_text()),
+          pm.locator("[data-testid=confirm-retire]").inner_text())
+    pm.locator("[data-testid=confirm-retire]").click()
+    pm.wait_for_timeout(3200)
+    saved_m = pm.evaluate("JSON.parse(localStorage.getItem('forgemaster.save'))")
+    lg = saved_m["legacy"]
+    check("mastery: the heir gets them, and the gifts are counted apart", lg["totalEmbers"] == 93 and lg["bonusEmbers"] == 4
+          and lg["retirements"] == 2, f"{lg.get('totalEmbers')} {lg.get('bonusEmbers')} {lg.get('retirements')}")
+    check("v0.11: no errors", not m_errors, "; ".join(m_errors)[:200])
+    cmg.close()
+
+    # On a phone, the goal fits its card.
+    cmp_ = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    cmp_.add_init_script("""if (!sessionStorage.getItem('mp')) { sessionStorage.setItem('mp','1');
+      localStorage.clear(); localStorage.setItem('forgemaster.save', %s); }""" % json.dumps(json.dumps(mg)))
+    pmp = cmp_.new_page()
+    pmp.goto(URL)
+    pmp.wait_for_timeout(1200)
+    for tid in ["offline-collect", "close-offline"]:
+        if pmp.locator(f"[data-testid={tid}]").count():
+            pmp.locator(f"[data-testid={tid}]").first.click()
+            pmp.wait_for_timeout(300)
+    pmp.locator("[data-testid=goal-blacksmith]").scroll_into_view_if_needed()
+    gb = pmp.locator("[data-testid=goal-blacksmith]").bounding_box()
+    cb = pmp.locator("[data-testid=producer-blacksmith]").bounding_box()
+    check("phone: the worker's goal fits inside its card", gb["x"] >= cb["x"] and gb["x"] + gb["width"] <= cb["x"] + cb["width"] + 0.5
+          and pmp.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"{gb} in {cb}")
+    cmp_.close()
 
     check("no console errors or warnings", not errors, "; ".join(errors)[:300])
     passed = sum(1 for _, ok, _ in results if ok)

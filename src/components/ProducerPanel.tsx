@@ -5,7 +5,7 @@ import { BALANCE } from '../data/balance'
 import { PRODUCERS } from '../data/producers'
 import { L } from '../i18n'
 import { tMaterial, tProducer } from '../i18n/data'
-import { canAfford, getPurchaseQuote } from '../systems/economy'
+import { canAfford, getBulkPrice, getPurchaseQuote } from '../systems/economy'
 import type { GameEngine, GameSnapshot } from '../systems/engine'
 import {
   getAvailableProducers,
@@ -14,7 +14,7 @@ import {
   getRevealedProducerCount,
   isProducerAvailable,
 } from '../systems/production'
-import { aggregateEffects, getProducerUpgradeTrack } from '../systems/upgrades'
+import { aggregateEffects, getProducerUpgradeTrack, isWideEffect } from '../systems/upgrades'
 import { getGuildEffects } from '../systems/guild'
 import { gainOfUpgrade, gainOfWorkers } from '../systems/preview'
 import { getBlessingMultiplier } from '../systems/production'
@@ -24,6 +24,8 @@ import { formatNumber } from '../utils/format'
 import { MILESTONES } from '../data/milestones'
 import { Icon } from './Icon'
 import { ProducerCard } from './ProducerCard'
+import { goalText, type WorkerGoal } from '../i18n/goal'
+import { LEGACY } from '../data/legacy'
 import { afterPaint, bounce, byTestId, dip, flash, pop } from './juice'
 import { UPGRADE_MAP } from '../data/upgrades'
 
@@ -127,6 +129,7 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
           // v0.9: what this purchase adds (one worker when Max can't afford any yet).
           const gain = gainOfWorkers(state, def.id, quote.quantity > 0 ? quote.quantity : 1)
           const offerGain = track.available ? gainOfUpgrade(state, track.available.id) : null
+          const goal = track.available ? null : workerGoal(def.id, owned, track, snapshot)
           return (
             <ProducerCard
               key={def.id}
@@ -147,6 +150,9 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
               offer={track.available}
               offerAffordable={track.available !== null && canAfford(state.ingots, track.available.cost)}
               nextTierAt={track.nextLocked?.owned ?? null}
+              goal={goal}
+              goalKey={goal ? goalText(goal, owned, def) : ''}
+              mastered={snapshot.legacy.revealed && owned >= LEGACY.mastery.owned}
               byproductRate={byproductRate}
               byproductName={material ? tMaterial(material).resource.toLowerCase() : null}
               byproductIcon={material?.icon ?? null}
@@ -192,4 +198,36 @@ export function ProducerPanel({ snapshot, engine }: { snapshot: GameSnapshot; en
       </ul>
     </div>
   )
+}
+
+/**
+ * v0.11: the next upgrade of a worker that isn't on offer yet, and what getting there costs: the price
+ * of the workers missing, and how long the forge takes to make it. When that upgrade only boosts the
+ * worker, the next one that reaches the whole forge is named too, as the reason to keep going.
+ */
+function workerGoal(
+  id: string,
+  owned: number,
+  track: ReturnType<typeof getProducerUpgradeTrack>,
+  snapshot: GameSnapshot,
+): WorkerGoal | null {
+  const next = track.nextLocked
+  const def = PRODUCERS.find((p) => p.id === id)
+  if (!next || !def) return null
+  const { state } = snapshot
+  const missing = Math.max(0, next.owned - owned)
+  const cost = getBulkPrice(def.baseCost * snapshot.legacy.boosts.workerPrice, owned, missing)
+  const later = isWideEffect(next.def.effect)
+    ? undefined
+    : track.tiers.find((t) => t.status === 'locked' && t.owned > next.owned && isWideEffect(t.def.effect))
+  return {
+    at: next.owned,
+    effect: next.def.effect,
+    then: later ? { at: later.owned, effect: later.def.effect } : null,
+    cost,
+    seconds: state.productionPerSecond > 0 ? cost / state.productionPerSecond : null,
+    affordable: canAfford(state.ingots, cost),
+    masteryEmbers:
+      snapshot.legacy.revealed && owned < LEGACY.mastery.owned && next.owned === LEGACY.mastery.owned ? LEGACY.mastery.embers : 0,
+  }
 }
