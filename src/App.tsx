@@ -9,7 +9,10 @@ import { Header } from './components/Header'
 import { IconDefs } from './components/Icon'
 import { OfflineRewardModal } from './components/OfflineRewardModal'
 import { PatchNotesDialog } from './components/PatchNotesDialog'
-import { PhoneNav } from './components/PhoneNav'
+import { MineNav, PhoneNav, type MineNavId } from './components/PhoneNav'
+import { MineView, type Place } from './components/MineView'
+import { MinePanel } from './components/MinePanel'
+import type { MineTab } from './components/mineTabs'
 import { ProductionDialog } from './components/ProductionDialog'
 import { JournalDialog } from './components/JournalDialog'
 import { PurchaseConfirm } from './components/PurchaseConfirm'
@@ -55,6 +58,9 @@ export default function App() {
   const [improveTab, setImproveTab] = useState<ImproveTab>('forge')
   // v0.9.1: the Upgrades panel shows the forge's upgrades or the hammer (tabs on wide screens).
   const [upgradesPart, setUpgradesPart] = useState<UpgradesPart>('forge')
+  // v0.12: the forge or grandfather's mine, and the mine's tab.
+  const [place, setPlace] = useState<Place>('forge')
+  const [mineTab, setMineTab] = useState<MineTab>('galleries')
   const resetSideScroll = useRef(false)
   const sideTabs = getSideTabs(snapshot)
   const sideShown = shownSideTab(sideTab, sideTabs)
@@ -77,6 +83,25 @@ export default function App() {
     } else showSide(part)
   }
 
+  const inMine = place === 'mine' && snapshot.state.mine.open
+  const goTo = (to: Place) => {
+    resetSideScroll.current = true
+    setPhoneView('side')
+    setPlace(to)
+  }
+  /** The phone's bottom bar in the mine: its tabs, the Legacy (in the forge) and the stock. */
+  const pickMineSection = (id: MineNavId) => {
+    if (id === 'stock') setPhoneView('stock')
+    else if (id === 'legacy') {
+      setPlace('forge')
+      showSide('legacy')
+    } else {
+      if (id !== mineTab) resetSideScroll.current = true
+      setPhoneView('side')
+      setMineTab(id)
+    }
+  }
+
   const pickPhoneSection = (id: PhoneNavId) => {
     if (id === phoneNavShown(phoneView, sideShown)) {
       // Tapping the section you are in takes you back to its top.
@@ -96,7 +121,7 @@ export default function App() {
   // v0.9: panels appear as their sections open (systems/guide.ts).
   const { state } = snapshot
   const upgradesOpen = isSectionOpen(state, 'upgrades')
-  const phoneNavOn = getPhoneNav(snapshot, sideTabs).length > 1
+  const phoneNavOn = (place === 'mine' && snapshot.state.mine.open) || getPhoneNav(snapshot, sideTabs).length > 1
 
   useLayoutEffect(() => {
     if (!resetSideScroll.current) return
@@ -142,14 +167,22 @@ export default function App() {
             {isSectionOpen(state, 'relics') && <RelicPanel state={state} />}
             <AchievementPanel state={state} />
           </div>
-          <ForgeClicker snapshot={snapshot} engine={engine} />
-          <SidePanel
-            snapshot={snapshot}
-            engine={engine}
-            tab={sideTab}
-            onTab={setSideTab}
-            improve={improvePart === 'tools' || improvePart === 'anvil' ? improve : null}
-          />
+          {inMine ? (
+            <MineView snapshot={snapshot} engine={engine} place="mine" onPlace={goTo} />
+          ) : (
+            <ForgeClicker snapshot={snapshot} engine={engine} onPlace={goTo} />
+          )}
+          {inMine && phoneView !== 'upgrades' ? (
+            <MinePanel snapshot={snapshot} engine={engine} tab={mineTab} onTab={setMineTab} />
+          ) : (
+            <SidePanel
+              snapshot={snapshot}
+              engine={engine}
+              tab={sideTab}
+              onTab={setSideTab}
+              improve={improvePart === 'tools' || improvePart === 'anvil' ? improve : null}
+            />
+          )}
         </main>
         {upgradesOpen && (
           <UpgradePanel
@@ -160,7 +193,11 @@ export default function App() {
             improve={improvePart === 'forge' || improvePart === 'hammer' ? improve : null}
           />
         )}
-        <PhoneNav snapshot={snapshot} tab={sideTab} view={phoneView} onPick={pickPhoneSection} />
+        {inMine ? (
+          <MineNav snapshot={snapshot} tab={mineTab} view={phoneView} onPick={pickMineSection} />
+        ) : (
+          <PhoneNav snapshot={snapshot} tab={sideTab} view={phoneView} onPick={pickPhoneSection} />
+        )}
       </div>
 
       <Coach

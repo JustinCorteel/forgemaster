@@ -555,6 +555,37 @@ const ICONS: Record<string, () => ReactNode> = {
     </>
   ),
   tongs: () => ICONS.blacksmith(),
+  // v0.12: grandfather's mine.
+  pickaxe: () => (
+    <g {...line}>
+      <path d="M17 58 L44 20" stroke={OUT} strokeWidth="8" />
+      <path d="M17 58 L44 20" stroke="url(#fm-wood)" strokeWidth="4.6" />
+      <path d="M12 23 C22 12 38 8 54 11 C47 14 40 16 33 21 C25 19 18 20 12 23 Z" fill="url(#fm-iron)" />
+      <path d="M35 17 C42 12 47 11 54 11" stroke="rgba(255,255,255,.55)" strokeWidth="1.4" fill="none" />
+      <rect x="39" y="16" width="9" height="9" rx="2" transform="rotate(35 43.5 20.5)" fill="url(#fm-bronze)" />
+    </g>
+  ),
+  minecart: () => (
+    <g {...line}>
+      <path d="M10 26 H54 L48 48 H16 Z" fill="url(#fm-wood)" />
+      <path d="M14 34 H50 M15 41 H49" stroke="#46291a" strokeWidth="1.6" />
+      <path d="M17 26 L22 15 L31 20 L37 12 L45 18 L48 26 Z" fill="url(#fm-stone)" />
+      <path d="M26 20 L30 17 M39 16 L42 19" stroke="#d07a46" strokeWidth="2.4" />
+      <circle cx="22" cy="51" r="5.5" fill="url(#fm-iron)" />
+      <circle cx="42" cy="51" r="5.5" fill="url(#fm-iron)" />
+      <path d="M6 58 H58" stroke={OUT} strokeWidth="2.6" />
+    </g>
+  ),
+  lift: () => (
+    <g {...line}>
+      <path d="M32 3 V15" stroke={OUT} strokeWidth="2.6" />
+      <circle cx="32" cy="5" r="4" fill="url(#fm-bronze)" />
+      <rect x="14" y="15" width="36" height="42" rx="3" fill="url(#fm-wood)" />
+      <path d="M14 27 H50 M14 45 H50 M23 15 V57 M41 15 V57" stroke="#46291a" strokeWidth="1.8" />
+      <rect x="21" y="34" width="22" height="14" rx="2" fill="url(#fm-stone)" />
+      <path d="M26 38 L30 36 M36 41 L39 39" stroke="#d07a46" strokeWidth="2.2" />
+    </g>
+  ),
   sword: () => (
     <g transform="rotate(45 32 32)" {...line}>
       <path d="M32 2 L37 10 V42 H27 V10 Z" fill="url(#fm-steel)" />

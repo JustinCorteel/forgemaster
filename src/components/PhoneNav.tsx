@@ -1,6 +1,8 @@
 import { L } from '../i18n'
 import type { GameSnapshot } from '../systems/engine'
 import { Icon } from './Icon'
+import { getMineTabs, type MineTab } from './mineTabs'
+import { isSectionOpen } from '../systems/guide'
 import { getPhoneNav, getSideTabs, phoneNavShown, shownSideTab, type PhoneNavId, type PhoneView, type SideTab } from './sections'
 
 const ICONS: Record<PhoneNavId, string> = {
@@ -56,6 +58,59 @@ export function PhoneNav({ snapshot, tab, view, onPick }: Props) {
                 <span style={{ width: `${snapshot.armory.progress * 100}%` }} />
               </span>
             )}
+          </button>
+        )
+      })}
+    </nav>
+  )
+}
+
+/** v0.12: the bottom bar in the mine: its three tabs, then the Legacy (in the forge) and the stock. */
+export type MineNavId = MineTab | 'legacy' | 'stock'
+
+const MINE_ICONS: Record<MineNavId, string> = {
+  galleries: 'pickaxe',
+  lift: 'lift',
+  gear: 'minecart',
+  legacy: 'ember',
+  stock: 'medal',
+}
+
+export function MineNav({
+  snapshot,
+  tab,
+  view,
+  onPick,
+}: {
+  snapshot: GameSnapshot
+  tab: MineTab
+  view: PhoneView
+  onPick: (id: MineNavId) => void
+}) {
+  const items: { id: MineNavId; label: string; ready: boolean; hint: string }[] = [...getMineTabs(snapshot)]
+  if (snapshot.legacy.revealed) items.push({ id: 'legacy', label: L('Legacy', 'Héritage'), ready: false, hint: '' })
+  if (isSectionOpen(snapshot.state, 'stock') || isSectionOpen(snapshot.state, 'relics')) {
+    items.push({ id: 'stock', label: L('Stock', 'Stock'), ready: false, hint: '' })
+  }
+  const current: MineNavId = view === 'stock' ? 'stock' : tab
+  return (
+    <nav className="phone-nav" aria-label={L('Mine sections', 'Sections de la mine')}>
+      {items.map((item) => {
+        const on = item.id === current
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={`phone-nav__item phone-nav__item--${item.id}${on ? ' phone-nav__item--on' : ''}`}
+            aria-pressed={on}
+            onClick={() => onPick(item.id)}
+            data-testid={`nav-${item.id}`}
+          >
+            <span className="phone-nav__icon">
+              <Icon id={MINE_ICONS[item.id]} size={28} />
+            </span>
+            <span className="phone-nav__label">{item.label}</span>
+            {item.ready && !on && <span className="phone-nav__dot" title={item.hint} aria-label={item.hint} />}
           </button>
         )
       })}

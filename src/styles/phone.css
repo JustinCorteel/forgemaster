@@ -626,3 +626,27 @@
     white-space: nowrap;
   }
 }
+
+/* v0.12: the Forge | Mine switch a size down on a phone */
+@media (max-width: 700px) {
+  .place-switch {
+    top: 6px;
+    left: 6px;
+    padding: 2px;
+  }
+  .place-switch__option {
+    min-height: 28px;
+    padding: 2px 9px 2px 5px;
+    font-size: 13px;
+  }
+  .place-switch__option svg {
+    width: 17px;
+    height: 17px;
+  }
+  .mine-flow {
+    font-size: 13px;
+  }
+  .mine-dig {
+    font-size: 12.5px;
+  }
+}

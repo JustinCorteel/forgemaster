@@ -35,8 +35,9 @@ export function GoalLine({ snapshot, engine }: { snapshot: GameSnapshot; engine:
   const done = reached != null
   const value = done ? goal.target : Math.min(goal.target, goal.progress(state))
   const counted = goal.target > 1
-  const format = goal.id === 'rate' ? formatRate : formatNumber
-  const unit = goal.id === 'rate' ? '/s' : ''
+  // v0.12: the copper vein counts metres dug.
+  const format = goal.id === 'rate' ? formatRate : goal.id === 'copperVein' ? (v: number) => formatNumber(Math.floor(v)) : formatNumber
+  const unit = goal.id === 'rate' ? '/s' : goal.id === 'copperVein' ? '\u00a0m' : ''
 
   return (
     <div className={`goal-line${done ? ' goal-line--done' : ''}`} data-testid="goal-line" data-goal={goal.id}>

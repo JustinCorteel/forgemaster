@@ -3,7 +3,7 @@ import { isSectionOpen } from '../systems/guide'
 import { GAME_VERSION } from '../systems/saveSystem'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getLang, L, setLang } from '../i18n'
-import { formatAgo, formatPercent, formatRate, formatSteadyNumber, formatSteadyRate, formatSteadyShort } from '../utils/format'
+import { formatAgo, formatPercent, formatRate, formatSteadyNumber, formatSteadyRate, formatSteadyShort, formatTimes } from '../utils/format'
 import { Icon, UiGlyph } from './Icon'
 import { RollingNumber } from './RollingNumber'
 
@@ -179,6 +179,12 @@ export function Header({
             <span className="balance__short">/s</span>
             <span className="balance__label">{L(' ingots per second', ' lingots par seconde')}</span>
             <RateFloats perSecond={state.productionPerSecond} />
+            {/* v0.12: the quality of the iron from grandfather's mine */}
+            {state.mine.open && snapshot.mine.flow.ironMultiplier > 1.0005 && (
+              <span className="balance__iron" data-testid="header-iron" title={L('Iron from grandfather’s mine', 'Fer de la mine de grand-père')}>
+                {L('Iron', 'Fer')} {formatTimes(snapshot.mine.flow.ironMultiplier)}
+              </span>
+            )}
           </span>
         </span>
       </button>

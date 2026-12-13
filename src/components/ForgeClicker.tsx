@@ -17,6 +17,7 @@ import { EmberField } from './EmberField'
 import { ForgeBackdrop, type BackdropHandle } from './ForgeBackdrop'
 import { workshopFor } from './workshopProps'
 import { prefersReducedMotion } from './forgeScene'
+import { PlaceSwitch, type Place } from './MineView'
 import { FloatingNumber, type FloatItem } from './FloatingNumber'
 import { GoalLine } from './GoalLine'
 import { Icon } from './Icon'
@@ -28,6 +29,8 @@ import { RelicBanner } from './RelicBanner'
 interface Props {
   snapshot: GameSnapshot
   engine: GameEngine
+  /** v0.12: the Forge | Mine switch at the top of the scene. */
+  onPlace?: (place: Place) => void
 }
 
 /** Bar temperature: each strike heats it, it starts cooling shortly after the last one. */
@@ -51,7 +54,7 @@ function currentAngle(el: Element | null): number {
   return match ? (Math.atan2(Number(match[2]), Number(match[1])) * 180) / Math.PI : REST_DEG
 }
 
-export function ForgeClicker({ snapshot, engine }: Props) {
+export function ForgeClicker({ snapshot, engine, onPlace }: Props) {
   // What the workers brought into the forge (v0.8), as a string so the backdrop re-renders only when it changes.
   const workshop = workshopFor(snapshot.state).join(',')
   // Bonuses you can see (v0.8.1): a strike bonus makes the hammer epic, a production bonus makes
@@ -472,6 +475,7 @@ export function ForgeClicker({ snapshot, engine }: Props) {
 
       <div className="forge__stage" ref={stageRef}>
         <ForgeBackdrop ref={backdropRef} workshop={workshop} roar={roar} song={song} />
+        {onPlace && <PlaceSwitch snapshot={snapshot} engine={engine} place="forge" onPlace={onPlace} />}
         <EmberField production={snapshot.effectiveProduction} heat={heat} getHotBar={impactPoint} roar={roar} />
 
         <button

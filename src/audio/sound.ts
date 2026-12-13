@@ -384,6 +384,26 @@ class SoundBoard {
     src.stop(t + 0.95)
   }
 
+  /** v0.12: a pickaxe on rock: a dull knock and a spray of grit. */
+  pick(): void {
+    const ctx = this.ensure()
+    if (!ctx || !this.sfx || !this.noise) return
+    const t = ctx.currentTime
+    tone(ctx, this.sfx, 130 + Math.random() * 30, t, 0.12, 0.22, 'triangle')
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.value = 1700
+    bp.Q.value = 0.8
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.12, t)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
+    src.connect(bp).connect(g).connect(this.sfx)
+    src.start(t)
+    src.stop(t + 0.2)
+  }
+
   /** Hiring a worker. Each purchase of a quick run plays one step higher. */
   purchase(): void {
     const k = this.buyPitch()
