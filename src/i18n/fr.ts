@@ -515,6 +515,7 @@ export const FR_PATCH_NOTES: Record<string, { title: string; changes: string[] }
       'Une forge d’une version précédente garde sa production : sa mine reçoit les pioches, les mineurs et le monte-charge qu’il lui faut.',
       'La mine est peinte comme la forge, ses mineurs sont des nains, la scène se resserre sur les travaux, et la cage s’arrête à chaque galerie en remontant pour charger leur minerai.',
       'La carte de chaque ouvrier dit ce que le fer de la mine lui apporte : le fer brut pour les artisans, le fer de qualité pour les machines.',
+      'Le fer, l’acier et le mithril ne se confondent plus : le fer est un lingot sombre taché de rouille, l’acier porte ses couleurs de trempe, et le mithril est une barre facettée qui luit doucement.',
     ],
   },
   '0.12.0': {

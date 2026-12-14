@@ -23,6 +23,7 @@ export const PATCH_NOTES: PatchNote[] = [
       'A forge from an earlier version keeps its production: its mine gets the pickaxes, miners and lift it needs.',
       'The mine is painted like the forge, its miners are dwarves, the scene closes in on the works, and the cage stops at each gallery on its way up to load their ore.',
       'Each worker\'s card says what the mine\'s iron does for it: raw iron for the artisans, quality iron for the machines.',
+      'Iron, steel and mithril no longer look alike: iron is a dark, rust-spotted ingot, steel carries its temper colours, and mithril is a faceted bar with a faint glow.',
     ],
   },
   {
