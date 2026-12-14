@@ -14,6 +14,18 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '0.12.1',
+    date: '2026-12-14',
+    title: 'Every ingot takes iron',
+    changes: [
+      'Your workers now ask for iron in proportion to what they forge: one iron for every 4 ingots of their own output (their upgrades count; the anvil, the lineage, the guild and the blessings don\'t). As your forge grows, the mine must follow, or the iron runs short and your machines slow down.',
+      'Room to keep up: miners double their output at 10, 25, 50, 100, 150, 200, 250, 300, 400 and 500 in a gallery; the pickaxes go up to level 30 and the steel cable to level 25; the lift costs ×2.2 a level instead of ×3.',
+      'A forge from an earlier version keeps its production: its mine gets the pickaxes, miners and lift it needs.',
+      'The mine is painted like the forge, its miners are dwarves, the scene closes in on the works, and the cage stops at each gallery on its way up to load their ore.',
+      'Each worker\'s card says what the mine\'s iron does for it: raw iron for the artisans, quality iron for the machines.',
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-12-13',
     title: "Grandfather's mine",

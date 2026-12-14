@@ -19,7 +19,7 @@ import {
   openedMine,
 } from '../src/systems/mine'
 import { getProductionPerSecond, withDerivedValues } from '../src/systems/production'
-import { createInitialState, createMemoryStorage, parseSave, serializeState } from '../src/systems/saveSystem'
+import { createInitialState, createMemoryStorage, parseSave, serializeState, validateState } from '../src/systems/saveSystem'
 import type { GameState, MineState } from '../src/types/game'
 import { deepMine } from './helpers/mine'
 
@@ -349,5 +349,38 @@ describe('saves', () => {
   it('reject a broken mine', () => {
     const s = { ...createInitialState(T0), mine: { ...deepMine(), lift: 0 } }
     expect(serializeState(s, T0)).toBeNull()
+  })
+})
+
+describe('v0.12.1: the iron follows the forge’s output', () => {
+  const bigForge = (): GameState => ({
+    ...createInitialState(T0),
+    producers: { apprentice: 300, blacksmith: 200, improved_furnace: 100, mechanical_hammer: 120, industrial_workshop: 80 },
+    purchasedUpgrades: [],
+    mine: { ...deepMine(), miners: { raw_iron: 12, copper: 10, quality_iron: 5 }, lift: 6, gear: {} },
+  })
+
+  it('a forge twice as big asks twice the iron', () => {
+    const one = getForgeDemand({ apprentice: 100, mechanical_hammer: 50 })
+    const two = getForgeDemand({ apprentice: 200, mechanical_hammer: 100 })
+    expect(two.raw).toBeCloseTo(one.raw * 2)
+    expect(two.quality).toBeCloseTo(one.quality * 2)
+  })
+
+  it('a mine from a 0.12.0 save is topped up to cover its forge, and keeps what it had', () => {
+    const raw = JSON.parse(serializeState(bigForge(), T0)!) as Record<string, unknown>
+    raw.gameVersion = '0.12.0'
+    const state = validateState(raw)!
+    const flow = getMineFlow(state)
+    expect(flow.iron.raw.multiplier).toBeCloseTo(1.5)
+    expect(flow.iron.quality.multiplier).toBeCloseTo(2.5)
+    expect(flow.liftShare).toBeCloseTo(1)
+    for (const [id, n] of Object.entries(bigForge().mine.miners)) expect(state.mine.miners[id]).toBeGreaterThanOrEqual(n)
+  })
+
+  it('a save from this version is left as it is', () => {
+    const raw = JSON.parse(serializeState(bigForge(), T0)!) as Record<string, unknown>
+    const state = validateState(raw)!
+    expect(state.mine).toEqual(bigForge().mine)
   })
 })

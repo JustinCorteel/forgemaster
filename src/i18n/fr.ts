@@ -507,6 +507,16 @@ export const FR_SCROLLS: Record<string, string> = {
 }
 
 export const FR_PATCH_NOTES: Record<string, { title: string; changes: string[] }> = {
+  '0.12.1': {
+    title: 'Chaque lingot consomme du fer',
+    changes: [
+      'Vos ouvriers demandent maintenant du fer à la mesure de ce qu’ils forgent : un fer pour 4 lingots de leur propre production (leurs améliorations comptent ; l’enclume, l’héritage, la guilde et les bénédictions non). Quand votre forge grandit, la mine doit suivre, sinon le fer manque et vos machines ralentissent.',
+      'De quoi suivre : les mineurs doublent leur extraction à 10, 25, 50, 100, 150, 200, 250, 300, 400 et 500 dans une galerie ; les pioches montent jusqu’au niveau 30 et le câble d’acier jusqu’au niveau 25 ; le monte-charge coûte ×2,2 par niveau au lieu de ×3.',
+      'Une forge d’une version précédente garde sa production : sa mine reçoit les pioches, les mineurs et le monte-charge qu’il lui faut.',
+      'La mine est peinte comme la forge, ses mineurs sont des nains, la scène se resserre sur les travaux, et la cage s’arrête à chaque galerie en remontant pour charger leur minerai.',
+      'La carte de chaque ouvrier dit ce que le fer de la mine lui apporte : le fer brut pour les artisans, le fer de qualité pour les machines.',
+    ],
+  },
   '0.12.0': {
     title: 'La mine de grand-père',
     changes: [

@@ -25,12 +25,16 @@ import type {
   RunRecord,
 } from '../types/game'
 import { createLegacy, totalEmbersFor } from './legacy'
-import { createMine, MINE_MAX_DEPTH, mineForOldSave } from './mine'
+import { createMine, MINE_MAX_DEPTH, mineForOldSave, topUpMine } from './mine'
+import { compareVersions } from './patchNotes'
 import { MINE_GEAR_MAP, MINE_LAYER_MAP, type MineGearId } from '../data/mine'
 
 /** Save schema version. Bump it and add a migration when the saved shape changes. */
 export const SAVE_VERSION = 8
-export const GAME_VERSION = '0.12.0'
+export const GAME_VERSION = '0.12.1'
+
+/** v0.12.1: from this version on, the forge's iron follows what it forges (see topUpMine). */
+const IRON_FOLLOWS_OUTPUT = '0.12.1'
 /** Most orders that can wait on the armory board (kept in sync with BALANCE.armory.capacity). */
 const MAX_SAVED_ORDERS = 10
 
@@ -247,11 +251,14 @@ export function validateState(raw: unknown): GameState | null {
   if (raw.hammer !== undefined) hammer.weight += resonance.weight
 
   // v0.12: grandfather's mine. A save from before that had copper finds it open down to it.
-  const mine =
+  // v0.12.1: a mine from before the iron followed the forge's output is topped up to cover it.
+  const found =
     raw.mine === undefined
       ? mineForOldSave({ totalProduced, producers, purchasedUpgrades: resonance.purchased })
       : validateMine(raw.mine)
-  if (!mine) return null
+  if (!found) return null
+  const before = typeof raw.gameVersion !== 'string' || compareVersions(raw.gameVersion, IRON_FOLLOWS_OUTPUT) < 0
+  const mine = raw.mine !== undefined && before ? topUpMine(found, { producers, purchasedUpgrades: resonance.purchased }) : found
 
   const state: GameState = {
     version: SAVE_VERSION,

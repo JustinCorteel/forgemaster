@@ -313,15 +313,13 @@ export function getGearDef(id: MineGearId): MineGearDef {
 // ------------------------------------------------------------------ old saves
 
 /**
- * A save from before the mine that has copper (and steel) already finds the mine open down to
- * them, with miners and a lift that keep its copper and steel coming as before.
+ * v0.12.1: a mine that covers what the forge asks: for an old save, so that it keeps its production.
+ * Each gallery that is open gets the miners its need takes, with the fewest pickaxe levels that keep
+ * them to 200 a gallery, and the lift goes up to carry it all. Nothing is ever taken away; it costs
+ * nothing.
  */
-export function mineForOldSave(state: Pick<GameState, 'totalProduced' | 'producers' | 'purchasedUpgrades'>): MineState {
-  const OLD_COPPER = 10_000
-  const OLD_STEEL = 100_000
-  if (state.totalProduced < OLD_COPPER) return createMine()
-  const mine = openedMine()
-  mine.depth = state.totalProduced >= OLD_STEEL ? MINE_LAYER_MAP.quality_iron.depth : MINE_LAYER_MAP.copper.depth
+export function topUpMine(mine: MineState, state: Pick<GameState, 'producers' | 'purchasedUpgrades'>): MineState {
+  if (!mine.open) return mine
   const effects = aggregateEffects(state.purchasedUpgrades)
   const capacity = (material: string) => {
     let total = 0
@@ -332,20 +330,39 @@ export function mineForOldSave(state: Pick<GameState, 'totalProduced' | 'produce
     }
     return total
   }
-  const minersFor = (layer: MineLayerDef, orePerSecond: number) => {
+  // Raw iron for the artisans; copper for the furnaces; quality iron for the machines and the steel.
+  const demand = getForgeDemand(state.producers, effects)
+  const needs: Record<MineLayerId, number> = {
+    raw_iron: demand.raw,
+    copper: capacity('copper'),
+    quality_iron: Math.max(demand.quality, capacity('steel') / MINE.steelPerQualityIron),
+  }
+  const open = MINE_LAYERS.filter((l) => isLayerOpen(mine, l) && needs[l.id] > 0)
+  const minersFor = (layer: MineLayerDef, level: number) => {
     let n = 1
-    while (n < 2000 && n * layer.minerRate * getMinerTierMultiplier(n) < orePerSecond) n++
+    while (n < 2000 && n * layer.minerRate * getMinerTierMultiplier(n) * 2 ** level < needs[layer.id]) n++
     return n
   }
-  mine.miners.copper = minersFor(MINE_LAYER_MAP.copper, capacity('copper'))
-  // Raw iron for the artisans, and quality iron for the machines (they need it since v0.12) and the
-  // workshops' steel: enough that the forge keeps most of what it made.
-  const demand = getForgeDemand(state.producers, effects)
-  mine.miners.raw_iron = minersFor(MINE_LAYER_MAP.raw_iron, demand.raw)
-  if (isLayerOpen(mine, MINE_LAYER_MAP.quality_iron)) {
-    mine.miners.quality_iron = minersFor(MINE_LAYER_MAP.quality_iron, Math.max(demand.quality, capacity('steel') / MINE.steelPerQualityIron))
-  }
-  const load = MINE_LAYERS.reduce((sum, l) => sum + getGalleryExtraction(mine, l), 0)
-  while (mine.lift < 80 && getLiftCapacity(mine) < load) mine.lift++
-  return mine
+  const pickaxes = MINE_GEAR_MAP.pickaxes
+  let level = getGearLevel(mine, 'pickaxes')
+  while (level < pickaxes.maxLevel && open.some((l) => minersFor(l, level) > 200)) level++
+  const next: MineState = { ...mine, miners: { ...mine.miners }, gear: { ...mine.gear } }
+  if (level > 0) next.gear.pickaxes = level
+  for (const layer of open) next.miners[layer.id] = Math.max(next.miners[layer.id] ?? 0, minersFor(layer, level))
+  const load = MINE_LAYERS.reduce((sum, l) => sum + getGalleryExtraction(next, l), 0)
+  while (next.lift < 200 && getLiftCapacity(next) < load) next.lift++
+  return next
+}
+
+/**
+ * A save from before the mine that has copper (and steel) already finds the mine open down to
+ * them, with miners and a lift that keep its copper and steel coming as before.
+ */
+export function mineForOldSave(state: Pick<GameState, 'totalProduced' | 'producers' | 'purchasedUpgrades'>): MineState {
+  const OLD_COPPER = 10_000
+  const OLD_STEEL = 100_000
+  if (state.totalProduced < OLD_COPPER) return createMine()
+  const mine = openedMine()
+  mine.depth = state.totalProduced >= OLD_STEEL ? MINE_LAYER_MAP.quality_iron.depth : MINE_LAYER_MAP.copper.depth
+  return topUpMine(mine, state)
 }

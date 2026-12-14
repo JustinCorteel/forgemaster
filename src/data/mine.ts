@@ -96,7 +96,7 @@ export const MINE_GEAR: readonly MineGearDef[] = [
     name: 'Forged Pickaxes',
     description: 'Picks from your own forge: miners extract and dig twice as fast per level.',
     maxLevel: 30,
-    ingots: 4_000,
+    ingots: 20_000,
     ingotGrowth: 2.5,
     material: { id: 'copper', amount: 150, growth: 1.4 },
     icon: 'doubleHammer',
@@ -116,7 +116,7 @@ export const MINE_GEAR: readonly MineGearDef[] = [
     name: 'Steel Cable',
     description: 'A steel cable for the lift: it carries twice as much per level.',
     maxLevel: 25,
-    ingots: 150_000,
+    ingots: 500_000,
     ingotGrowth: 2.5,
     material: { id: 'steel', amount: 60, growth: 1.4 },
     icon: 'steel',
@@ -134,7 +134,7 @@ export const MINE = {
   /** Extraction ×2 at each of these miner counts in a gallery. */
   minerTiers: [10, 25, 50, 100, 150, 200, 250, 300, 400, 500] as readonly number[],
   /** The lift: ore per second at level 1, ×growth per level; ingots for level 2, ×costGrowth after. */
-  lift: { capacity: 3, growth: 1.5, cost: 500, costGrowth: 2 },
+  lift: { capacity: 3, growth: 1.5, cost: 500, costGrowth: 2.2 },
   /** Metres per second that each miner of the deepest gallery digs further down. */
   digPerMiner: 0.01,
   /** Metres per pickaxe strike on the rock face. */

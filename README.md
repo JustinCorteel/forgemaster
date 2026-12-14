@@ -1,6 +1,17 @@
-# FORGEMASTER — Prototype 0.12.0
+# FORGEMASTER — Prototype 0.12.1
 
 Jeu incrémental / clicker dans une forge médiévale-fantasy. React + TypeScript + Vite, sans backend.
+
+## 0.12.1 — chaque lingot consomme du fer
+
+Retour : « on ne manque jamais de fer, la mine sert peu ». La demande grandissait au nombre de têtes (0,1 fer/s par ouvrier) alors que l'offre doublait à chaque palier et à chaque niveau de pioche, pour des coûts qui ne suivaient pas l'économie : dans une partie à 2 T, 148 mineurs du Filon sortaient 1 180 fers/s pour 31 demandés.
+
+- **La demande suit la production** : chaque ouvrier demande, par seconde, sa propre production (paliers et améliorations comptés ; pas l'enclume, l'héritage, la guilde ni les bénédictions) ÷ 4 lingots par fer (`MINE.ingotsPerIron`). Une forge ×1 000 demande ×1 000 de fer. Un fer brut par seconde vaut toujours 2 lingots par seconde, un fer de qualité 6.
+- **De quoi suivre** : paliers de mineurs (×2) à 10, 25, 50, 100, 150, 200, 250, 300, 400 et 500 ; pioches jusqu'au niveau 30 (20 000 lingots, ×2,5 par niveau ; cuivre ×1,4) ; câble d'acier jusqu'au niveau 25 (500 000 lingots, ×2,5 ; acier ×1,4) ; monte-charge à ×2,2 par niveau au lieu de ×3. C'est la variante « plus chère » choisie pour la tester : la mine pèse 3,5 % des lingots dépensés en actif, 9 % en régulier, 7 % en idle.
+- **Les sauvegardes d'avant** gardent leur production : au chargement d'une sauvegarde antérieure à 0.12.1, la mine reçoit sans frais les pioches (le moins de niveaux possible pour rester sous 200 mineurs par galerie), les mineurs et le monte-charge qu'il faut pour couvrir sa demande (`topUpMine`). Rien n'est retiré.
+- Le simulateur a un mode `SIM_NO_MINE=1` : un joueur qui ouvre la mine et n'y investit jamais.
+
+Rythme mesuré : 1 T en 6 h 53 pour le joueur actif (6 h 05 en 0.12.0), 21 h 22 pour le joueur régulier (17 h 05), 25 h 42 en idle (20 h 56). Le début ne bouge pas (mine à 8 min, cuivre à 17 min). Sans investir dans la mine, 1 T arrive en 15 h 15 et 30 h 30. Les cibles de la spec (6 h 30 et 16 h) sont dépassées : à recalibrer après les tests en jeu si la mine plus chère convainc.
 
 ## 0.12.0 — la mine de grand-père (étape 1)
 
