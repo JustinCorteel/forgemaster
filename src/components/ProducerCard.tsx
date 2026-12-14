@@ -87,7 +87,7 @@ function IronLine({ kind, multiplier, id }: { kind: IronKind; multiplier: number
             )
       }
     >
-      <Icon id={kind === 'raw' ? 'iron' : 'steel'} size={16} />
+      <Icon id={kind === 'raw' ? 'iron' : 'steel'} size={22} />
       {text}
     </span>
   )
