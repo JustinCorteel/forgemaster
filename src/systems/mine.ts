@@ -10,7 +10,7 @@ import {
 } from '../data/mine'
 import { PRODUCERS } from '../data/producers'
 import type { GameState, IronKind, MineState } from '../types/game'
-import { aggregateEffects } from './upgrades'
+import { aggregateEffects, type AggregatedEffects } from './upgrades'
 
 // v0.12: grandfather's mine (data/mine.ts says how it plays).
 //
@@ -130,10 +130,22 @@ export function getGalleryExtraction(mine: MineState, layer: MineLayerDef): numb
 /** v0.12.1: where each iron comes from: the artisans' raw iron from the seam, the machines' quality iron from the deep. */
 export const IRON_LAYER: Record<IronKind, MineLayerId> = { raw: 'raw_iron', quality: 'quality_iron' }
 
-/** Iron the forge asks for each second, by kind: a share for every worker that makes ingots. */
-export function getForgeDemand(producers: Readonly<Record<string, number>>): Record<IronKind, number> {
+/** What the demand needs of the upgrades: what lifts all production, and each worker's own. */
+type WorkerEffects = Pick<AggregatedEffects, 'production' | 'producer'>
+const NO_EFFECTS: WorkerEffects = { production: 1, producer: {} }
+
+/**
+ * Iron the forge asks for each second, by kind. v0.12.2: each worker asks for what it forges: its
+ * own output (its tiers and upgrades, not the anvil, the lineage, the guild or the blessings, which
+ * lift the whole forge) ÷ MINE.ingotsPerIron. The forge grows, the mine must follow.
+ */
+export function getForgeDemand(producers: Readonly<Record<string, number>>, effects: WorkerEffects = NO_EFFECTS): Record<IronKind, number> {
   const demand: Record<IronKind, number> = { raw: 0, quality: 0 }
-  for (const def of PRODUCERS) if (def.iron) demand[def.iron] += (producers[def.id] ?? 0) * MINE.demandPerWorker
+  for (const def of PRODUCERS) {
+    const owned = producers[def.id] ?? 0
+    if (!def.iron || owned <= 0) continue
+    demand[def.iron] += (owned * def.baseProduction * effects.production * (effects.producer[def.id] ?? 1)) / MINE.ingotsPerIron
+  }
   return demand
 }
 
@@ -176,8 +188,12 @@ export interface MineFlow {
 
 const ZERO: Record<MineLayerId, number> = { raw_iron: 0, copper: 0, quality_iron: 0 }
 
-/** The state the flow needs (the upgrades only weigh the workers for `ironEffect`). */
-type FlowState = Pick<GameState, 'mine' | 'producers'> & { purchasedUpgrades?: readonly string[] }
+/** The state the flow needs: the upgrades set what each worker forges, hence the iron it asks for. */
+type FlowState = Pick<GameState, 'mine' | 'producers'> & {
+  purchasedUpgrades?: readonly string[]
+  /** Their effects, when already worked out (the simulator). */
+  effects?: WorkerEffects
+}
 
 export function getMineFlow(state: FlowState, mods: MineMods = {}): MineFlow {
   const { mine } = state
@@ -197,7 +213,8 @@ export function getMineFlow(state: FlowState, mods: MineMods = {}): MineFlow {
     quality_iron: extraction.quality_iron * liftShare,
   }
   // Each kind of worker takes its own iron, as much as it asks; scrap fills the rest.
-  const demand = getForgeDemand(state.producers)
+  const effects = state.effects ?? aggregateEffects(state.purchasedUpgrades ?? [])
+  const demand = getForgeDemand(state.producers, effects)
   const supply = (kind: IronKind): IronSupply => {
     const layer = IRON_LAYER[kind]
     const used = Math.min(delivered[layer], demand[kind])
@@ -208,7 +225,6 @@ export function getMineFlow(state: FlowState, mods: MineMods = {}): MineFlow {
   const iron = { raw: supply('raw'), quality: supply('quality') }
   // On the whole production: each worker's output weighed by its multiplier (what multiplies every
   // worker alike, the anvil, the lineage, upgrades to all production, cancels out).
-  const effects = aggregateEffects(state.purchasedUpgrades ?? [])
   let base = 0
   let lifted = 0
   for (const def of PRODUCERS) {
@@ -324,7 +340,7 @@ export function mineForOldSave(state: Pick<GameState, 'totalProduced' | 'produce
   mine.miners.copper = minersFor(MINE_LAYER_MAP.copper, capacity('copper'))
   // Raw iron for the artisans, and quality iron for the machines (they need it since v0.12) and the
   // workshops' steel: enough that the forge keeps most of what it made.
-  const demand = getForgeDemand(state.producers)
+  const demand = getForgeDemand(state.producers, effects)
   mine.miners.raw_iron = minersFor(MINE_LAYER_MAP.raw_iron, demand.raw)
   if (isLayerOpen(mine, MINE_LAYER_MAP.quality_iron)) {
     mine.miners.quality_iron = minersFor(MINE_LAYER_MAP.quality_iron, Math.max(demand.quality, capacity('steel') / MINE.steelPerQualityIron))

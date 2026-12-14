@@ -264,7 +264,8 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
   let mineOpenedAt: number | null = null
   const layersReached: Record<string, number> = {}
   let mineSpent = 0
-  const flowOf = (m: MineState = mine): MineFlow => getMineFlow({ mine: m, producers: owned })
+  // v0.12.2: the forge's iron demand follows what each worker forges (its upgrades): fx.
+  const flowOf = (m: MineState = mine): MineFlow => getMineFlow({ mine: m, producers: owned, effects: fx })
   const found = (material: string) => isMaterialDiscovered(material, { totalProduced: total, mine })
   const spent = { orders: 0, anvil: 0, matUpg: 0, buys: 0 }
   const materialRates = () => {
@@ -553,7 +554,8 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
         }
       }
       // v0.12: the mine. Miners, the lift and the gear, judged by what the better iron adds.
-      if (mine.open) {
+      // (SIM_NO_MINE: a player who opens the mine and never invests in it, to measure what that costs.)
+      if (mine.open && !process.env.SIM_NO_MINE) {
         const consider = (kind: 'miner' | 'lift' | 'gear', id: string, cost: number, next: MineState) => {
           const saved = mine
           mine = next
@@ -717,7 +719,7 @@ export function simulate(economy: Economy, profile: Profile, options: SimOptions
     // What has no income of its own, bought while cheap (under 10 min of income): copper miners
     // while the furnaces wait for ore, the lift while it is full, and diggers while the next
     // layer is more than a quarter of an hour away.
-    if (mine.open) {
+    if (mine.open && !process.env.SIM_NO_MINE) {
       const now = evaluate().income
       for (let guard = 0; guard < 200; guard++) {
         const flow = flowOf()

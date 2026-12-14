@@ -42,20 +42,24 @@ describe('the flow of the mine', () => {
     expect(withDerivedValues(s).productionPerSecond).toBeCloseTo(getProductionPerSecond(s.producers, []))
   })
 
-  it('artisans ask raw iron, machines quality iron, Strikers none', () => {
+  it('each worker asks iron for what it forges: artisans raw, machines quality, Strikers none', () => {
+    const base = (id: string) => PRODUCER_MAP[id].baseProduction
     const demand = getForgeDemand({ apprentice: 10, blacksmith: 5, striker: 30, mechanical_hammer: 4, forge_golem: 2 })
-    expect(demand.raw).toBeCloseTo(15 * MINE.demandPerWorker)
-    expect(demand.quality).toBeCloseTo(6 * MINE.demandPerWorker)
+    expect(demand.raw).toBeCloseTo((10 * base('apprentice') + 5 * base('blacksmith')) / MINE.ingotsPerIron)
+    expect(demand.quality).toBeCloseTo((4 * base('mechanical_hammer') + 2 * base('forge_golem')) / MINE.ingotsPerIron)
+    // Its own upgrades count: a worker that forges twice as much asks twice the iron.
+    const doubled = getForgeDemand({ apprentice: 10 }, { production: 1, producer: { apprentice: 2 } })
+    expect(doubled.raw).toBeCloseTo((20 * base('apprentice')) / MINE.ingotsPerIron)
   })
 
   it('each kind of worker takes its own iron, scrap fills the rest', () => {
-    // 20 apprentices ask 2 raw iron/s; 2 miners bring 1/s: half raw (×1.5), half scrap.
-    const s = { producers: { apprentice: 20 }, mine: mineWith({ miners: { raw_iron: 2 } }) }
+    // 200 apprentices forge 8 ingots/s, so ask 2 raw iron/s; 2 miners bring 1/s: half raw (×1.5), half scrap.
+    const s = { producers: { apprentice: 200 }, mine: mineWith({ miners: { raw_iron: 2 } }) }
     const flow = getMineFlow(s)
     expect(flow.iron.raw).toEqual({ demand: expect.closeTo(2), used: expect.closeTo(1), multiplier: expect.closeTo((1 * 1.5 + 1 * 1) / 2) })
     expect(flow.iron.quality).toEqual({ demand: 0, used: 0, multiplier: 1 })
     // Quality iron does not stand in for raw iron: the artisans keep only what the seam sends…
-    const deep = getMineFlow({ producers: { apprentice: 20 }, mine: { ...deepMine(), miners: { raw_iron: 2, quality_iron: 10 } } })
+    const deep = getMineFlow({ producers: { apprentice: 200 }, mine: { ...deepMine(), miners: { raw_iron: 2, quality_iron: 10 } } })
     expect(deep.iron.raw.multiplier).toBeCloseTo(1.25)
     // …and raw iron does not feed the machines.
     const machines = getMineFlow({ producers: { mechanical_hammer: 20 }, mine: { ...deepMine(), miners: { raw_iron: 10 } } })
@@ -96,12 +100,16 @@ describe('the flow of the mine', () => {
     expect(getLiftCapacity(mineWith({ lift: 3, gear: { cable: 1 } }))).toBeCloseTo(MINE.lift.capacity * MINE.lift.growth ** 2 * 2)
   })
 
-  it('prices: miners ×1.15 each, the lift ×2.2 a level, gear asks a material from level 2', () => {
+  it('prices: miners ×1.15 each, the lift by its growth, gear asks a material from level 2', () => {
     expect(getMinerCost(MINE_LAYER_MAP.copper, 2)).toBeCloseTo(1500 * 1.15 ** 2)
     expect(getLiftCost(2)).toBe(MINE.lift.cost)
     expect(getLiftCost(4)).toBeCloseTo(MINE.lift.cost * MINE.lift.costGrowth ** 2)
-    expect(getGearCost(MINE_GEAR_MAP.pickaxes, 1)).toEqual({ ingots: 4000, material: null })
-    expect(getGearCost(MINE_GEAR_MAP.pickaxes, 3)).toEqual({ ingots: 4000 * 144, material: { id: 'copper', amount: 600 } })
+    const pick = MINE_GEAR_MAP.pickaxes
+    expect(getGearCost(pick, 1)).toEqual({ ingots: pick.ingots, material: null })
+    expect(getGearCost(pick, 3)).toEqual({
+      ingots: pick.ingots * pick.ingotGrowth ** 2,
+      material: { id: 'copper', amount: Math.round(pick.material!.amount * pick.material!.growth) },
+    })
   })
 })
 
@@ -123,11 +131,12 @@ describe('materials from the mine', () => {
   })
 
   it('quality iron makes steel without leaving the forge any less', () => {
-    const producers = { apprentice: 10, industrial_workshop: 20 }
+    const producers = { apprentice: 10, industrial_workshop: 10 }
     const mine = { ...deepMine(), miners: { quality_iron: 5 } }
     const flow = getMineFlow({ producers, mine })
-    // 5 miners: 2 quality iron/s, which the workshops (machines) ask: all of it counts for them…
-    expect(flow.iron.quality.used).toBeCloseTo(2)
+    // 5 miners: 2 quality iron/s, a little more than the workshops (machines) ask: they have all they need…
+    expect(flow.iron.quality.demand).toBeLessThan(2)
+    expect(flow.iron.quality.used).toBeCloseTo(flow.iron.quality.demand)
     expect(flow.iron.quality.multiplier).toBeCloseTo(2.5)
     // …and the workshops still turn it into steel (2 for 1, up to 0.1/s each).
     expect(getMaterialRates({ ...createInitialState(0), producers, mine }).steel).toBeCloseTo(1)
@@ -150,7 +159,8 @@ describe('the mine in the engine', () => {
     const { engine } = makeEngine()
     const s = live(engine)
     s.anvil = 1
-    s.producers = { apprentice: 20 }
+    // 200 apprentices ask 2 raw iron/s: the first miner covers a quarter of it.
+    s.producers = { apprentice: 200 }
     s.ingots = 1e6
     s.totalProduced = 1e6
     engine.openMine()

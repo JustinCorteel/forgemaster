@@ -95,10 +95,10 @@ export const MINE_GEAR: readonly MineGearDef[] = [
     id: 'pickaxes',
     name: 'Forged Pickaxes',
     description: 'Picks from your own forge: miners extract and dig twice as fast per level.',
-    maxLevel: 5,
+    maxLevel: 30,
     ingots: 4_000,
-    ingotGrowth: 12,
-    material: { id: 'copper', amount: 150, growth: 4 },
+    ingotGrowth: 2.5,
+    material: { id: 'copper', amount: 150, growth: 1.4 },
     icon: 'doubleHammer',
   },
   {
@@ -115,10 +115,10 @@ export const MINE_GEAR: readonly MineGearDef[] = [
     id: 'cable',
     name: 'Steel Cable',
     description: 'A steel cable for the lift: it carries twice as much per level.',
-    maxLevel: 5,
+    maxLevel: 25,
     ingots: 150_000,
-    ingotGrowth: 10,
-    material: { id: 'steel', amount: 60, growth: 4 },
+    ingotGrowth: 2.5,
+    material: { id: 'steel', amount: 60, growth: 1.4 },
     icon: 'steel',
   },
 ]
@@ -132,15 +132,18 @@ export const MINE = {
   /** Price of each next miner of a gallery (like the workers). */
   minerGrowth: 1.15,
   /** Extraction ×2 at each of these miner counts in a gallery. */
-  minerTiers: [10, 25, 50, 100] as readonly number[],
+  minerTiers: [10, 25, 50, 100, 150, 200, 250, 300, 400, 500] as readonly number[],
   /** The lift: ore per second at level 1, ×growth per level; ingots for level 2, ×costGrowth after. */
-  lift: { capacity: 3, growth: 1.5, cost: 500, costGrowth: 3 },
+  lift: { capacity: 3, growth: 1.5, cost: 500, costGrowth: 2 },
   /** Metres per second that each miner of the deepest gallery digs further down. */
   digPerMiner: 0.01,
   /** Metres per pickaxe strike on the rock face. */
   digPerStrike: 0.05,
-  /** Iron the forge asks for: per second, for each worker that makes ingots (Strikers don't). */
-  demandPerWorker: 0.1,
+  /**
+   * v0.12.2: the forge's iron follows what it forges. Each worker asks, per second, its own output
+   * (its tiers and upgrades counted, not what lifts the whole forge) ÷ this many ingots per iron.
+   */
+  ingotsPerIron: 4,
   /** Iron of the forge's own scrap. */
   scrapQuality: 1,
   /** Steel made per quality iron (2 quality iron for 1 steel). The iron still counts for the forge. */
