@@ -9,13 +9,17 @@ const SW = 2.4
 
 const line = { stroke: OUT, strokeWidth: SW, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const }
 
-type Metal = 'iron' | 'copper' | 'steel' | 'gold' | 'mithril' | 'adamantite' | 'starmetal'
+// The ingot block: top face, front face, end face. Iron and steel are drawn on it
+// too; they only change the finish, so every ingot keeps the same silhouette.
+const INGOT_TOP = 'M15 33 L43 33 L51 26 L23 26 Z'
+const INGOT_FRONT = 'M8 46 L50 46 L43 33 L15 33 Z'
+const INGOT_SIDE = 'M50 46 L58 39 L51 26 L43 33 Z'
+const INGOT_SHADOW = <ellipse cx="33" cy="47" rx="26" ry="3.5" fill="rgba(0,0,0,.35)" stroke="none" />
+
+type Metal = 'copper' | 'gold' | 'adamantite' | 'starmetal'
 const INGOT: Record<Metal, { top: string; side: string; shine: string }> = {
-  iron: { top: '#c3c9cc', side: '#4b5256', shine: '#eef2f3' },
   copper: { top: '#f2b48a', side: '#7a3a1f', shine: '#ffd8bd' },
-  steel: { top: '#dbe4ea', side: '#52626d', shine: '#ffffff' },
   gold: { top: '#f9e39a', side: '#8a5e17', shine: '#fff6d6' },
-  mithril: { top: '#e9f3ff', side: '#4f6c88', shine: '#ffffff' },
   adamantite: { top: '#9fd6ad', side: '#1f4433', shine: '#e0f7e6' },
   starmetal: { top: '#7d79b8', side: '#1d1b3a', shine: '#dcd8ff' },
 }
@@ -24,12 +28,66 @@ function Ingot({ metal }: { metal: Metal }) {
   const p = INGOT[metal]
   return (
     <g transform="translate(-1 -2)" {...line}>
-      <ellipse cx="33" cy="47" rx="26" ry="3.5" fill="rgba(0,0,0,.35)" stroke="none" />
-      <path d="M15 33 L43 33 L51 26 L23 26 Z" fill={p.top} />
-      <path d="M8 46 L50 46 L43 33 L15 33 Z" fill={`url(#fm-${metal})`} />
-      <path d="M50 46 L58 39 L51 26 L43 33 Z" fill={p.side} />
+      {INGOT_SHADOW}
+      <path d={INGOT_TOP} fill={p.top} />
+      <path d={INGOT_FRONT} fill={`url(#fm-${metal})`} />
+      <path d={INGOT_SIDE} fill={p.side} />
       <path d="M21 30.6 L42 30.6" stroke={p.shine} strokeWidth="1.6" fill="none" />
     </g>
+  )
+}
+
+/** Iron: a dull charcoal ingot, hammer-pitted, with a spot of rust. */
+function IronIngot() {
+  return (
+    <g transform="translate(-1 -2)" {...line}>
+      {INGOT_SHADOW}
+      <path d={INGOT_TOP} fill="#9aa0a3" />
+      <path d={INGOT_FRONT} fill="url(#fm-ironIngot)" />
+      <path d={INGOT_SIDE} fill="#2d3235" />
+      <path d="M21 30.6 L33 30.6" stroke="#c4c9cc" strokeWidth="1.6" fill="none" />
+      <g stroke="none" fill="#2a2e31">
+        <circle cx="19" cy="41" r="1.2" />
+        <circle cx="29" cy="38.5" r="1" />
+        <circle cx="37" cy="42" r="1.2" />
+      </g>
+      <ellipse cx="45" cy="43.4" rx="3.6" ry="1.6" fill="#8a4a2a" opacity=".75" stroke="none" />
+    </g>
+  )
+}
+
+/** Steel: a bright bar carrying its temper colours, straw to purple to blue. */
+function SteelIngot() {
+  return (
+    <>
+      <g transform="translate(-1 -2)" {...line}>
+        {INGOT_SHADOW}
+        <path d={INGOT_TOP} fill="url(#fm-temperTop)" />
+        <path d={INGOT_FRONT} fill="url(#fm-temperFront)" />
+        <path d={INGOT_FRONT} fill="url(#fm-temperShade)" stroke="none" />
+        <path d={INGOT_SIDE} fill="#2c4682" />
+        <path d="M19 30.4 L40 30.4" stroke="#ffffff" strokeWidth="1.6" fill="none" />
+        <path d="M14 37.2 L30 37.2" stroke="#ffffff" strokeWidth="1.1" fill="none" opacity=".7" />
+      </g>
+      <Sparkle x={14} y={18} r={4.5} fill="#ffffff" />
+    </>
+  )
+}
+
+/** Mithril: a pointed, faceted bar with a leaf rune, glowing faintly. */
+function MithrilBar() {
+  return (
+    <>
+      <circle cx="33" cy="36" r="28" fill="url(#fm-mithrilGlow)" />
+      <g transform="translate(-1 -2)" {...line}>
+        <ellipse cx="33" cy="51" rx="23" ry="3" fill="rgba(0,0,0,.3)" stroke="none" />
+        <path d="M8 40 L17 30 L47 27 L57 33 L47 37 L17 39 Z" fill="#f2fbff" />
+        <path d="M8 40 L17 39 L47 37 L57 33 L48 45 L17 48 Z" fill="url(#fm-mithril)" />
+        <path d="M20 33.4 L44 31" stroke="#ffffff" strokeWidth="1.4" fill="none" />
+        <path d="M25 44 Q31 39.5 37 42.6 Q31 46 25 44 Z M31 41.4 L31 44.6" stroke="#f4fcff" strokeWidth="1" fill="none" />
+      </g>
+      <Sparkle x={51} y={13} r={5.5} fill="#ffffff" />
+    </>
   )
 }
 
@@ -91,22 +149,11 @@ function MiniAnvil({ y = 0 }: { y?: number }) {
 }
 
 const ICONS: Record<string, () => ReactNode> = {
-  iron: () => <Ingot metal="iron" />,
+  iron: () => <IronIngot />,
   copper: () => <Ingot metal="copper" />,
-  steel: () => (
-    <>
-      <Ingot metal="steel" />
-      <Sparkle x={46} y={14} r={6} fill="#ffffff" />
-    </>
-  ),
+  steel: () => <SteelIngot />,
   gold: () => <Ingot metal="gold" />,
-  mithril: () => (
-    <>
-      <Ingot metal="mithril" />
-      <Sparkle x={47} y={13} r={5} fill="#ffffff" />
-      <Sparkle x={14} y={20} r={3.5} fill="#dceeff" />
-    </>
-  ),
+  mithril: () => <MithrilBar />,
   adamantite: () => (
     <>
       <Ingot metal="adamantite" />
@@ -818,7 +865,32 @@ export function IconDefs() {
         {lg('fm-stone', ['#9d9487', '#6c655b', '#46413b'])}
         {lg('fm-brick', ['#a95a37', '#7c3a22', '#57261a'])}
         {lg('fm-crystal', ['#e6f3f1', '#93c6c8', '#4a7f8a'])}
-        {lg('fm-mithril', ['#d6e6f5', '#9ab6cf', '#5f7d99'])}
+        {lg('fm-ironIngot', ['#868c8f', '#575e62', '#363b3e'])}
+        {lg('fm-mithril', ['#e2f4fb', '#a6d6ea', '#6aa5c2'])}
+        {/* Steel's temper colours run along the bar, so these go left to right, in ingot coordinates */}
+        <linearGradient id="fm-temperFront" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="54" y2="0">
+          <stop offset="0" stopColor="#d9e2e8" />
+          <stop offset=".3" stopColor="#c3ced6" />
+          <stop offset=".44" stopColor="#e8c77a" />
+          <stop offset=".56" stopColor="#c4864a" />
+          <stop offset=".7" stopColor="#8f4c8c" />
+          <stop offset=".85" stopColor="#3e5db0" />
+          <stop offset="1" stopColor="#4f86c6" />
+        </linearGradient>
+        <linearGradient id="fm-temperTop" gradientUnits="userSpaceOnUse" x1="15" y1="0" x2="54" y2="0">
+          <stop offset="0" stopColor="#f4f8fa" />
+          <stop offset=".32" stopColor="#e6edf1" />
+          <stop offset=".48" stopColor="#f6dc9a" />
+          <stop offset=".6" stopColor="#dca36a" />
+          <stop offset=".74" stopColor="#b075ac" />
+          <stop offset=".9" stopColor="#6a86cf" />
+          <stop offset="1" stopColor="#7fa8dc" />
+        </linearGradient>
+        <linearGradient id="fm-temperShade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".18" />
+          <stop offset=".6" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity=".28" />
+        </linearGradient>
         {lg('fm-adamantite', ['#7fbf92', '#3f7f5a', '#1f4433'])}
         {lg('fm-starmetal', ['#5d5a99', '#33306a', '#1b1938'])}
         {lg('fm-basalt', ['#6b5550', '#3d2f2c', '#231b19'])}
@@ -830,6 +902,7 @@ export function IconDefs() {
         {rg('fm-glow', 'rgba(255,186,90,.85)', 'rgba(255,120,40,0)')}
         {rg('fm-goldglow', 'rgba(255,224,140,.75)', 'rgba(255,200,90,0)')}
         {rg('fm-arcane', 'rgba(140,205,205,.55)', 'rgba(140,205,205,0)')}
+        {rg('fm-mithrilGlow', 'rgba(140,225,245,.6)', 'rgba(140,225,245,0)')}
       </defs>
     </svg>
   )
