@@ -1844,6 +1844,7 @@ with sync_playwright() as p:
     pmn.locator("[data-testid=mine-tab-gear]").click()
     pmn.wait_for_timeout(200)
     check("mine: the gear tab lists pickaxes, props and cable", pmn.locator("[data-testid^=mine-gear-level-]").count() == 3)
+    check("mine: the lift carries a load from each gallery that sends ore", pmn.locator("[data-testid^=lift-load-]").count() >= 1)
     pmn.locator("[data-testid=place-forge]").click()
     pmn.wait_for_timeout(400)
     check("mine: back to the forge", pmn.locator(".anvil-button").is_visible() and pmn.locator("[data-testid=mine-view]").count() == 0)

@@ -137,6 +137,7 @@ export default function App() {
         className="app"
         data-phone-view={phoneView}
         data-phone-nav={phoneNavOn ? 'on' : 'off'}
+        data-place={inMine ? 'mine' : 'forge'}
         data-upgrades={upgradesOpen ? 'on' : 'off'}
       >
         <Header

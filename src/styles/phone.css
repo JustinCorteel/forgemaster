@@ -49,6 +49,11 @@
     grid-row: 1;
   }
 
+  /* v0.12.1: the mine is tall: its scene takes more of the screen, its cards less. */
+  .app[data-place='mine'] {
+    grid-template-rows: auto minmax(0, 60fr) minmax(0, 40fr) auto;
+  }
+
   /* v0.9: no bottom bar while the workers are the only section: the section reaches the bottom. */
   .app[data-phone-nav='off'] {
     grid-template-rows: auto minmax(0, 51fr) minmax(0, 49fr);

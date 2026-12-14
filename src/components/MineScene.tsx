@@ -1,12 +1,12 @@
-import { memo } from 'react'
-import { MINE_LAYERS, type MineLayerDef } from '../data/mine'
+import { memo, useEffect, useRef, type Ref } from 'react'
+import { MINE_LAYERS, type MineLayerDef, type MineLayerId } from '../data/mine'
 import { L } from '../i18n'
 import { tMineLayer } from '../i18n/mine'
 import type { GameSnapshot } from '../systems/engine'
 import { isLayerOpen, MINE_MAX_DEPTH } from '../systems/mine'
 import type { MineState } from '../types/game'
 import { CANDLE_X, GALLERY_IMAGES, galleryBox, LAMP_X, ORE, rockImage, SHAFT_BOX, SHAFT_IMAGE, STRATA_PATHS } from './mineArt'
-import { depthToY, FLOOR, MINE_H, MINE_W, OUT, SHAFT, SURFACE, TUNNEL_END } from './mineGeometry'
+import { depthToY, FLOOR, MINE_H, OUT, SHAFT, SURFACE, TUNNEL_END } from './mineGeometry'
 
 // v0.12: grandfather's mine in cross-section. The shaft goes down as it is dug; each layer reached
 // has its gallery to the right, with its miners at the far end and its ore piled by the shaft
@@ -254,14 +254,170 @@ function Gallery({
   )
 }
 
-/** The sheave on top of the headframe: it turns as the cage goes down and back up. */
-function Wheel() {
+/**
+ * v0.12.1: the frame closes in on the works (the shaft and its galleries), with room above for the
+ * Forge/Mine switch, down to a little below the shaft's foot, and grows to the stage's shape.
+ * The depth it shows moves in steps, so the frame (and its painted rock) rarely changes.
+ */
+const FOCUS = { x0: SHAFT.x - 40, x1: TUNNEL_END + 16, top: -38 }
+const FOCUS_STEP = 48
+
+function frameFor(aspect: number, bottom: number): { left: number; top: number; width: number; height: number } {
+  const focusBottom = Math.min(MINE_H, Math.ceil((Math.max(bottom, SURFACE + 80) + 30) / FOCUS_STEP) * FOCUS_STEP)
+  const a = aspect > 0 ? Math.round(aspect * 20) / 20 : 1
+  let w = FOCUS.x1 - FOCUS.x0
+  let h = focusBottom - FOCUS.top
+  if (w / h < a) w = h * a
+  else h = w / a
+  return { left: Math.round((FOCUS.x0 + FOCUS.x1) / 2 - w / 2), top: FOCUS.top, width: Math.round(w), height: Math.round(h) }
+}
+
+/**
+ * v0.12.1: the lift's round. The cage goes down to the deepest gallery, loads its ore, comes back up
+ * stopping at each gallery on the way to load theirs, and tips it all out at the top. The sheave
+ * turns with the rope.
+ */
+const LIFT_SPEED = 0.11
+const LIFT_LOAD = 480
+const LIFT_UNLOAD = 700
+const WHEEL_DEG = 180 / (Math.PI * WHEEL.r)
+
+interface LiftStop {
+  layer: MineLayerId
+  /** How far down the cage goes for this gallery. */
+  dy: number
+}
+
+function liftRound(stops: readonly LiftStop[]) {
+  const keys: { t: number; dy: number }[] = [{ t: 0, dy: 0 }]
+  let t = 0
+  let dy = 0
+  const loads: Partial<Record<MineLayerId, number>> = {}
+  const move = (to: number) => {
+    t += 260 + Math.abs(to - dy) / LIFT_SPEED
+    dy = to
+    keys.push({ t, dy })
+  }
+  for (const stop of stops) {
+    move(stop.dy)
+    loads[stop.layer] = t
+    t += LIFT_LOAD
+    keys.push({ t, dy })
+  }
+  move(0)
+  const top = t
+  t += LIFT_UNLOAD
+  keys.push({ t, dy })
+  return { keys, total: t, loads, top }
+}
+
+/** Lumps of ore in the cage, a row for each gallery it loads at (the deepest at the bottom). */
+const LUMP = 'M-2.6 .6 L-1.8 -1.9 L.6 -2.5 L2.6 -1 L2.2 1.6 L-.4 2.3 Z'
+const LUMP_ROWS = [15.6, 11.2, 6.8]
+
+function Lift({ stops }: { stops: readonly LiftStop[] }) {
+  const cage = useRef<SVGGElement>(null)
+  const wheel = useRef<SVGGElement>(null)
+  const loads = useRef<Partial<Record<MineLayerId, SVGGElement | null>>>({})
+  const key = stops.map((s) => `${s.layer}:${Math.round(s.dy)}`).join('|')
+  useEffect(() => {
+    if (!key || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) return
+    const round = liftRound(
+      key.split('|').map((part) => {
+        const [layer, dy] = part.split(':')
+        return { layer: layer as MineLayerId, dy: Number(dy) }
+      }),
+    )
+    const at = (t: number) => t / round.total
+    const options = { duration: round.total, iterations: Infinity }
+    const animations = [
+      cage.current?.animate(
+        round.keys.map((k) => ({ offset: at(k.t), transform: `translateY(${k.dy}px)`, easing: 'ease-in-out' })),
+        options,
+      ),
+      wheel.current?.animate(
+        round.keys.map((k) => ({ offset: at(k.t), transform: `rotate(${(k.dy * WHEEL_DEG).toFixed(1)}deg)`, easing: 'ease-in-out' })),
+        options,
+      ),
+      ...Object.entries(round.loads).map(([layer, start]) =>
+        loads.current[layer as MineLayerId]?.animate(
+          [
+            { offset: 0, opacity: 0 },
+            { offset: at(start), opacity: 0 },
+            { offset: at(start + LIFT_LOAD * 0.7), opacity: 1 },
+            { offset: at(round.top), opacity: 1 },
+            { offset: at(round.top + LIFT_UNLOAD * 0.6), opacity: 0 },
+            { offset: 1, opacity: 0 },
+          ],
+          options,
+        ),
+      ),
+    ]
+    return () => animations.forEach((a) => a?.cancel())
+  }, [key])
+  return (
+    <>
+      {/* the cage, on its rope, its lantern lighting the shaft */}
+      <g clipPath="url(#mine-cable)">
+        <g ref={cage} className="mine-lift">
+          <circle cx={CX} cy={CAGE_TOP + 10} r="30" fill="url(#mine-cage-glow)" />
+          <path d={`M${CX} ${CAGE_TOP - 5} V${CAGE_TOP - 600}`} stroke="#2a241f" strokeWidth="1.2" />
+          <path d={`M${SHAFT.x + 7} ${CAGE_TOP} L${CX} ${CAGE_TOP - 5} L${SHAFT.x + SHAFT.w - 7} ${CAGE_TOP}`} fill="none" stroke={IRON} strokeWidth="1.2" />
+          <circle cx={CX} cy={CAGE_TOP - 5} r="1.2" fill="#8d8a86" stroke={OUT} strokeWidth="0.6" />
+          <rect x={SHAFT.x + 4} y={CAGE_TOP} width={SHAFT.w - 8} height="20" rx="1.5" fill="url(#mine-cage-wood)" stroke={OUT} strokeWidth="1.4" />
+          <rect x={SHAFT.x + 5.5} y={CAGE_TOP + 3} width={SHAFT.w - 11} height="14.6" fill="#140e0a" />
+          {/* the ore it carries, a row per gallery */}
+          {stops.map((stop, i) => (
+            <g
+              key={stop.layer}
+              ref={(el) => {
+                loads.current[stop.layer] = el
+              }}
+              className="mine-lift__load"
+              opacity="0"
+              data-testid={`lift-load-${stop.layer}`}
+            >
+              {[0, 1, 2, 3].map((k) => (
+                <path
+                  key={k}
+                  d={LUMP}
+                  transform={`translate(${SHAFT.x + 9.5 + k * 5.8 + (i % 2) * 2.6} ${CAGE_TOP + LUMP_ROWS[i]}) rotate(${k * 47 + i * 30})`}
+                  fill={ORE[stop.layer].mid}
+                  stroke={OUT}
+                  strokeWidth="0.6"
+                />
+              ))}
+              <path
+                d={[0, 1, 2, 3].map((k) => `M${SHAFT.x + 8.6 + k * 5.8 + (i % 2) * 2.6} ${CAGE_TOP + LUMP_ROWS[i] - 1.4}h1.6`).join('')}
+                stroke={ORE[stop.layer].light}
+                strokeWidth="0.9"
+                strokeLinecap="round"
+              />
+            </g>
+          ))}
+          <path
+            d={`M${SHAFT.x + 9} ${CAGE_TOP + 4} V${CAGE_TOP + 17} M${SHAFT.x + 13.5} ${CAGE_TOP + 4} V${CAGE_TOP + 17} M${SHAFT.x + 22.5} ${CAGE_TOP + 4} V${CAGE_TOP + 17} M${SHAFT.x + 27} ${CAGE_TOP + 4} V${CAGE_TOP + 17}`}
+            stroke="#3a2414"
+            strokeWidth="0.9"
+          />
+          <path d={`M${SHAFT.x + 4} ${CAGE_TOP + 2} H${SHAFT.x + SHAFT.w - 4} M${SHAFT.x + 4} ${CAGE_TOP + 18} H${SHAFT.x + SHAFT.w - 4}`} stroke={IRON} strokeWidth="1.6" />
+          <path d={`M${SHAFT.x + 5.4} ${CAGE_TOP} V${CAGE_TOP + 20} M${SHAFT.x + SHAFT.w - 5.4} ${CAGE_TOP} V${CAGE_TOP + 20}`} stroke={IRON} strokeWidth="1.2" />
+          <rect x={CX - 1.8} y={CAGE_TOP - 3.4} width="3.6" height="3" rx="0.6" fill="#ffc45e" stroke={OUT} strokeWidth="0.7" />
+        </g>
+      </g>
+      <Wheel innerRef={wheel} />
+    </>
+  )
+}
+
+/** The sheave on top of the headframe: it turns with the rope (Lift). */
+function Wheel({ innerRef }: { innerRef: Ref<SVGGElement> }) {
   const spokes = Array.from({ length: 6 }, (_, k) => {
     const a = (k * Math.PI) / 3
     return `M${CX} ${WHEEL.y} L${(CX + Math.cos(a) * (WHEEL.r - 0.8)).toFixed(2)} ${(WHEEL.y + Math.sin(a) * (WHEEL.r - 0.8)).toFixed(2)}`
   }).join(' ')
   return (
-    <g className="mine-wheel">
+    <g ref={innerRef} className="mine-wheel">
       <circle cx={CX} cy={WHEEL.y} r={WHEEL.r} fill="none" stroke={OUT} strokeWidth="3.4" />
       <circle cx={CX} cy={WHEEL.y} r={WHEEL.r} fill="none" stroke={IRON} strokeWidth="1.8" />
       <path d={spokes} stroke="#4a4f53" strokeWidth="1.1" />
@@ -272,18 +428,18 @@ function Wheel() {
 }
 
 export const MineScene = memo(function MineScene({ aspect, mine, view, now, swing, onRichVein, onShore }: Props) {
-  // The frame grows to the stage's shape: wider (rock on both sides) or taller (rock below).
-  const width = Math.max(MINE_W, Math.round(MINE_H * (aspect > 0 ? aspect : 1)))
-  const height = Math.max(MINE_H, Math.round(MINE_W / (aspect > 0 ? aspect : 1)))
-  const left = -(width - MINE_W) / 2
   const bottom = depthToY(mine.depth)
+  const { left, top, width, height } = frameFor(aspect, bottom)
   const next = MINE_LAYERS.find((l) => !isLayerOpen(mine, l)) ?? null
-  const deepestFloor = Math.max(SURFACE + 30, ...MINE_LAYERS.filter((l) => isLayerOpen(mine, l)).map((l) => FLOOR[l.id]))
+  // The lift stops at every gallery that sends ore, the deepest first.
+  const stops: LiftStop[] = MINE_LAYERS.filter((l) => isLayerOpen(mine, l) && view.flow.extraction[l.id] > 0)
+    .map((l) => ({ layer: l.id, dy: FLOOR[l.id] - 22 - CAGE_TOP }))
+    .reverse()
   const atBottom = mine.depth >= MINE_MAX_DEPTH - 1e-9
   // The rock face at the bottom of the shaft: a ragged pocket, still being dug.
   const jag = `M${SHAFT.x} ${bottom} l6 5 l7 -4 l8 6 l7 -5 l8 4`
   return (
-    <svg className="mine-scene" viewBox={`${left} 0 ${width} ${height}`} preserveAspectRatio="xMidYMin meet" role="img">
+    <svg className="mine-scene" viewBox={`${left} ${top} ${width} ${height}`} preserveAspectRatio="xMidYMin meet" role="img">
       <title>{L('Grandfather’s mine, in cross-section', 'La mine de grand-père, en coupe')}</title>
       <defs>
         <clipPath id="mine-dug">
@@ -303,8 +459,8 @@ export const MineScene = memo(function MineScene({ aspect, mine, view, now, swin
       </defs>
 
       {/* the rock, the sky and the works above (a painted image), then a shade over the layers not reached */}
-      <rect x={left} y="0" width={width} height={height} fill="#0b0a0c" />
-      <image href={rockImage(left, 0, width, height)} x={left} y="0" width={width} height={height} preserveAspectRatio="none" />
+      <rect x={left} y={top} width={width} height={height} fill="#0b0a0c" />
+      <image href={rockImage(left, top, width, height)} x={left} y={top} width={width} height={height} preserveAspectRatio="none" />
       {MINE_LAYERS.filter((l) => !isLayerOpen(mine, l)).map((l) => (
         <path key={l.id} d={STRATA_PATHS[l.id]} fill="#060506" opacity={l.id === next?.id ? 0.3 : 0.62} />
       ))}
@@ -326,31 +482,33 @@ export const MineScene = memo(function MineScene({ aspect, mine, view, now, swin
         <Gallery key={layer.id} layer={layer} mine={mine} view={view} now={now} onRichVein={onRichVein} onShore={onShore} />
       ))}
 
-      {/* the lift's cage, on its rope, between the surface and the deepest gallery, its lantern lighting the shaft */}
-      <g clipPath="url(#mine-cable)">
-        <g className="mine-lift" style={{ ['--travel' as string]: `${deepestFloor - 22 - CAGE_TOP}px` }}>
-          <circle cx={CX} cy={CAGE_TOP + 10} r="30" fill="url(#mine-cage-glow)" />
-          <path d={`M${CX} ${CAGE_TOP - 5} V${CAGE_TOP - 600}`} stroke="#2a241f" strokeWidth="1.2" />
-          <path d={`M${SHAFT.x + 7} ${CAGE_TOP} L${CX} ${CAGE_TOP - 5} L${SHAFT.x + SHAFT.w - 7} ${CAGE_TOP}`} fill="none" stroke={IRON} strokeWidth="1.2" />
-          <circle cx={CX} cy={CAGE_TOP - 5} r="1.2" fill="#8d8a86" stroke={OUT} strokeWidth="0.6" />
-          <rect x={SHAFT.x + 4} y={CAGE_TOP} width={SHAFT.w - 8} height="20" rx="1.5" fill="url(#mine-cage-wood)" stroke={OUT} strokeWidth="1.4" />
-          <path
-            d={`M${SHAFT.x + 9} ${CAGE_TOP + 4} V${CAGE_TOP + 17} M${SHAFT.x + 13.5} ${CAGE_TOP + 4} V${CAGE_TOP + 17} M${SHAFT.x + 22.5} ${CAGE_TOP + 4} V${CAGE_TOP + 17} M${SHAFT.x + 27} ${CAGE_TOP + 4} V${CAGE_TOP + 17}`}
-            stroke="#3a2414"
-            strokeWidth="0.9"
-          />
-          <path d={`M${SHAFT.x + 4} ${CAGE_TOP + 2} H${SHAFT.x + SHAFT.w - 4} M${SHAFT.x + 4} ${CAGE_TOP + 18} H${SHAFT.x + SHAFT.w - 4}`} stroke={IRON} strokeWidth="1.6" />
-          <path d={`M${SHAFT.x + 5.4} ${CAGE_TOP} V${CAGE_TOP + 20} M${SHAFT.x + SHAFT.w - 5.4} ${CAGE_TOP} V${CAGE_TOP + 20}`} stroke={IRON} strokeWidth="1.2" />
-          <rect x={CX - 1.8} y={CAGE_TOP + 6} width="3.6" height="4.6" rx="0.6" fill="#ffc45e" stroke={OUT} strokeWidth="0.8" />
-        </g>
-      </g>
-      <Wheel />
+      <Lift stops={stops} />
 
       {!atBottom && (
-        <g key={swing} className="mine-pickaxe" transform={`translate(${SHAFT.x + SHAFT.w / 2 + 10} ${bottom - 14})`}>
-          <path d="M0 0 L-13 9" stroke={OUT} strokeWidth="4.6" strokeLinecap="round" />
-          <path d="M0 0 L-13 9" stroke="#8a5a32" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M-6.2 15.2 Q-20.9 14.5 -16.5 0.5 Q-15.3 10.6 -6.2 15.2 Z" fill="#b8c0c4" stroke={OUT} strokeWidth="1.2" strokeLinejoin="round" />
+        <g transform={`translate(${CX + 10} ${bottom - 14})`}>
+          {/* the pick swings down about the grip and strikes the face */}
+          <g key={swing} className="mine-pickaxe">
+            <path d="M0 0 L-13 9" stroke={OUT} strokeWidth="4.6" strokeLinecap="round" />
+            <path d="M0 0 L-13 9" stroke="#8a5a32" strokeWidth="2.6" strokeLinecap="round" />
+            <path d="M-6.2 15.2 Q-20.9 14.5 -16.5 0.5 Q-15.3 10.6 -6.2 15.2 Z" fill="#b8c0c4" stroke={OUT} strokeWidth="1.2" strokeLinejoin="round" />
+          </g>
+          {swing > 0 && (
+            <g key={`chips-${swing}`} className="mine-chips" transform="translate(-6 15)">
+              {[
+                [-9, -8],
+                [2, -11],
+                [9, -6],
+                [-4, -13],
+              ].map(([dx, dy], i) => (
+                <path
+                  key={i}
+                  d="M-1.2 0 L0 -1.4 L1.3 -.2 L.4 1.2 Z"
+                  fill={i % 2 ? '#9a8a78' : '#6d5e50'}
+                  style={{ ['--dx' as string]: `${dx}px`, ['--dy' as string]: `${dy}px` }}
+                />
+              ))}
+            </g>
+          )}
         </g>
       )}
       {next && (

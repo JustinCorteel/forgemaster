@@ -41,6 +41,9 @@ const X1 = 1100
 const Y_END = 1000
 const STEP = 8
 
+/** The sky goes this high above the ground line: the frame opens above y = 0 (MineScene). */
+const SKY_TOP = -120
+
 const WOOD = '#6b4529'
 const WOOD_DARK = '#4a2f1b'
 const WOOD_LIGHT = '#94653d'
@@ -375,9 +378,9 @@ function sky(x: number, w: number): string {
   const r = seeded(600)
   const stars: string[] = []
   const bright: string[] = []
-  for (let k = 0; k < 160; k++) {
+  for (let k = 0; k < 300; k++) {
     const sx = X0 + r() * (X1 - X0)
-    const sy = 1 + r() * 26
+    const sy = -60 + r() * 86
     const b = r() < 0.25
     if (sx < x - 4 || sx > x + w + 4 || Math.hypot(sx - 412, sy - 12) < 10) continue
     ;(b ? bright : stars).push(`M${n(sx)} ${n(sy)}h.01`)
@@ -400,7 +403,7 @@ function sky(x: number, w: number): string {
       `M${n(px - hw)} ${n(base)}L${n(px)} ${n(base - h * 0.62)}L${n(px + hw)} ${n(base)}Z M${n(px - hw * 0.8)} ${n(base - h * 0.4)}L${n(px)} ${n(base - h)}L${n(px + hw * 0.8)} ${n(base - h * 0.4)}Z`,
     )
   }
-  return `<rect x="${X0}" y="0" width="${X1 - X0}" height="${SURFACE + 4}" fill="url(#sky)"/>
+  return `<rect x="${X0}" y="${SKY_TOP}" width="${X1 - X0}" height="${SURFACE + 4 - SKY_TOP}" fill="url(#sky)"/>
 <circle cx="412" cy="12" r="36" fill="url(#moon)"/>
 <path d="${stars.join('')}" stroke="#f2ead8" stroke-opacity=".38" stroke-width=".9" stroke-linecap="round"/>
 <path d="${bright.join('')}" stroke="#f2ead8" stroke-opacity=".8" stroke-width="1.3" stroke-linecap="round"/>
@@ -577,7 +580,7 @@ function rockDefs(): string {
 <stop offset="0" stop-color="${s.light}"/><stop offset="1" stop-color="${s.dark}"/></linearGradient>`,
   ).join('')
   return `${strata}
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+<linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="-60" x2="0" y2="${SURFACE + 4}">
 <stop offset="0" stop-color="#0e0f18"/><stop offset=".55" stop-color="#1c1a26"/><stop offset="1" stop-color="#3a2b2a"/></linearGradient>
 <radialGradient id="moon"><stop offset="0" stop-color="#cfd8f0" stop-opacity=".22"/><stop offset="1" stop-color="#cfd8f0" stop-opacity="0"/></radialGradient>
 <linearGradient id="plank" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e4a2c"/><stop offset="1" stop-color="#4a2f1b"/></linearGradient>
@@ -595,8 +598,8 @@ function rockDefs(): string {
 
 function rockLight(): string {
   return `<rect x="${X0}" y="${SURFACE + 4}" width="${X1 - X0}" height="${Y_END - SURFACE - 4}" fill="url(#depth)"/>
-<rect x="${X0}" y="0" width="${X1 - X0}" height="${Y_END}" fill="url(#farL)"/>
-<rect x="${X0}" y="0" width="${X1 - X0}" height="${Y_END}" fill="url(#farR)"/>
+<rect x="${X0}" y="${SKY_TOP}" width="${X1 - X0}" height="${Y_END - SKY_TOP}" fill="url(#farL)"/>
+<rect x="${X0}" y="${SKY_TOP}" width="${X1 - X0}" height="${Y_END - SKY_TOP}" fill="url(#farR)"/>
 <ellipse cx="105" cy="${SURFACE + 0.5}" rx="26" ry="5" fill="url(#warm)"/>
 <circle cx="105" cy="30" r="16" fill="url(#warm)"/>
 <circle cx="68" cy="30" r="15" fill="url(#warm)"/>`
